@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { canLinkTelegram, startTelegramLink, LINK_EVENT } from '../lib/telegramAccountLink.js';
 import { supabase } from '../lib/supabaseClient.js';
 import { PAYME_ENABLED } from '../lib/paymeConfig.js';
 import AuthGate from '../app-builder/AuthGate.jsx';
@@ -131,6 +132,9 @@ export default function InvitationList() {
   const [copiedSlug, setCopiedSlug] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
   const [telegramLinked, setTelegramLinked] = useState(null); // null = ещё не знаем
+  // Привязка входа через Telegram к аккаунту с почтой (один аккаунт на человека)
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkResult, setLinkResult] = useState(null); // { ok, code } после возврата из Telegram
   // Владелец видит вход в новые поводы — пока они тестовые и скрыты от остальных
   const [isAdmin, setIsAdmin] = useState(false);
   const [payingId, setPayingId] = useState(null);
@@ -162,6 +166,27 @@ export default function InvitationList() {
       alert(tr('dashboard.payFailed'));
     }
     setPayingId(null);
+  }
+
+  useEffect(() => {
+    const onLink = (e) => {
+      setLinkResult(e.detail || null);
+      setLinkBusy(false);
+      setReloadKey((k) => k + 1);
+    };
+    window.addEventListener(LINK_EVENT, onLink);
+    return () => window.removeEventListener(LINK_EVENT, onLink);
+  }, []);
+
+  async function linkTelegramLogin() {
+    setLinkResult(null);
+    setLinkBusy(true);
+    const r = await startTelegramLink();
+    // Успех — браузер уже уходит на Telegram; ошибка — показываем.
+    if (r?.error) {
+      setLinkBusy(false);
+      setLinkResult({ ok: false, code: r.error });
+    }
   }
 
   async function connectTelegram() {
@@ -421,6 +446,37 @@ export default function InvitationList() {
         {telegramLinked === true && (
           <p className="mb-8 text-xs" style={{ color: t.ink, opacity: 0.45, fontFamily: t.fontUI }}>
             {tr('dashboard.telegramConnected')}
+          </p>
+        )}
+
+        {canLinkTelegram(session) && (
+          <button
+            type="button"
+            onClick={linkTelegramLogin}
+            disabled={linkBusy}
+            className="mb-8 flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-left"
+            style={{ background: '#fff', border: '1.5px solid #B3E0FF', cursor: linkBusy ? 'default' : 'pointer', opacity: linkBusy ? 0.6 : 1 }}
+          >
+            <span style={{ color: '#1E6FA8', fontFamily: t.fontUI, fontSize: 13.5, fontWeight: 600 }}>
+              {tr('dashboard.telegramLoginLinkText')}
+            </span>
+            <span style={{ color: '#1E6FA8', fontFamily: t.fontUI, fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap' }}>
+              {linkBusy ? tr('dashboard.telegramLoginLinkBusy') : tr('dashboard.telegramLoginLinkAction')}
+            </span>
+          </button>
+        )}
+        {linkResult && (
+          <p
+            className="mb-8 rounded-2xl px-4 py-3 text-sm"
+            style={{
+              background: linkResult.ok ? '#EAF8EF' : '#FFF1F1',
+              color: linkResult.ok ? '#1F7A45' : '#B42318',
+              fontFamily: t.fontUI,
+            }}
+          >
+            {linkResult.ok
+              ? tr('dashboard.telegramLoginLinked')
+              : tr(`dashboard.telegramLoginLinkErrors.${linkResult.code}`, { defaultValue: tr('dashboard.telegramLoginLinkErrors.failed') })}
           </p>
         )}
 

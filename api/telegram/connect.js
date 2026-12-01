@@ -124,7 +124,12 @@ async function miniAppLogin(req, res) {
     const { data } = await admin.auth.admin.getUserById(p.id);
     const u = data?.user;
     if (!u?.email || u.banned_until) continue;
-    if (!best || String(u.last_sign_in_at || '') > String(best.last_sign_in_at || '')) best = u;
+    // Аккаунт, к которому привязан вход через Telegram, — главный для этого
+    // человека (см. src/lib/telegramAccountLink.js); среди равных — последний.
+    const rank = (x) => [x.identities?.some((i) => i.provider === 'custom:telegram') ? 1 : 0, String(x.last_sign_in_at || '')];
+    const [ur, ut] = rank(u);
+    const [br, bt] = best ? rank(best) : [-1, ''];
+    if (!best || ur > br || (ur === br && ut > bt)) best = u;
   }
   if (!best) return res.status(404).json({ error: 'not linked' });
 
