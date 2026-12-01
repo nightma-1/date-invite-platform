@@ -10,6 +10,7 @@ import Privacy from './app-marketing/Privacy.jsx';
 import { GiftBuy, GiftStatus } from './app-marketing/GiftPage.jsx';
 import ReplyCardBuilder from './app-reply/ReplyCardBuilder.jsx';
 import { initGuestClaim } from './lib/guestAccount.js';
+import { initTelegramLink } from './lib/telegramAccountLink.js';
 import { capturePromoFromUrl } from './lib/promo.js';
 import { supabase } from './lib/supabaseClient.js';
 import { attachReferralIfAny, trackReferralVisit } from './lib/referral.js';
@@ -53,6 +54,7 @@ function PageViewTracker() {
   useEffect(() => {
     initAnalytics();
     initGuestClaim();
+    initTelegramLink();
     capturePromoFromUrl();
   }, []);
   useEffect(() => {
