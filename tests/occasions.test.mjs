@@ -36,3 +36,12 @@ test('сервер чистит черновик повода: белый спи
   assert.equal(cleanOccasion({ scn: 'bday', to: '', from: 'A' }), null);
   assert.equal(cleanOccasion({ scn: 'hack', to: 'A', from: 'B' }), null);
 });
+
+test('голосовое: пропускаем только https-аудио и только у дня рождения', async () => {
+  const { cleanOccasion } = await import('../api/click/create.js');
+  const ok = cleanOccasion({ scn: 'bday', to: 'A', from: 'B', voice: { url: 'https://cdn.example/v.webm', type: 'audio/webm', dur: 12.4 } });
+  assert.deepEqual(ok.voice, { url: 'https://cdn.example/v.webm', type: 'audio/webm', dur: 12 });
+  assert.equal(cleanOccasion({ scn: 'bday', to: 'A', from: 'B', voice: { url: 'https://x/v.png', type: 'image/png' } }).voice, undefined);
+  assert.equal(cleanOccasion({ scn: 'bday', to: 'A', from: 'B', voice: { url: 'http://x/v.webm', type: 'audio/webm' } }).voice, undefined);
+  assert.equal(cleanOccasion({ scn: 'women', to: 'A', from: 'B', voice: { url: 'https://x/v.webm', type: 'audio/webm' } }).voice, undefined);
+});
