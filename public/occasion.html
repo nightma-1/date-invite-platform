@@ -430,7 +430,7 @@ const S={
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 const spk=on=>`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2z" style="stroke:none"/>${on?'<path d="M11 5.5c1 1.4 1 3.6 0 5M12.8 3.8c2 2.4 2 6 0 8.4" stroke-width="1.5" stroke-linecap="round" style="fill:none"/>':'<path d="M11 6l4 4M15 6l-4 4" stroke-width="1.5" stroke-linecap="round" style="fill:none"/>'}</svg>`;
 $('#mute').innerHTML=spk(true);
-$('#mute').onclick=()=>{muted=!muted;$('#mute').innerHTML=spk(!muted);const T=TX(cfg());$('#mute').setAttribute('aria-label',muted?T.soundOn:T.soundOff);if(!muted)S.tap()};
+$('#mute').onclick=()=>{muted=!muted;if(bgm)bgm.muted=muted;$('#mute').innerHTML=spk(!muted);const T=TX(cfg());$('#mute').setAttribute('aria-label',muted?T.soundOn:T.soundOff);if(!muted)S.tap()};
 if(window.__OCC&&window.__OCC.lang==='uz')document.documentElement.lang='uz';
 screenEl.addEventListener('pointerdown',()=>ac(),{passive:true});
 
@@ -502,6 +502,7 @@ const SONG_BEAT=.44,SONG_BEATS=27.5,SONG_LINES=[0,6,12,19];
 const songMs=()=>Math.round((SONG_BEATS*SONG_BEAT+.6)*1000);
 function hbMelody(){if(muted)return false;const a=ac();if(!a)return false;stopMelody();
   melBus=a.createGain();melBus.gain.value=1;melBus.connect(a.destination);
+  bgmDuck(true);setTimeout(()=>bgmDuck(false),songMs());
   const N={G4:392,A4:440,B4:493.88,C5:523.25,D5:587.33,E5:659.25,F5:698.46,G5:783.99};
   const seq=[['G4',.75],['G4',.25],['A4',1],['G4',1],['C5',1],['B4',2],['G4',.75],['G4',.25],['A4',1],['G4',1],['D5',1],['C5',2],
     ['G4',.75],['G4',.25],['G5',1],['E5',1],['C5',1],['B4',1],['A4',2],['F5',.75],['F5',.25],['E5',1],['C5',1],['D5',1],['C5',2.5]];
@@ -604,17 +605,33 @@ function scratchOver(host,label,onDone){
   const up=()=>{down=false;last=null;check()};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
   return cv}
 
+
+/* ===== фоновая музыка автора =====
+   Включается по нажатию «Открыть» (браузеры не дают играть звук без касания).
+   Затихает под «Happy Birthday» и голосовое, потом возвращается. На iPhone
+   громкость из кода не меняется — там вместо затухания пауза и продолжение. */
+function songOf(){const v=(window.__OCC||{}).song;return v&&typeof v.url==='string'&&/^(https:|blob:)/.test(v.url)?v:null}
+const BGM_VOL=.35;let bgm=null,bgmFadeT=null,bgmDucks=0;
+function bgmFade(to,ms,after){if(!bgm)return;clearInterval(bgmFadeT);const a=bgm,from=a.volume,n=Math.max(1,Math.round((ms||500)/50));let k=0;
+  bgmFadeT=setInterval(()=>{k++;try{a.volume=Math.max(0,Math.min(1,from+(to-from)*k/n))}catch(e){}if(k>=n){clearInterval(bgmFadeT);after&&after()}},50)}
+function bgmStart(){const s=songOf();if(!s||bgm)return;bgm=new Audio(s.url);bgm.loop=true;bgm.preload='auto';bgm.muted=muted;try{bgm.volume=0}catch(e){}
+  bgm.play().then(()=>{postStep('music_on');if(bgmDucks)bgm.pause();else bgmFade(BGM_VOL,1800)}).catch(()=>{bgm=null})}
+function bgmDuck(on){bgmDucks=Math.max(0,bgmDucks+(on?1:-1));if(!bgm)return;
+  if(bgmDucks>0)bgmFade(0,450,()=>{if(bgmDucks>0&&bgm)bgm.pause()});
+  else{bgm.play().catch(()=>{});bgmFade(BGM_VOL,1200)}}
+document.addEventListener('visibilitychange',()=>{if(!bgm)return;if(document.hidden)bgm.pause();else if(!bgmDucks)bgm.play().catch(()=>{})});
+
 /* ===== голосовое от автора ===== */
 function voiceOf(){const v=(window.__OCC||{}).voice;return v&&typeof v.url==='string'&&/^(https:|blob:)/.test(v.url)?v:null}
 let voiceAudio=null;
-function stopVoice(){if(voiceAudio){voiceAudio.pause();voiceAudio=null}}
+function stopVoice(){if(voiceAudio){voiceAudio.pause();voiceAudio=null;bgmDuck(false)}}
 function voiceBlock(c,T){const v=voiceOf();if(!v)return'';
   return`<button class="voice" id="vc" type="button" aria-label="${T.voicePlay}" ${fd(.2)}><span class="vplay" aria-hidden="true">▶</span><span class="vtxt"><b>${T.voiceFrom}</b><span class="vbars">${Array.from({length:22},(_,i)=>`<i style="--h:${(30+Math.abs(Math.sin(i*1.7))*70).toFixed(0)}%"></i>`).join('')}</span></span></button>`}
 function voiceBind(c,T){const b=$('#vc');if(!b)return;const v=voiceOf();let heard=false;
   b.onclick=()=>{if(voiceAudio){stopVoice();b.classList.remove('on');b.querySelector('.vplay').textContent='▶';return}
-    stopMelody();voiceAudio=new Audio(v.url);voiceAudio.play().catch(()=>{});b.classList.add('on');b.querySelector('.vplay').textContent='❚❚';postStep('voice_play');
+    stopMelody();bgmDuck(true);voiceAudio=new Audio(v.url);voiceAudio.play().catch(()=>{});b.classList.add('on');b.querySelector('.vplay').textContent='❚❚';postStep('voice_play');
     if(!heard){heard=true;notify(T.voiceHeard)}
-    voiceAudio.onended=()=>{b.classList.remove('on');b.querySelector('.vplay').textContent='▶';voiceAudio=null;const[x,y]=rel(b);bloom(x,y,40)}}}
+    voiceAudio.onended=()=>{b.classList.remove('on');b.querySelector('.vplay').textContent='▶';voiceAudio=null;bgmDuck(false);const[x,y]=rel(b);bloom(x,y,40)}}}
 /* ===== weather: the apology goes from rain to warmth ===== */
 const sky={el:{},t:0,v:0};
 ['storm','calm','dusk','sun'].forEach(n=>{const d=document.createElement('div');d.className='sky sky-'+n;d.setAttribute('aria-hidden','true');screenEl.appendChild(d);sky.el[n]=d});
@@ -850,7 +867,7 @@ R.cover=c=>{
       <h1 class="name xl" ${fd(.22)}>${esc(c.to)}</h1>
       <p class="body" ${fd(.32)}>${T.prepared}</p>
       <button class="yes glow" id="open" ${fd(.45)}>${T.open}</button>
-      <span ${fdc('note-s',.55)}>${T.sound}</span>`,()=>{later(()=>rise(14),500);$('#open').onclick=()=>{S.tap();buzz(20);0;next()}}];
+      <span ${fdc('note-s',.55)}>${T.sound}</span>`,()=>{later(()=>rise(14),500);$('#open').onclick=()=>{S.tap();buzz(20);bgmStart();next()}}];
   }
   return[`${media(cloudSVG()+rainH,'rainy','ваше фото или GIF')}
     <p class="label" ${fd(.15)}>${esc(c.from)} ${g(c.fromF,'написала','написал')}</p>

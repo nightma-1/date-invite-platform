@@ -45,3 +45,11 @@ test('голосовое: пропускаем только https-аудио и 
   assert.equal(cleanOccasion({ scn: 'bday', to: 'A', from: 'B', voice: { url: 'http://x/v.webm', type: 'audio/webm' } }).voice, undefined);
   assert.equal(cleanOccasion({ scn: 'women', to: 'A', from: 'B', voice: { url: 'https://x/v.webm', type: 'audio/webm' } }).voice, undefined);
 });
+
+test('фоновая музыка: только https-аудио у дня рождения', async () => {
+  const { cleanOccasion } = await import('../api/click/create.js');
+  const ok = cleanOccasion({ scn: 'bday', to: 'A', from: 'B', song: { url: 'https://cdn.example/s.mp3', type: 'audio/mpeg', name: 'Трек' } });
+  assert.deepEqual(ok.song, { url: 'https://cdn.example/s.mp3', type: 'audio/mpeg', name: 'Трек' });
+  assert.equal(cleanOccasion({ scn: 'bday', to: 'A', from: 'B', song: { url: 'https://x/s.mp4', type: 'video/mp4' } }).song, undefined);
+  assert.equal(cleanOccasion({ scn: 'sorry', to: 'A', from: 'B', song: { url: 'https://x/s.mp3', type: 'audio/mpeg' } }).song, undefined);
+});
