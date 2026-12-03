@@ -186,6 +186,8 @@ canvas.rainc{position:absolute;inset:0;z-index:2;pointer-events:none}
 .media.tilt{transition:transform .18s ease-out;transform-style:preserve-3d;will-change:transform}
 .media.tilt>svg,.media.tilt>img,.media.tilt>video{transition:transform .18s ease-out}
 .media.tilt::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--gx,50%) var(--gy,35%),rgba(255,255,255,.42),transparent 55%);mix-blend-mode:soft-light}
+.note.karaoke{font-size:22px;transition:opacity .2s}
+.note.karaoke span{animation:kara .35s ease-out}@keyframes kara{from{opacity:0;transform:translateY(6px)}}
 .gift-pop.scratching{z-index:3!important;pointer-events:auto}
 .gift-pop .scratch{position:absolute;inset:0;border-radius:14px;touch-action:none;cursor:grab;z-index:4}
 .voice{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 4px;padding:10px 14px 10px 10px;border:0;border-radius:18px;background:var(--blush);color:inherit;cursor:pointer;text-align:left;font:inherit}
@@ -495,16 +497,26 @@ function evening(on){screenEl.classList.toggle('evening',!!on)}
    чтобы оборвать её, когда получатель включит голосовое автора. */
 let melBus=null;
 function stopMelody(){if(melBus){try{const a=ac();melBus.gain.setTargetAtTime(0,a.currentTime,.08);const b=melBus;setTimeout(()=>{try{b.disconnect()}catch(e){}},400)}catch(e){}melBus=null}}
-function hbMelody(){if(muted)return;const a=ac();if(!a)return;stopMelody();
+// Длина песни: 27.5 долей по SONG_BEAT секунд. Строки начинаются на долях 0, 6, 12, 19.
+const SONG_BEAT=.44,SONG_BEATS=27.5,SONG_LINES=[0,6,12,19];
+const songMs=()=>Math.round((SONG_BEATS*SONG_BEAT+.6)*1000);
+function hbMelody(){if(muted)return false;const a=ac();if(!a)return false;stopMelody();
   melBus=a.createGain();melBus.gain.value=1;melBus.connect(a.destination);
   const N={G4:392,A4:440,B4:493.88,C5:523.25,D5:587.33,E5:659.25,F5:698.46,G5:783.99};
   const seq=[['G4',.75],['G4',.25],['A4',1],['G4',1],['C5',1],['B4',2],['G4',.75],['G4',.25],['A4',1],['G4',1],['D5',1],['C5',2],
     ['G4',.75],['G4',.25],['G5',1],['E5',1],['C5',1],['B4',1],['A4',2],['F5',.75],['F5',.25],['E5',1],['C5',1],['D5',1],['C5',2.5]];
-  const beat=.34;let t=a.currentTime+.05;
+  const t0=a.currentTime+.08;let t=t0;
   const pluck=(f,at,vol,type,dur)=>{const o=a.createOscillator(),gn=a.createGain();o.type=type;o.frequency.value=f;
-    gn.gain.setValueAtTime(.0001,at);gn.gain.exponentialRampToValueAtTime(vol,at+.01);gn.gain.exponentialRampToValueAtTime(.0001,at+dur);
+    gn.gain.setValueAtTime(.0001,at);gn.gain.exponentialRampToValueAtTime(vol,at+.012);gn.gain.exponentialRampToValueAtTime(.0001,at+dur);
     o.connect(gn).connect(melBus);o.start(at);o.stop(at+dur+.05)};
-  seq.forEach(([n,d])=>{const f=N[n];pluck(f,t,.09,'sine',1.3);pluck(f*2,t,.025,'triangle',.5);pluck(f*3,t,.008,'sine',.3);t+=d*beat});
+  // мелодия — музыкальная шкатулка
+  seq.forEach(([n,d])=>{const f=N[n];pluck(f,t,.1,'sine',1.6);pluck(f*2,t,.028,'triangle',.6);pluck(f*3,t,.009,'sine',.35);t+=d*SONG_BEAT});
+  // мягкий аккомпанемент: бас и квинта на сильные доли (размер 3/4, затакт в одну долю)
+  const R={C:130.81,G:98,F:87.31};
+  [[1,'C'],[4,'G'],[7,'G'],[10,'C'],[13,'C'],[16,'F'],[19,'C'],[22,'G'],[25,'C']].forEach(([beat,ch])=>{
+    const at=t0+beat*SONG_BEAT,f=R[ch],len=ch==='C'&&beat===25?SONG_BEAT*3:SONG_BEAT*2.8;
+    pluck(f,at,.05,'triangle',len);pluck(f*1.5,at+SONG_BEAT,.025,'sine',SONG_BEAT*1.6);pluck(f*2,at+SONG_BEAT*2,.02,'sine',SONG_BEAT*1.4)});
+  return true;
 }
 
 /* ===== салют и имя из искр — момент полуночи ===== */
@@ -765,7 +777,8 @@ function TX(c){const uz=c.lang==='uz',p=c.polite,f=c.toF,ff=c.fromF,hasFrom=!!c.
     thanksHonest:pick('Rostini aytganing uchun rahmat','Rostini aytganingiz uchun rahmat'),willGet:`${hasFrom?esc(c.from):'Muallif'} ${pick('javobingni','javobingizni')} oladi`,
     soundOn:'Ovozni yoqish',soundOff:'Ovozni o‘chirish',
     voiceFrom:hasFrom?`${esc(c.from)} ${pick('senga','sizga')} ovozli xabar yozdi`:`${pick('senga','sizga')} ovozli xabar bor`,voicePlay:'Tinglash',voiceHeard:`${c.to} ovozli xabarni tingladi.`,
-    scratch:pick('barmog‘ing bilan o‘chir','barmog‘ingiz bilan o‘chiring'),scratchLabel:pick('o‘chir ✨','o‘chiring ✨')};
+    scratch:pick('barmog‘ing bilan o‘chir','barmog‘ingiz bilan o‘chiring'),scratchLabel:pick('o‘chir ✨','o‘chiring ✨'),
+    song:n=>{const l=pick('Tug‘ilgan kuning bilan','Tug‘ilgan kuningiz bilan');return[l,l,`${l}, ${n}`,l]}};
   return{
     forYou:`${esc(c.to)}, это тебе`,
     opensAt:d=>`Откроется ${d} ровно в 00:00`,
@@ -789,7 +802,8 @@ function TX(c){const uz=c.lang==='uz',p=c.polite,f=c.toF,ff=c.fromF,hasFrom=!!c.
     thanksHonest:'Спасибо, что честно',willGet:`${hasFrom?esc(c.from):'Автор'} получит твой ответ`,
     soundOn:'Включить звук',soundOff:'Выключить звук',
     voiceFrom:hasFrom?`${esc(c.from)} ${g(ff,'записала','записал')} тебе голосовое`:'Тебе записали голосовое',voicePlay:'Послушать',voiceHeard:c.to+' '+g(f,'послушала','послушал')+' голосовое.',
-    scratch:'сотри пальцем',scratchLabel:'сотри ✨'};
+    scratch:'сотри пальцем',scratchLabel:'сотри ✨',
+    song:n=>['С днём рождения тебя','С днём рождения тебя',`С днём рождения, ${n}`,'С днём рождения тебя']};
 }
 /* «Сделать такое же» ведёт в конструктор поздравлений с меткой, откуда пришли */
 const SAME_URL=c=>`https://senti.uz/builder/occasion?utm_source=occasion&utm_medium=recipient&utm_campaign=${encodeURIComponent(c.scn)}`;
@@ -857,9 +871,19 @@ R.cake=c=>{const T=TX(c);return[`${media(cakeSVG(c.age,T.candle),'')}
   later(()=>evening(true),500);
   const kill=el=>{if(!el||el.classList.contains('out')||done)return;el.classList.add('out');out++;S.puff();buzz(16);
     if(out===5){done=true;stopMic();notify(T.blown);
-      later(()=>{shade(.94);$('#lightsTxt').textContent=T.wished;$('#lights').classList.add('on');hbMelody()},450);
-      later(()=>{$('#lights').classList.remove('on');shade(0);evening(false);S.bloom();buzz([30,40,60]);const[x,y]=rel(md);bloom(x,y,110);later(()=>rainHearts(50),250);$('#hint').innerHTML='<span>'+T.comeTrue+'</span>'},2300);
-      later(next,4700)}};
+      let sing=false;
+      later(()=>{shade(.94);$('#lightsTxt').textContent=T.wished;$('#lights').classList.add('on');sing=hbMelody()},450);
+      later(()=>{$('#lights').classList.remove('on');shade(0);evening(false);buzz([30,40,60]);const[x,y]=rel(md);bloom(x,y,110);later(()=>rainHearts(50),250);
+        if(!sing){S.bloom();$('#hint').innerHTML='<span>'+T.comeTrue+'</span>';return}
+        // песня целиком: строки под тортом меняются в такт, как караоке
+        const lines=T.song(c.to),songStart=450+80;
+        $('#mic').hidden=true;$('#hint').classList.add('karaoke');
+        SONG_LINES.forEach((beat,i)=>later(()=>{$('#hint').innerHTML='<span>♪ '+esc(lines[i])+'</span>';if(i===2)rainHearts(40)},Math.max(0,songStart+beat*SONG_BEAT*1000-2300-150)));
+        later(()=>{$('#hint').innerHTML='<span>'+T.comeTrue+'</span>';S.bloom();const[x2,y2]=rel(md);bloom(x2,y2,90)},songStart+songMs()-2300-400);
+      },2300);
+      // без звука — как раньше; со звуком ждём конца песни
+      later(()=>{if(!sing)next()},4700);
+      later(()=>{if(sing)next()},450+songMs()+1400)}};
   const at=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.closest('.candle')};
   cz.addEventListener('pointerdown',e=>{down=true;kill(at(e))});
   cz.addEventListener('pointermove',e=>{if(down||e.pointerType!=='mouse')kill(at(e))});
