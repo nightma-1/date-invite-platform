@@ -127,7 +127,7 @@ export const UI = {
     midnightDemo: '▶ Посмотреть, как откроется в 00:00',
     photoAgain: 'После входа фото, голосовое и музыка не сохранились — добавь их ещё раз.',
     song: 'Музыка фоном · MP3 до 10 МБ',
-    songHint: 'Тихо играет всё поздравление и затихает под «Happy Birthday» и голосовое. Загружай только музыку, которую можно использовать.',
+    songHint: 'Играет с первой секунды до конца и заменяет «Happy Birthday». Затихает только под голосовое. Загружай только музыку, которую можно использовать.',
     songPick: '🎵 Выбрать трек', songBad: 'Нужен аудиофайл MP3, M4A, OGG или WAV до 10 МБ.',
   },
   uz: {
@@ -170,7 +170,7 @@ export const UI = {
     midnightDemo: '▶ Soat 00:00 dagi ochilishni ko‘rish',
     photoAgain: 'Kirgandan keyin rasm, ovozli xabar va musiqa saqlanmadi — ularni qaytadan qo‘shing.',
     song: 'Fon musiqasi · MP3, 10 MB gacha',
-    songHint: 'Butun tabrik davomida sekin yangraydi, «Happy Birthday» va ovozli xabar paytida pasayadi. Faqat foydalanish mumkin bo‘lgan musiqani yuklang.',
+    songHint: 'Birinchi soniyadan oxirigacha yangraydi va «Happy Birthday» o‘rniga chaladi. Faqat ovozli xabar paytida pasayadi. Faqat foydalanish mumkin bo‘lgan musiqani yuklang.',
     songPick: '🎵 Trek tanlash', songBad: 'MP3, M4A, OGG yoki WAV audio fayl kerak, 10 MB gacha.',
   },
 };

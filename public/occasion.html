@@ -581,7 +581,7 @@ let tiltEl=null;
 function tiltTo(rx,ry){if(!tiltEl||RM)return;tiltEl.style.transform=`perspective(700px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
   tiltEl.style.setProperty('--gx',(50+ry*4).toFixed(1)+'%');tiltEl.style.setProperty('--gy',(40-rx*4).toFixed(1)+'%');
   const inner=tiltEl.querySelector(':scope > svg, :scope > img, :scope > video');if(inner)inner.style.transform=`translate(${(ry*1.3).toFixed(1)}px,${(-rx*1.3).toFixed(1)}px) scale(1.07)`}
-function tiltBind(){tiltEl=null;const md=deck.querySelector('.slot:not(.leaving) #md');if(md&&['cover','wait'].includes(st.step)){tiltEl=md;md.classList.add('tilt')}}
+function tiltBind(){tiltEl=null;const md=deck.querySelector('.slot:not(.leaving) #md');if(md&&['tap','cover','wait'].includes(st.step)){tiltEl=md;md.classList.add('tilt')}}
 screenEl.addEventListener('pointermove',e=>{if(!tiltEl)return;const r=screenEl.getBoundingClientRect();tiltTo(-((e.clientY-r.top)/r.height-.5)*12,((e.clientX-r.left)/r.width-.5)*14)},{passive:true});
 addEventListener('deviceorientation',e=>{if(!tiltEl||e.beta==null)return;const b=Math.max(-20,Math.min(20,e.beta-40)),gm=Math.max(-20,Math.min(20,e.gamma||0));tiltTo(-b*.4,gm*.5)});
 
@@ -755,11 +755,11 @@ const media=(inner,cls,ph)=>{const p=coverPhoto();
 /* ===== screens ===== */
 const st={step:null,branch:null,tilt:0};
 function steps(c){
-  if(c.scn==='bday')return[c.early?'wait':null,'cover','cake','msg',c.gift?'gift':null,'reply','final','end'].filter(Boolean);
+  if(c.scn==='bday')return[needTap(c)?'tap':null,c.early?'wait':null,'cover','cake','msg',c.gift?'gift':null,'reply','final','end'].filter(Boolean);
   if(['women','anniv','proud','newyear'].includes(c.scn))return['cover','msg','reply','final','end'];
   return['cover','confess',c.peace.length?'peace':null,'ask',st.branch||'yes'].filter(Boolean);
 }
-function next(){const c=cfg(),l=steps(c);go(l[l.indexOf(st.step)+1]||l[l.length-1])}
+function next(){const c=cfg(),l=steps(c),i=l.indexOf(st.step);go(i<0?l[0]:(l[i+1]||l[l.length-1]))}
 const R={};
 
 /* ===== тексты экранов: русский и узбекский =====
@@ -795,6 +795,7 @@ function TX(c){const uz=c.lang==='uz',p=c.polite,f=c.toF,ff=c.fromF,hasFrom=!!c.
     soundOn:'Ovozni yoqish',soundOff:'Ovozni o‘chirish',
     voiceFrom:hasFrom?`${esc(c.from)} ${pick('senga','sizga')} ovozli xabar yozdi`:`${pick('senga','sizga')} ovozli xabar bor`,voicePlay:'Tinglash',voiceHeard:`${c.to} ovozli xabarni tingladi.`,
     scratch:pick('barmog‘ing bilan o‘chir','barmog‘ingiz bilan o‘chiring'),scratchLabel:pick('o‘chir ✨','o‘chiring ✨'),
+    tapOpen:pick('Ochish uchun bos','Ochish uchun bosing'),soundTip:pick('🔊 ovozni yoq','🔊 ovozni yoqing'),
     song:n=>{const l=pick('Tug‘ilgan kuning bilan','Tug‘ilgan kuningiz bilan');return[l,l,`${l}, ${n}`,l]}};
   return{
     forYou:`${esc(c.to)}, это тебе`,
@@ -820,6 +821,7 @@ function TX(c){const uz=c.lang==='uz',p=c.polite,f=c.toF,ff=c.fromF,hasFrom=!!c.
     soundOn:'Включить звук',soundOff:'Выключить звук',
     voiceFrom:hasFrom?`${esc(c.from)} ${g(ff,'записала','записал')} тебе голосовое`:'Тебе записали голосовое',voicePlay:'Послушать',voiceHeard:c.to+' '+g(f,'послушала','послушал')+' голосовое.',
     scratch:'сотри пальцем',scratchLabel:'сотри ✨',
+    tapOpen:'Коснись, чтобы открыть',soundTip:'🔊 включи звук',
     song:n=>['С днём рождения тебя','С днём рождения тебя',`С днём рождения, ${n}`,'С днём рождения тебя']};
 }
 /* «Сделать такое же» ведёт в конструктор поздравлений с меткой, откуда пришли */
@@ -830,6 +832,20 @@ function photosOf(){const o=window.__OCC||{};let a=Array.isArray(o.photos)?o.pho
   return a.filter(x=>x&&typeof x.url==='string'&&/^(https:|blob:)/.test(x.url)).slice(0,5)}
 const isVid=x=>/\.(mp4|webm)(\?|#|$)/i.test(x.url)||(x.type||'').startsWith('video/');
 const mediaEl=x=>isVid(x)?`<video src="${esc(x.url)}" autoplay muted loop playsinline></video>`:`<img src="${esc(x.url)}" alt="">`;
+
+/* Заставка «Коснись, чтобы открыть»: браузер не даёт звук до первого касания.
+   Нужна, только когда есть что озвучивать с первой секунды — фоновая музыка
+   автора или салют в полночь. Одно касание открывает звук на всё поздравление. */
+function needTap(c){return!!window.__OCC&&c.scn==='bday'&&!st.tapped&&(!!songOf()||c.early)}
+R.tap=c=>{const T=TX(c);evening(!!c.early);
+  return[`${media(giftSVG(),'')}
+    <p class="label" ${fd(.15)}>${T.forYou}</p>
+    <h1 class="name" ${fd(.22)}>${T.tapOpen}</h1>
+    <button class="yes glow" id="open" ${fd(.35)}>🎁 ${T.open}</button>
+    <span ${fdc('note-s',.45)}>${T.soundTip}</span>`,()=>{
+  const card=deck.querySelector('.slot:last-child .ic');let gone=false;
+  const go2=()=>{if(gone)return;gone=true;st.tapped=true;ac();S.tap();buzz(20);bgmStart();postStep('tap');next()};
+  $('#open').onclick=go2;card.addEventListener('click',go2);card.style.cursor='pointer'}]};
 
 R.wait=c=>{
   evening(true);const T=TX(c);
@@ -889,7 +905,7 @@ R.cake=c=>{const T=TX(c);return[`${media(cakeSVG(c.age,T.candle),'')}
   const kill=el=>{if(!el||el.classList.contains('out')||done)return;el.classList.add('out');out++;S.puff();buzz(16);
     if(out===5){done=true;stopMic();notify(T.blown);
       let sing=false;
-      later(()=>{shade(.94);$('#lightsTxt').textContent=T.wished;$('#lights').classList.add('on');sing=hbMelody()},450);
+      later(()=>{shade(.94);$('#lightsTxt').textContent=T.wished;$('#lights').classList.add('on');sing=songOf()?false:hbMelody()},450);
       later(()=>{$('#lights').classList.remove('on');shade(0);evening(false);buzz([30,40,60]);const[x,y]=rel(md);bloom(x,y,110);later(()=>rainHearts(50),250);
         if(!sing){S.bloom();$('#hint').innerHTML='<span>'+T.comeTrue+'</span>';return}
         // песня целиком: строки под тортом меняются в такт, как караоке
