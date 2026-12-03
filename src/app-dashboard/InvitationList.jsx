@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { canLinkTelegram, startTelegramLink, LINK_EVENT } from '../lib/telegramAccountLink.js';
 import { supabase } from '../lib/supabaseClient.js';
+import { track } from '../lib/analytics.js';
 import { PAYME_ENABLED } from '../lib/paymeConfig.js';
 import AuthGate from '../app-builder/AuthGate.jsx';
 import SaveAccessCard from '../components/ui/SaveAccessCard.jsx';
@@ -397,15 +398,19 @@ export default function InvitationList() {
             <span aria-hidden="true" style={{ fontSize: 20 }}>→</span>
           </Link>
         )}
-        {isAdmin && (
+        {/* День рождения открыт всем; владелец там же видит остальные поводы */}
+        {(
           <Link
             to="/builder/occasion"
+            onClick={() => track('dashboard_bday_click')}
             className="mb-6 flex items-center justify-between gap-3 rounded-2xl px-4 py-3.5 no-underline"
             style={{ background: t.berry, color: '#fff', fontFamily: t.fontUI }}
           >
             <span>
-              <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>Новые поводы</span>
-              <span style={{ display: 'block', fontSize: 12.5, opacity: 0.85 }}>День рождения, извинение, 8 марта и другие · тест, видишь только ты</span>
+              <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>{tr('dashboard.bdayCardTitle')}</span>
+              <span style={{ display: 'block', fontSize: 12.5, opacity: 0.85 }}>
+                {tr('dashboard.bdayCardSub')}{isAdmin ? ' · + другие поводы (видишь только ты)' : ''}
+              </span>
             </span>
             <span aria-hidden="true" style={{ fontSize: 20 }}>→</span>
           </Link>

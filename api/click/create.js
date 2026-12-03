@@ -9,6 +9,7 @@ import { clickProvider, isClickConfigured, PAYMENT_METHOD } from '../../src/lib/
 import { paymeProvider, isPaymeConfigured } from '../../src/lib/paymeProvider.js';
 import { rateLimit, clientIp } from '../_lib/rateLimit.js';
 import { MUSEUM_PUBLIC, museumPublishPrice, museumExtendPrice, museumTerm } from '../../src/lib/museumPlans.js';
+import { occasionPrice } from '../../src/lib/occasions.js';
 
 const INVITATION_PRICE = 19000; // сум, см. ТЗ раздел 3 (цена задаётся только здесь, клиент её не передаёт)
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -90,7 +91,7 @@ export default async function handler(req, res) {
 
   const { data: invitation, error: invitationError } = await supabase
     .from('invitations')
-    .select('id, status, user_id, kind, reply_to')
+    .select('id, status, user_id, kind, reply_to, occasion')
     .eq('id', invitationId)
     .single();
 
@@ -158,7 +159,14 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: 'музей пока недоступен' });
   }
 
-  let amount = INVITATION_PRICE;
+  // Поводы: клиентам открыт только день рождения, у него своя цена.
+  // Повод читаем из базы, а не из запроса, — подменить его клиент не может.
+  const occasionAmount = invitation.kind === 'occasion' ? occasionPrice(invitation.occasion?.scn) : null;
+  if (invitation.kind === 'occasion' && !occasionAmount) {
+    return res.status(403).json({ error: 'этот повод пока недоступен' });
+  }
+
+  let amount = occasionAmount || INVITATION_PRICE;
   let termDays = null;
   let features = null;
   if (invitation.kind === 'museum') {
@@ -193,6 +201,8 @@ export default async function handler(req, res) {
   // Подарочный код: одно бесплатное приглашение (не музей), ровно один раз
   if (promoInput.startsWith('GIFT-') && !isExtension) {
     if (invitation.kind === 'museum') return res.status(400).json({ error: 'подарочный код не для музея', promoInvalid: true });
+    // Код куплен за цену свидания (19 000), а поздравление дороже
+    if (invitation.kind === 'occasion') return res.status(400).json({ error: 'подарочный код действует только на приглашение на свидание', promoInvalid: true });
     return redeemGift(res, admin, { code: promoInput, userId, invitationId, method });
   }
 

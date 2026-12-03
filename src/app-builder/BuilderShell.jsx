@@ -765,6 +765,22 @@ export default function BuilderShell() {
         <LanguageSwitcher />
       </div>
 
+      {/* «Что хочешь сказать?»: свидание (этот конструктор) или день рождения */}
+      {state.activeStepIndex === 0 && !state.editInvitationId && !state.replyTo && (
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 8, padding: '10px 16px 0', flexWrap: 'wrap', fontFamily: T.font }}>
+          <span style={{ padding: '8px 14px', borderRadius: 100, background: T.pink, color: '#fff', fontSize: 13, fontWeight: 700 }}>
+            {t('builder.occasionDate')}
+          </span>
+          <Link
+            to="/builder/occasion"
+            onClick={() => track('builder_occasion_switch', { to: 'bday' })}
+            style={{ padding: '8px 14px', borderRadius: 100, background: '#fff', border: `1.5px solid ${T.pinkBorder}`, color: T.darkPurple, fontSize: 13, fontWeight: 700, textDecoration: 'none' }}
+          >
+            🎂 {t('builder.occasionBday')}
+          </Link>
+        </div>
+      )}
+
       {/* Progress bar with heart */}
       <div style={{ position: 'relative', height: 6, background: T.pinkMid }}>
         <div style={{

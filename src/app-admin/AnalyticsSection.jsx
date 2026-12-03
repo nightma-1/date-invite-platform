@@ -13,6 +13,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { A, DataTable, Stat } from './adminUi.jsx';
 
+const OCC_STEP_LABELS = {
+  wait: 'Ждут полуночи', cover: 'Обложка', cake: 'Торт и свечи', mic_on: '…включили микрофон',
+  msg: 'Поздравление', gift: 'Подарок', reply: 'Ответ', final: '«Понравилось?»', end: 'Финал', make_same: 'Нажали «Сделать такое же»',
+};
+
 // Цвета и шрифты админки (см. adminUi.jsx); имя t осталось от старого стиля.
 const t = A;
 
@@ -148,6 +153,7 @@ export default function AnalyticsSection() {
   const [loading, setLoading] = useState(true);
   const [metric, setMetric] = useState('visitors');
   const [showDetails, setShowDetails] = useState(false);
+  const [occSteps, setOccSteps] = useState(null);
 
   const rangeLabel = range.from === range.to
     ? formatYmd(range.from)
@@ -166,6 +172,9 @@ export default function AnalyticsSection() {
       supabase.rpc('admin_analytics', { p_from: dayStartIso(range.from), p_to: dayEndIso(range.to) }),
       supabase.rpc('admin_analytics', { p_from: dayStartIso(prevRange.from), p_to: dayEndIso(prevRange.to) }),
     ]);
+    // Шаги получателя у поводов — отдельной функцией, ошибка не ломает остальное
+    supabase.rpc('admin_occasion_steps', { p_from: dayStartIso(range.from), p_to: dayEndIso(range.to) })
+      .then(({ data: occ, error: occError }) => setOccSteps(occError ? null : (occ || [])));
     if (cur.error) {
       // Самый частый случай — миграция аналитики ещё не применена к базе
       setError(
@@ -210,6 +219,14 @@ export default function AnalyticsSection() {
     label: `${s.idx + 1}. ${STEP_LABELS[s.step] || s.step}`,
     value: s.visitors,
   }))), [data]);
+
+  // День рождения: сколько приглашений дошло до каждого экрана получателя
+  const bdaySteps = useMemo(() => {
+    const order = ['wait', 'cover', 'cake', 'mic_on', 'msg', 'gift', 'reply', 'final', 'end', 'make_same'];
+    const rows = (occSteps || []).filter((r) => r.scn === 'bday' && order.includes(r.step));
+    rows.sort((a, b) => order.indexOf(a.step) - order.indexOf(b.step));
+    return toBars(rows.map((r) => ({ label: OCC_STEP_LABELS[r.step] || r.step, value: r.invitations })));
+  }, [occSteps]);
 
   const knownCampaigns = useMemo(() => {
     const set = new Set();
@@ -337,6 +354,11 @@ export default function AnalyticsSection() {
           {/* Конструктор по шагам */}
           <SubTitle>Конструктор по шагам: где бросают</SubTitle>
           {builderSteps.length ? <Bars rows={builderSteps} /> : <p className="text-sm opacity-60">Нет данных.</p>}
+          <div className="mb-8" />
+
+          {/* День рождения: экраны получателя */}
+          <SubTitle>День рождения: где уходят получатели</SubTitle>
+          {bdaySteps.length ? <Bars rows={bdaySteps} /> : <p className="text-sm opacity-60">Нет данных.</p>}
           <div className="mb-8" />
 
           {/* Препятствия и сбои */}

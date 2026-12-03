@@ -16,7 +16,9 @@ export default {
   },
 
   landing: {
-    newsPill: '🎁 Yangilik: do‘stingizga taklifnoma sovg‘a qiling',
+    bdayLink: 'Yoki tug‘ilgan kun bilan tabriklang',
+    bdayPrice: '🎂 Tug‘ilgan kun tabrigi — 25 000 so‘m',
+    newsPill: '🎂 Yangilik: tug‘ilgan kun tabrigi',
     giftQuestion: 'O‘zingizga emasmi? Anchadan beri cho‘zib yurgan do‘stingizga sovg‘a qiling',
     giftButton: '🎁 Sovg‘a sifatida sotib olish',
     heroTag: "💌 Uchrashuvga taklifnoma",
@@ -123,6 +125,8 @@ export default {
   },
 
   builder: {
+    occasionDate: 'Uchrashuvga taklif qilish',
+    occasionBday: 'Tug‘ilgan kun bilan tabriklash',
     replyFree: 'Taklifga javob — bepul',
     tgShare: "Telegram'da yuborish ✈️",
     tgShareText: 'Senga bir narsa bor 💌',
@@ -376,6 +380,8 @@ export default {
   },
 
   dashboard: {
+    bdayCardTitle: '🎂 Tug‘ilgan kun tabrigi',
+    bdayCardSub: 'Shamli tort, qutidagi sovg‘a, aynan soat 00:00 da ochiladi',
     partnerBanner: "🤝 Hamkor kabineti · {{available}} so'm to'lovga tayyor",
     partnerBannerAction: 'Ochish →',
     backHome: '← Bosh sahifaga',
