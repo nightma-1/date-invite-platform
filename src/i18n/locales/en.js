@@ -16,7 +16,9 @@ export default {
   },
 
   landing: {
-    newsPill: '🎁 New: gift an invitation to a friend',
+    bdayLink: 'Or wish someone a happy birthday',
+    bdayPrice: '🎂 Birthday greeting — 25,000 sum',
+    newsPill: '🎂 New: birthday greetings',
     giftQuestion: 'Not for you? Gift it to a friend who keeps putting it off',
     giftButton: '🎁 Buy as a gift',
     heroTag: '💌 Date invitation',
@@ -123,6 +125,8 @@ export default {
   },
 
   builder: {
+    occasionDate: 'Ask on a date',
+    occasionBday: 'Wish a happy birthday',
     replyFree: 'A reply to an invitation is free',
     tgShare: 'Send on Telegram ✈️',
     tgShareText: "I've got something for you 💌",
@@ -376,6 +380,8 @@ export default {
   },
 
   dashboard: {
+    bdayCardTitle: '🎂 Birthday greeting',
+    bdayCardSub: 'Cake with candles, a gift box, opens exactly at 00:00',
     partnerBanner: '🤝 Partner dashboard · {{available}} UZS ready for payout',
     partnerBannerAction: 'Open →',
     backHome: '← Back home',

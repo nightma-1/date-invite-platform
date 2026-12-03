@@ -16,7 +16,9 @@ export default {
   },
 
   landing: {
-    newsPill: '🎁 Новое: подари приглашение другу',
+    bdayLink: 'Или поздравь с днём рождения',
+    bdayPrice: '🎂 Поздравление с днём рождения — 25 000 сум',
+    newsPill: '🎂 Новое: поздравление с днём рождения',
     giftQuestion: 'Не тебе? Подари тому, кто давно тянет',
     giftButton: '🎁 Купить в подарок',
     heroTag: '💌 Приглашение на свидание',
@@ -125,6 +127,8 @@ export default {
   },
 
   builder: {
+    occasionDate: 'Позвать на свидание',
+    occasionBday: 'Поздравить с днём рождения',
     replyFree: 'Ответ на приглашение — бесплатно',
     tgShare: 'Отправить в Telegram ✈️',
     tgShareText: 'У меня для тебя кое-что есть 💌',
@@ -380,6 +384,8 @@ export default {
   },
 
   dashboard: {
+    bdayCardTitle: '🎂 Поздравление с днём рождения',
+    bdayCardSub: 'Торт со свечами, подарок в коробке, открытие ровно в 00:00',
     partnerBanner: '🤝 Партнёрский кабинет · {{available}} сум к выплате',
     partnerBannerAction: 'Открыть →',
     backHome: '← На главную',

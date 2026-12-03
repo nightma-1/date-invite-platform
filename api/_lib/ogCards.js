@@ -144,18 +144,25 @@ export function occasionText(occasion) {
     proud: 'я горжусь тобой',
     newyear: 'с Новым годом',
   }[scn] || 'это тебе';
-  let sub = 'Открой, когда будет минутка';
+  const uz = scn === 'bday' && occasion?.lang === 'uz';
+  const polite = uz && ['mom', 'dad', 'colleague'].includes(occasion?.rel);
+  const title = uz ? (polite ? 'tug‘ilgan kuningiz bilan' : 'tug‘ilgan kuning bilan') : headline;
+  let sub = uz ? 'Vaqtingiz bo‘lganda oching' : 'Открой, когда будет минутка';
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(occasion?.openAt || '');
   if (scn === 'bday' && m) {
     const target = Date.UTC(+m[1], +m[2] - 1, +m[3]) - 5 * 3600e3;
     if (target > Date.now()) {
-      const day = new Date(target).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Asia/Tashkent' });
-      sub = `Откроется ${day} в 00:00`;
+      if (uz) {
+        const months = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+        sub = `${+m[3]}-${months[+m[2] - 1]} kuni 00:00 da ochiladi`;
+      } else {
+        const day = new Date(target).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Asia/Tashkent' });
+        sub = `Откроется ${day} в 00:00`;
+      }
     }
   }
-  return { headline, sub, templateKey: scn === 'sorry' ? 'darkromance' : 'romantic' };
+  return { headline: title, sub, templateKey: scn === 'sorry' ? 'darkromance' : 'romantic' };
 }
-
 export function inviteCard({ name, templateKey, headline = 'это тебе', sub = 'Открой, когда будет минутка' }) {
   const p = paletteFor(templateKey);
   const n = cleanName(name);

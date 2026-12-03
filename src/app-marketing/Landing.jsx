@@ -22,7 +22,7 @@ import { track } from '../lib/analytics.js';
 import { supabase } from '../lib/supabaseClient.js';
 
 // Куда ведёт плашка «Новое» над заголовком (текст — landing.newsPill)
-const NEWS_LINK = '/gift';
+const NEWS_LINK = '/builder/occasion';
 
 // Живое превью в шапке — не статичная картинка, а настоящий проход по
 // всему сценарию (вопрос → реакция → дата → выбор → финал) на примерных
@@ -365,6 +365,11 @@ export default function Landing() {
                   </motion.button>
                 </Link>
               </div>
+              <p className="mt-4" style={{ fontSize: 14, fontFamily: T.font }}>
+                <Link to="/builder/occasion" onClick={() => track('landing_bday_click', { place: 'hero' })} style={{ color: T.pink, fontWeight: 700, textDecoration: 'none' }}>
+                  🎂 {t('landing.bdayLink')} →
+                </Link>
+              </p>
               <LandingStats />
             </div>
 
@@ -437,6 +442,12 @@ export default function Landing() {
               {t('landing.createBtn')}
             </motion.button>
           </Link>
+
+          <p style={{ color: '#fff', opacity: 0.8, fontSize: 14, fontFamily: T.font, marginTop: 14 }}>
+            <Link to="/builder/occasion" onClick={() => track('landing_bday_click', { place: 'price' })} style={{ color: '#fff', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+              {t('landing.bdayPrice')}
+            </Link>
+          </p>
 
           {/* Подарок другу — тут же, где человек смотрит на цену */}
           <div style={{ borderTop: '1px solid rgba(255,255,255,0.12)', marginTop: 28, paddingTop: 22 }}>

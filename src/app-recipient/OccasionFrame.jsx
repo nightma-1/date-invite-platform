@@ -33,9 +33,17 @@ export default function OccasionFrame({ slug, occasion, isPreview = false, style
       if (e.origin !== window.location.origin) return;
       if (!frameRef.current || e.source !== frameRef.current.contentWindow) return;
       const msg = e.data;
-      if (!msg || msg.source !== 'senti-occasion' || typeof msg.text !== 'string') return;
+      if (!msg || msg.source !== 'senti-occasion') return;
       // В превью автор смотрит сам — ничего не сохраняем и в бот не шлём.
       if (isPreview || !slug) return;
+      // Шаг получателя (cover, cake, gift…) — только в аналитику: по этим
+      // событиям видно, на каком экране люди уходят. Автору в бот не идёт.
+      if (msg.type === 'step') {
+        const step = String(msg.step || '').slice(0, 24);
+        if (step) track('occasion_step', { scn: occasion?.scn || null, step, lang: occasion?.lang || 'ru' }, { slug });
+        return;
+      }
+      if (typeof msg.text !== 'string') return;
 
       const text = msg.text.slice(0, TEXT_LIMIT);
       logRef.current = [...logRef.current, text].slice(-LOG_LIMIT);
@@ -61,7 +69,7 @@ export default function OccasionFrame({ slug, occasion, isPreview = false, style
       ref={frameRef}
       title="Senti"
       src={occasionSrc(occasion)}
-      allow="autoplay; vibrate"
+      allow="autoplay; vibrate; microphone"
       style={{ display: 'block', width: '100%', height: isPreview ? '100%' : '100dvh', border: 0, ...style }}
     />
   );

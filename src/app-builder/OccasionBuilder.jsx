@@ -1,24 +1,35 @@
 /**
  * © 2026 Senti. Все права защищены (см. LICENSE в корне проекта).
  *
- * Конструктор поводов: день рождения, «Ты меня простишь?», 8 марта,
- * годовщина, «Горжусь тобой», Новый год. Пока это тест: страница открывается
- * только владельцу сервиса (profiles.is_admin), остальные видят заглушку.
- * Это проверка только для интерфейса — опубликовать без оплаты сервер
- * всё равно даст лишь владельцу (/api/click/create).
+ * Конструктор поводов. День рождения открыт всем и стоит 25 000 сум
+ * (src/lib/occasions.js), остальные поводы — «Ты меня простишь?», 8 марта,
+ * годовщина, «Горжусь тобой», Новый год — пока видит только владелец
+ * сервиса (profiles.is_admin), и публикует их бесплатно. Цену и доступ
+ * проверяет сервер (/api/click/create), здесь — только показ.
+ *
+ * Язык: конструктор и само поздравление всегда на одном языке (ru или uz).
+ * Переключатель меняет язык всего сайта, а в поздравление уходит occasion.lang.
  *
  * Экраны получателя рисует public/occasion.html, превью справа — та же
  * страница в рамке, поэтому автор видит ровно то, что получит человек.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { supabase } from '../lib/supabaseClient.js';
-import { track } from '../lib/analytics.js';
+import { track, trackBeforeLeaving } from '../lib/analytics.js';
 import { inviteShareUrl } from '../lib/shareLink.js';
 import { uploadMedia, validateMediaFile } from '../lib/uploadMedia.js';
+import { getStoredPromo, storePromo, checkPromo, normalizePromo, discounted } from '../lib/promo.js';
+import { PAYME_ENABLED } from '../lib/paymeConfig.js';
+import { pixelInitiateCheckout } from '../lib/metaPixel.js';
+import { BIRTHDAY_PRICE, isPublicOccasion } from '../lib/occasions.js';
+import { useIsAdmin } from '../lib/useIsAdmin.js';
+import { withRetry, isNetworkError } from './publishDraft.js';
 import AuthGate from './AuthGate.jsx';
 import OccasionFrame from '../app-recipient/OccasionFrame.jsx';
+import { ROLES, WISHES, UI } from './occasionTexts.js';
 
 const C = {
   ground: '#FFF6F3', surface: '#FFFFFF', blush: '#FFDCE5', ink: '#2A0F20',
@@ -27,6 +38,7 @@ const C = {
 const DISPLAY = "'Yeseva One', Georgia, serif";
 const TEXT = "'Onest', system-ui, sans-serif";
 
+// Поводы кроме дня рождения — только для владельца и только по-русски
 const SCENARIOS = [
   { id: 'bday', label: 'День рождения' },
   { id: 'sorry', label: 'Ты меня простишь?' },
@@ -37,7 +49,6 @@ const SCENARIOS = [
 ];
 
 const DEFAULT_WISH = {
-  bday: 'Ты человек, рядом с которым любой день становится лучше. Пусть этот год будет таким же тёплым, как ты.',
   women: 'С 8 марта! Пусть будет легко, тепло и много того, что радует.',
   anniv: 'Спасибо, что мы вместе. Каждый из этих дней — мой любимый.',
   proud: 'Я горжусь тобой. Не только результатом — тем, как всё было сделано.',
@@ -45,10 +56,9 @@ const DEFAULT_WISH = {
 };
 
 const PEACE_OPTIONS = ['кофе за мной', 'прогулка', 'фильм выбираешь ты', 'молчу весь вечер'];
-
-function generateSlug() {
-  return Math.random().toString(36).slice(2, 10);
-}
+const MAX_PHOTOS = 5;
+const FORM_KEY = 'senti:occasion-form';
+const DRAFT_KEY = 'senti:occasion-draft';
 
 function useDebounced(value, ms) {
   const [v, setV] = useState(value);
@@ -59,151 +69,255 @@ function useDebounced(value, ms) {
   return v;
 }
 
-export default function OccasionBuilder() {
-  const [auth, setAuth] = useState({ status: 'loading', user: null, isAdmin: false });
-
-  async function loadAuth() {
-    const { data } = await supabase.auth.getSession();
-    const user = data.session?.user || null;
-    if (!user) {
-      setAuth({ status: 'signed_out', user: null, isAdmin: false });
-      return;
-    }
-    const { data: profile } = await supabase.from('profiles').select('is_admin').eq('id', user.id).maybeSingle();
-    setAuth({ status: 'ready', user, isAdmin: Boolean(profile?.is_admin) });
-  }
-  useEffect(() => {
-    loadAuth();
-  }, []);
-
-  if (auth.status === 'loading') return <Shell><p style={{ color: C.muted }}>Загружаем…</p></Shell>;
-  if (auth.status === 'signed_out') {
-    return (
-      <Shell>
-        <AuthGate onAuthenticated={loadAuth} />
-      </Shell>
-    );
-  }
-  if (!auth.isAdmin) {
-    return (
-      <Shell>
-        <h1 style={{ fontFamily: DISPLAY, fontSize: 32, margin: '0 0 12px' }}>Скоро здесь будут новые поводы</h1>
-        <p style={{ color: C.muted }}>Пока можно создать приглашение на свидание.</p>
-        <Link to="/builder" style={{ color: C.cherry, fontWeight: 600 }}>Создать приглашение →</Link>
-      </Shell>
-    );
-  }
-  return <OccasionForm user={auth.user} />;
+function readJson(key) {
+  try { return JSON.parse(window.localStorage.getItem(key) || 'null'); } catch { return null; }
+}
+function writeJson(key, value) {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, JSON.stringify(value));
+  } catch { /* без localStorage просто не переживёт перезагрузку */ }
 }
 
-function OccasionForm({ user }) {
-  const [scn, setScn] = useState('sorry');
-  const [to, setTo] = useState('');
-  const [toF, setToF] = useState(true);
-  const [from, setFrom] = useState('');
-  const [fromF, setFromF] = useState(false);
-  const [wishes, setWishes] = useState(DEFAULT_WISH);
-  const [age, setAge] = useState('');
-  const [gift, setGift] = useState('');
+const fmt = (n) => n.toLocaleString('ru-RU');
+
+export default function OccasionBuilder() {
+  const { i18n } = useTranslation();
+  const lang = i18n.language?.startsWith('uz') ? 'uz' : 'ru';
+  const isAdmin = useIsAdmin();
+  const t = UI[lang];
+
+  // Форма переживает уход на вход через Telegram и обратно (без файлов фото)
+  const saved = useMemo(() => readJson(FORM_KEY), []);
+  const [scn, setScn] = useState(saved?.scn || 'bday');
+  const [to, setTo] = useState(saved?.to || '');
+  const [toF, setToF] = useState(saved?.toF ?? true);
+  const [from, setFrom] = useState(saved?.from || '');
+  const [fromF, setFromF] = useState(saved?.fromF ?? false);
+  const [rel, setRel] = useState(saved?.rel || 'friend');
+  const [wish, setWish] = useState(saved?.wish || WISHES[lang].friend[0]);
+  const [otherWishes, setOtherWishes] = useState(DEFAULT_WISH);
+  const [age, setAge] = useState(saved?.age || '');
+  const [gift, setGift] = useState(saved?.gift || '');
   const [since, setSince] = useState('');
   const [reason, setReason] = useState('');
   const [peace, setPeace] = useState(['прогулка']);
-  // Фото или GIF на обложку. До публикации — только локальный blob: для превью,
-  // в хранилище файл уходит при нажатии «Опубликовать».
-  const [photoFile, setPhotoFile] = useState(null);
-  const [photoPreview, setPhotoPreview] = useState('');
-  const [photoError, setPhotoError] = useState(null);
-  // День рождения: открыть сразу или ровно в 00:00 выбранного дня (Ташкент)
-  const [openMode, setOpenMode] = useState('now');
-  const [openAt, setOpenAt] = useState('');
+  // Фото и GIF: до публикации — локальные blob: для превью, в хранилище
+  // файлы уходят при оплате. Первое — обложка, остальные — слайдшоу.
+  const [photos, setPhotos] = useState([]); // [{ file, url }]
+  const [photoError, setPhotoError] = useState(saved?.hadPhotos ? 'again' : null);
+  const [openMode, setOpenMode] = useState(saved?.openMode || 'now');
+  const [openAt, setOpenAt] = useState(saved?.openAt || '');
+
+  const [stage, setStage] = useState('form'); // form | pay | auth
+  const [pendingMethod, setPendingMethod] = useState('invoice');
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
   const [copied, setCopied] = useState(false);
 
-  const occasion = useMemo(() => {
-    const base = { scn, to: to.trim(), toF, from: from.trim(), fromF };
-    if (scn === 'sorry') return { ...base, reason: reason.trim(), peace };
-    const extra = { wish: (wishes[scn] || '').trim() };
-    if (scn === 'bday') {
-      return { ...base, ...extra, age: age.trim(), gift: gift.trim(), openAt: openMode === 'midnight' ? openAt : '' };
-    }
-    if (scn === 'anniv') return { ...base, ...extra, since };
-    return { ...base, ...extra };
-  }, [scn, to, toF, from, fromF, wishes, age, gift, since, reason, peace, openMode, openAt]);
+  const [promoInput, setPromoInput] = useState(() => getStoredPromo());
+  const [promo, setPromo] = useState(null);
+  const [promoOpen, setPromoOpen] = useState(() => Boolean(getStoredPromo()));
+  const [promoStatus, setPromoStatus] = useState(null);
 
-  useEffect(() => () => { if (photoPreview) URL.revokeObjectURL(photoPreview); }, [photoPreview]);
+  // Не владелец и повод закрыт — возвращаем на день рождения
+  const scenario = isAdmin ? scn : 'bday';
+  const isBday = scenario === 'bday';
+  const free = isAdmin === true;
+  const price = BIRTHDAY_PRICE;
 
-  function pickPhoto(e) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    const err = validateMediaFile(file);
-    if (err) {
-      setPhotoError(err);
-      return;
-    }
-    setPhotoError(null);
-    setPhotoFile(file);
-    setPhotoPreview(URL.createObjectURL(file));
+  useEffect(() => {
+    track('builder_start', { kind: 'occasion', lang });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Смена языка или роли: если текст не правили руками, подставляем первый
+  // готовый вариант под новую роль и язык.
+  const allPresets = useMemo(() => Object.values(WISHES).flatMap((byRole) => Object.values(byRole).flat()), []);
+  const lastLang = useRef(lang);
+  useEffect(() => {
+    if (lastLang.current === lang) return;
+    lastLang.current = lang;
+    if (!wish.trim() || allPresets.includes(wish)) setWish(WISHES[lang][rel][0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
+  function pickRole(r) {
+    setRel(r);
+    if (!wish.trim() || allPresets.includes(wish)) setWish(WISHES[lang][r][0]);
   }
-  function removePhoto() {
-    setPhotoFile(null);
-    setPhotoPreview('');
+
+  useEffect(() => {
+    // hadPhotos — только на время входа: после ухода в Telegram файлов уже нет
+    writeJson(FORM_KEY, { scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, hadPhotos: stage === 'auth' && photos.length > 0 });
+  }, [scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, photos.length, stage]);
+
+  const occasion = useMemo(() => {
+    const base = { scn: scenario, lang: isBday ? lang : 'ru', to: to.trim(), toF, from: from.trim(), fromF };
+    if (scenario === 'sorry') return { ...base, reason: reason.trim(), peace };
+    if (isBday) {
+      return { ...base, rel, wish: wish.trim(), age: String(age).trim(), gift: gift.trim(), openAt: openMode === 'midnight' ? openAt : '' };
+    }
+    const extra = { wish: (otherWishes[scenario] || '').trim() };
+    if (scenario === 'anniv') return { ...base, ...extra, since };
+    return { ...base, ...extra };
+  }, [scenario, isBday, lang, to, toF, from, fromF, rel, wish, otherWishes, age, gift, since, reason, peace, openMode, openAt]);
+
+  useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function pickPhotos(e) {
+    const files = [...(e.target.files || [])];
+    e.target.value = '';
+    if (!files.length) return;
+    const room = MAX_PHOTOS - photos.length;
+    const next = [];
+    for (const file of files.slice(0, room)) {
+      const err = validateMediaFile(file);
+      if (err) { setPhotoError(err); continue; }
+      next.push({ file, url: URL.createObjectURL(file) });
+    }
+    if (next.length) {
+      setPhotoError(null);
+      setPhotos((cur) => [...cur, ...next].slice(0, MAX_PHOTOS));
+    }
+  }
+  function removePhoto(i) {
+    setPhotos((cur) => {
+      URL.revokeObjectURL(cur[i].url);
+      return cur.filter((_, k) => k !== i);
+    });
+  }
+  function makeCover(i) {
+    setPhotos((cur) => [cur[i], ...cur.filter((_, k) => k !== i)]);
   }
 
   const previewOccasion = useDebounced(occasion, 600);
-  const previewKey = JSON.stringify(previewOccasion);
+  const previewPhotos = photos.map((p) => ({ url: p.url, type: p.file.type || '' }));
+  const previewKey = JSON.stringify(previewOccasion) + previewPhotos.map((p) => p.url).join('|');
 
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-  const missing = !to.trim() ? 'Напиши, кому'
-    : !from.trim() ? 'Напиши, от кого'
-      : scn === 'bday' && openMode === 'midnight' && !openAt ? 'Выбери день, когда открыть'
+  const missing = !to.trim() ? t.needTo
+    : !from.trim() ? t.needFrom
+      : isBday && openMode === 'midnight' && !openAt ? t.needDate
         : null;
 
-  async function publish() {
+  function onPublishClick() {
     if (missing) {
       setError(missing);
       return;
     }
     setError(null);
+    track('builder_publish_click', { kind: 'occasion', scn: scenario, lang, photos: photos.length, rel });
+    if (free) {
+      startPublish('invoice');
+      return;
+    }
+    setStage('pay');
+  }
+
+  async function applyPromo(code = promoInput) {
+    const c = normalizePromo(code);
+    if (!c) { setPromo(null); setPromoStatus(null); storePromo(''); return; }
+    setPromoStatus('checking');
+    try {
+      const res = await checkPromo(c);
+      setPromo(res);
+      setPromoStatus(res ? null : 'invalid');
+      storePromo(res ? res.code : '');
+      track(res ? 'promo_applied' : 'promo_invalid', { code: c, kind: 'occasion' });
+    } catch {
+      setPromoStatus('invalid');
+    }
+  }
+  useEffect(() => {
+    if (stage === 'pay' && promoInput && !promo && promoStatus === null) applyPromo(promoInput);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage]);
+
+  async function startPublish(method) {
+    setPendingMethod(method);
+    if (method) track('payment_method_choose', { method, kind: 'occasion' });
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      setStage('auth');
+      return;
+    }
+    await runPublish(data.session.user, method);
+  }
+
+  async function runPublish(user, method) {
+    setStage('form');
+    setError(null);
     setPublishing(true);
     try {
-      let photo = '';
-      if (photoFile) photo = await uploadMedia(photoFile, user.id);
-      const finalOccasion = photo ? { ...occasion, photo, photoType: photoFile.type } : occasion;
-      const slug = generateSlug();
-      const { data: inv, error: insertError } = await supabase
-        .from('invitations')
-        .insert({
-          user_id: user.id,
-          slug,
-          kind: 'occasion',
-          occasion: finalOccasion,
-          recipient_name: occasion.to,
-          recipient_gender: toF ? 'female' : 'male',
-          template_key: 'romantic',
-          mood: 'romantic',
-          card_shape: 'classic',
-          status: 'draft',
-        })
-        .select('id, slug')
-        .single();
-      if (insertError) throw insertError;
+      // Черновик из прошлой попытки (оборвалась связь, вернулись с Click)
+      // переиспользуем, а не плодим новые строки.
+      const reuse = readJson(DRAFT_KEY);
+      const uploaded = [];
+      for (const p of photos) uploaded.push({ url: await uploadMedia(p.file, user.id), type: p.file.type || '' });
+      const finalOccasion = uploaded.length
+        ? { ...occasion, photos: uploaded, photo: uploaded[0].url, photoType: uploaded[0].type }
+        : occasion;
 
+      // Черновик сохраняет сервер: он проверяет повод и поля (api/click/create, purpose occasion-draft)
       const { data: sessionData } = await supabase.auth.getSession();
-      const res = await fetch('/api/click/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session?.access_token}` },
-        body: JSON.stringify({ invitationId: inv.id, method: 'click' }),
+      const authHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session?.access_token}` };
+      const draft = await withRetry(async () => {
+        const r = await fetch('/api/click/create', {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            purpose: 'occasion-draft',
+            occasion: finalOccasion,
+            invitationId: reuse?.userId === user.id ? reuse.invitationId : undefined,
+          }),
+        });
+        return { r, d: await r.json().catch(() => ({})) };
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.published) throw new Error(data.error || 'не удалось опубликовать');
-      track('occasion_published', { scn });
-      setResult({ invitationId: inv.id, slug: data.slug || inv.slug, url: inviteShareUrl(data.slug || inv.slug, occasion.to, 'romantic') });
+      if (!draft.r.ok || !draft.d.id) throw new Error(draft.d.error || 'draft');
+      const inv = draft.d;
+      if (reuse?.invitationId !== inv.id) {
+        writeJson(DRAFT_KEY, { invitationId: inv.id, slug: inv.slug, userId: user.id });
+        track('draft_created', { kind: 'occasion', scn: scenario, lang });
+      }
+
+      const { res, data } = await withRetry(async () => {
+        const r = await fetch('/api/click/create', {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ invitationId: inv.id, method, promoCode: getStoredPromo() || undefined, lang }),
+        });
+        return { res: r, data: await r.json().catch(() => ({})) };
+      });
+
+      // Владелец или промокод на 100%: сервер уже опубликовал
+      if (res.ok && data.published) {
+        track('occasion_published', { scn: scenario, lang, free: true, promo: data.promo || null });
+        if (data.promo) storePromo('');
+        writeJson(DRAFT_KEY, null);
+        writeJson(FORM_KEY, null);
+        const slug = data.slug || inv.slug;
+        setResult({ slug, url: inviteShareUrl(slug, occasion.to, 'romantic') });
+        return;
+      }
+      if (data.promoInvalid) {
+        storePromo('');
+        setPromo(null);
+        throw new Error(data.error || t.promoBad);
+      }
+      if (!res.ok || !data.paymentUrl) throw new Error(data.error || 'payment');
+
+      // Публикует вебхук оплаты; со страницы Click человек вернётся на /payment/:id
+      writeJson(DRAFT_KEY, null);
+      writeJson(FORM_KEY, null);
+      pixelInitiateCheckout();
+      await trackBeforeLeaving('payment_redirect', { method, kind: 'occasion', scn: scenario });
+      window.location.href = data.paymentUrl;
     } catch (e) {
+      const network = isNetworkError(e);
       console.error('occasion publish failed', e);
-      setError(`Не получилось опубликовать: ${e.message || e}`);
+      track('publish_error', { kind: 'occasion', message: String(e.message || '').slice(0, 120), network });
+      setError(network ? t.network : `${t.failed}${e.message || e}`);
     } finally {
       setPublishing(false);
     }
@@ -222,17 +336,84 @@ function OccasionForm({ user }) {
   if (result) {
     return (
       <Shell>
-        <p style={labelStyle}>готово</p>
-        <h1 style={{ fontFamily: DISPLAY, fontSize: 34, margin: '6px 0 12px' }}>Ссылка готова</h1>
-        <p style={{ color: C.muted, margin: '0 0 16px' }}>Отправь её в любой мессенджер. Ответы придут в Telegram-бот и в «Мои приглашения».</p>
+        <p style={labelStyle}>{t.done}</p>
+        <h1 style={{ fontFamily: DISPLAY, fontSize: 34, margin: '6px 0 12px' }}>{t.linkReady}</h1>
+        <p style={{ color: C.muted, margin: '0 0 16px' }}>{t.linkHint}</p>
         <div style={{ ...cardStyle, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <code style={{ flex: 1, minWidth: 0, wordBreak: 'break-all', fontSize: 14 }}>{result.url}</code>
-          <button type="button" onClick={copy} style={yesStyle}>{copied ? 'Скопировано' : 'Скопировать'}</button>
+          <button type="button" onClick={copy} style={yesStyle}>{copied ? t.copied : t.copy}</button>
         </div>
         <div style={{ display: 'flex', gap: 16, marginTop: 18, flexWrap: 'wrap' }}>
-          <a href={`/i/${result.slug}`} target="_blank" rel="noreferrer" style={linkStyle}>Открыть как получатель</a>
-          <Link to="/dashboard" style={linkStyle}>Мои приглашения</Link>
-          <button type="button" onClick={() => setResult(null)} style={{ ...linkStyle, background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>Сделать ещё одно</button>
+          <a href={`/i/${result.slug}`} target="_blank" rel="noreferrer" style={linkStyle}>{t.openAs}</a>
+          <Link to="/dashboard" style={linkStyle}>{t.myInv}</Link>
+          <button type="button" onClick={() => setResult(null)} style={{ ...linkStyle, background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>{t.another}</button>
+        </div>
+      </Shell>
+    );
+  }
+
+  if (stage === 'auth') {
+    return (
+      <Shell>
+        <AuthGate
+          context="checkout"
+          title={t.loginTitle}
+          onAuthenticated={(user) => runPublish(user, pendingMethod)}
+        />
+        <button type="button" onClick={() => setStage('pay')} style={{ ...ghostLink, marginTop: 16 }}>{t.cancel}</button>
+      </Shell>
+    );
+  }
+
+  if (stage === 'pay') {
+    const promoFree = promo?.discount_percent === 100;
+    const btn = (label, method, style) => (
+      <button type="button" onClick={() => startPublish(method)} style={{ ...yesStyle, width: '100%', marginBottom: 10, ...style }}>{label}</button>
+    );
+    return (
+      <Shell>
+        <div style={{ ...cardStyle, maxWidth: 380, margin: '0 auto', textAlign: 'center' }}>
+          <h1 style={{ fontFamily: DISPLAY, fontSize: 26, margin: '0 0 6px' }}>{promoFree ? t.free : t.payTitle}</h1>
+          <p style={{ margin: '0 0 18px', fontSize: 16 }}>
+            {promo ? (
+              <>
+                <span style={{ textDecoration: 'line-through', color: C.muted, marginRight: 8 }}>{fmt(price)} {t.sum}</span>
+                <b style={{ color: C.cherry }}>{promoFree ? t.free : `${fmt(discounted(price, promo.discount_percent))} ${t.sum}`}</b>
+              </>
+            ) : <b>{fmt(price)} {t.sum}</b>}
+          </p>
+          {promoFree ? btn(t.publishPromo, 'invoice') : (
+            <>
+              {btn(t.payClick, 'invoice')}
+              {btn(t.payCard, 'card', { background: '#fff', color: C.ink, border: `1.5px solid ${C.line}`, boxShadow: 'none' })}
+              {PAYME_ENABLED && btn(t.payPayme, 'payme', { background: '#33CCCC', boxShadow: 'none' })}
+            </>
+          )}
+          <div style={{ margin: '6px 0 14px', textAlign: 'left' }}>
+            {!promoOpen ? (
+              <button type="button" onClick={() => setPromoOpen(true)} style={{ ...ghostLink, color: C.cherry, width: '100%' }}>{t.promoHave}</button>
+            ) : (
+              <>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    value={promoInput}
+                    onChange={(e) => { setPromoInput(normalizePromo(e.target.value)); setPromoStatus(null); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') applyPromo(); }}
+                    placeholder={t.promoPh}
+                    aria-label={t.promoPh}
+                    style={{ ...inputStyle, textTransform: 'uppercase', borderColor: promoStatus === 'invalid' ? '#e5484d' : C.line }}
+                  />
+                  <button type="button" onClick={() => applyPromo()} disabled={promoStatus === 'checking' || !promoInput}
+                    style={{ ...yesStyle, padding: '0 16px', background: C.ink, boxShadow: 'none', opacity: promoInput ? 1 : 0.5 }}>
+                    {promoStatus === 'checking' ? '…' : t.promoApply}
+                  </button>
+                </div>
+                {promoStatus === 'invalid' && <p style={{ margin: '6px 2px 0', fontSize: 13, color: '#e5484d' }}>{t.promoBad}</p>}
+                {promo && <p style={{ margin: '6px 2px 0', fontSize: 13, color: '#2f9e5b' }}>{t.promoOk(promo.discount_percent)}</p>}
+              </>
+            )}
+          </div>
+          <button type="button" onClick={() => setStage('form')} style={ghostLink}>{t.cancel}</button>
         </div>
       </Shell>
     );
@@ -242,53 +423,80 @@ function OccasionForm({ user }) {
     <div style={{ minHeight: '100vh', background: C.ground, color: C.ink, fontFamily: TEXT }}>
       <FontLink />
       <div style={{ maxWidth: 1080, margin: '0 auto', padding: '24px 16px 48px' }}>
-        <Link to="/dashboard" style={{ color: C.muted, fontSize: 14, textDecoration: 'none' }}>← Мои приглашения</Link>
-        <h1 style={{ fontFamily: DISPLAY, fontSize: 36, margin: '10px 0 4px' }}>Новые поводы</h1>
-        <p style={{ color: C.muted, margin: '0 0 22px', fontSize: 14 }}>Тест: эту страницу видишь только ты. Публикация для тебя бесплатная.</p>
+        <Link to="/dashboard" style={{ color: C.muted, fontSize: 14, textDecoration: 'none' }}>{t.back}</Link>
+        <h1 style={{ fontFamily: DISPLAY, fontSize: 36, margin: '10px 0 4px' }}>{isAdmin ? t.adminTitle : t.title}</h1>
+        <p style={{ color: C.muted, margin: '0 0 22px', fontSize: 14 }}>{isAdmin ? t.adminSub : t.sub}</p>
 
         <div className="occ-grid" style={{ display: 'grid', gap: 22, alignItems: 'start' }}>
           <style>{`.occ-grid{grid-template-columns:minmax(0,1fr)}@media(min-width:900px){.occ-grid{grid-template-columns:minmax(0,1fr) 380px}}`}</style>
           <section style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <Field label="Что хочешь сказать?">
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {SCENARIOS.map((s) => (
-                  <Chip key={s.id} on={scn === s.id} onClick={() => setScn(s.id)}>{s.label}</Chip>
-                ))}
-              </div>
-            </Field>
-
-            <Row>
-              <Field label="Кому">
-                <input value={to} onChange={(e) => setTo(e.target.value)} maxLength={16} placeholder="Имя" style={inputStyle} />
+            {isBday && (
+              <Field label={t.lang}>
+                <Toggle options={[['Русский', 'ru'], ['O‘zbekcha', 'uz']]} value={lang}
+                  onChange={(v) => { i18n.changeLanguage(v); track('occasion_lang', { lang: v }); }} />
               </Field>
-              <Toggle options={[['ей', true], ['ему', false]]} value={toF} onChange={setToF} />
-            </Row>
-            <Row>
-              <Field label="От кого">
-                <input value={from} onChange={(e) => setFrom(e.target.value)} maxLength={16} placeholder="Твоё имя" style={inputStyle} />
-              </Field>
-              <Toggle options={[['он', false], ['она', true]]} value={fromF} onChange={setFromF} />
-            </Row>
+            )}
 
-            <Field label="Фото или GIF на обложку">
-              {photoPreview ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  {photoFile?.type?.startsWith('video/')
-                    ? <video src={photoPreview} muted autoPlay loop playsInline style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 12 }} />
-                    : <img src={photoPreview} alt="" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 12 }} />}
-                  <button type="button" onClick={removePhoto} style={{ ...linkStyle, background: 'none', border: 0, padding: 0, cursor: 'pointer' }}>Убрать</button>
+            {isAdmin && (
+              <Field label={t.what}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {SCENARIOS.map((s) => (
+                    <Chip key={s.id} on={scenario === s.id} onClick={() => setScn(s.id)}>
+                      {s.label}{!isPublicOccasion(s.id) ? ' · тест' : ''}
+                    </Chip>
+                  ))}
                 </div>
-              ) : (
-                <label style={{ ...inputStyle, cursor: 'pointer', color: C.muted, display: 'block' }}>
-                  Выбрать файл · JPG, PNG, GIF, MP4 до 10 МБ
-                  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={pickPhoto} style={{ display: 'none' }} />
-                </label>
-              )}
-              {photoError && <span style={{ color: C.cherry, fontSize: 13 }}>{photoError}</span>}
-              {!photoPreview && <span style={{ color: C.muted, fontSize: 12 }}>Можно без фото — тогда на обложке будет рисунок.</span>}
+              </Field>
+            )}
+
+            <Row>
+              <Field label={t.to}>
+                <input value={to} onChange={(e) => setTo(e.target.value)} maxLength={16} placeholder={t.toPh} style={inputStyle} />
+              </Field>
+              {lang === 'ru' && <Toggle options={[[t.her, true], [t.him, false]]} value={toF} onChange={setToF} />}
+            </Row>
+            <Row>
+              <Field label={t.from}>
+                <input value={from} onChange={(e) => setFrom(e.target.value)} maxLength={16} placeholder={t.fromPh} style={inputStyle} />
+              </Field>
+              {lang === 'ru' && <Toggle options={[[t.he, false], [t.she, true]]} value={fromF} onChange={setFromF} />}
+            </Row>
+
+            {isBday && (
+              <Field label={t.rel}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {ROLES.map((r) => <Chip key={r} on={rel === r} onClick={() => pickRole(r)}>{t.roles[r]}</Chip>)}
+                </div>
+              </Field>
+            )}
+
+            <Field label={t.photos}>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                {photos.map((p, i) => (
+                  <div key={p.url} style={{ position: 'relative', width: 72 }}>
+                    <button type="button" onClick={() => makeCover(i)} title={t.cover}
+                      style={{ border: i === 0 ? `2px solid ${C.cherry}` : `2px solid transparent`, padding: 0, borderRadius: 12, background: 'none', cursor: 'pointer', display: 'block' }}>
+                      {p.file.type.startsWith('video/')
+                        ? <video src={p.url} muted autoPlay loop playsInline style={thumb} />
+                        : <img src={p.url} alt="" style={thumb} />}
+                    </button>
+                    <button type="button" aria-label={t.remove} onClick={() => removePhoto(i)}
+                      style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, border: 0, background: C.ink, color: '#fff', cursor: 'pointer', fontSize: 13, lineHeight: '22px' }}>×</button>
+                    {i === 0 && <span style={{ display: 'block', textAlign: 'center', fontSize: 11, color: C.cherry, fontWeight: 600 }}>{t.cover}</span>}
+                  </div>
+                ))}
+                {photos.length < MAX_PHOTOS && (
+                  <label style={{ ...inputStyle, width: 'auto', cursor: 'pointer', color: C.muted }}>
+                    {t.add}
+                    <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={pickPhotos} style={{ display: 'none' }} />
+                  </label>
+                )}
+              </div>
+              <span style={{ color: C.muted, fontSize: 12 }}>{t.photosHint} {t.fileTypes}.</span>
+              {photoError && <span style={{ color: C.cherry, fontSize: 13 }}>{photoError === 'again' ? t.photoAgain : photoError}</span>}
             </Field>
 
-            {scn === 'sorry' ? (
+            {scenario === 'sorry' ? (
               <>
                 <Field label="За что извиняешься">
                   <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={160} rows={3}
@@ -303,62 +511,69 @@ function OccasionForm({ user }) {
                   </div>
                 </Field>
               </>
+            ) : isBday ? (
+              <Field label={t.wish}>
+                <textarea value={wish} onChange={(e) => setWish(e.target.value)} maxLength={220} rows={4} style={{ ...inputStyle, resize: 'vertical' }} />
+                <span style={{ color: C.muted, fontSize: 12 }}>{t.variants}</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {WISHES[lang][rel].map((w, i) => (
+                    <Chip key={w} on={wish === w} onClick={() => { setWish(w); track('occasion_wish_preset', { rel, i }); }}>{t.variant(i + 1)}</Chip>
+                  ))}
+                </div>
+              </Field>
             ) : (
               <Field label="Поздравление">
-                <textarea value={wishes[scn] || ''} onChange={(e) => setWishes((w) => ({ ...w, [scn]: e.target.value }))}
+                <textarea value={otherWishes[scenario] || ''} onChange={(e) => setOtherWishes((w) => ({ ...w, [scenario]: e.target.value }))}
                   maxLength={220} rows={4} style={{ ...inputStyle, resize: 'vertical' }} />
               </Field>
             )}
 
-            {scn === 'bday' && (
-              <Field label="Когда открыть">
+            {isBday && (
+              <Field label={t.when}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <Toggle options={[['сразу', 'now'], ['в 00:00', 'midnight']]} value={openMode} onChange={setOpenMode} />
+                  <Toggle options={[[t.now, 'now'], [t.midnight, 'midnight']]} value={openMode} onChange={setOpenMode} />
                   {openMode === 'midnight' && (
                     <input type="date" min={tomorrow} value={openAt} onChange={(e) => setOpenAt(e.target.value)} style={{ ...inputStyle, width: 'auto' }} />
                   )}
                 </div>
-                {openMode === 'midnight' && (
-                  <span style={{ color: C.muted, fontSize: 12 }}>
-                    Ссылку можно отправить заранее: до полуночи по Ташкенту получатель увидит обратный отсчёт.
-                  </span>
-                )}
+                {openMode === 'midnight' && <span style={{ color: C.muted, fontSize: 12 }}>{t.whenHint}</span>}
               </Field>
             )}
-            {scn === 'bday' && (
+            {isBday && (
               <Row>
-                <Field label="Сколько исполняется">
-                  <input type="number" min={1} max={120} value={age} onChange={(e) => setAge(e.target.value)} placeholder="можно не указывать" style={inputStyle} />
+                <Field label={t.age}>
+                  <input type="number" min={1} max={120} value={age} onChange={(e) => setAge(e.target.value)} placeholder={t.agePh} style={inputStyle} />
                 </Field>
-                <Field label="Что в коробке">
-                  <input value={gift} onChange={(e) => setGift(e.target.value)} maxLength={50} placeholder="пусто — без подарка" style={inputStyle} />
+                <Field label={t.gift}>
+                  <input value={gift} onChange={(e) => setGift(e.target.value)} maxLength={50} placeholder={t.giftPh} style={inputStyle} />
                 </Field>
               </Row>
             )}
-            {scn === 'anniv' && (
+            {scenario === 'anniv' && (
               <Field label="Дата первого свидания">
                 <input type="date" value={since} onChange={(e) => setSince(e.target.value)} style={inputStyle} />
               </Field>
             )}
 
             {error && <p role="alert" style={{ color: C.cherry, margin: 0, fontWeight: 600 }}>{error}</p>}
-            <button type="button" onClick={publish} disabled={publishing} style={{ ...yesStyle, width: '100%', opacity: publishing ? 0.7 : 1 }}>
-              {publishing ? 'Публикуем…' : 'Опубликовать бесплатно'}
+            <button type="button" onClick={onPublishClick} disabled={publishing || isAdmin === null}
+              style={{ ...yesStyle, width: '100%', opacity: publishing ? 0.7 : 1 }}>
+              {publishing ? t.saving : free ? t.publishFree : t.pay(fmt(price))}
             </button>
           </section>
 
-          <section aria-label="Превью" style={{ position: 'sticky', top: 16 }}>
-            <p style={{ ...labelStyle, margin: '0 0 8px' }}>так увидит получатель</p>
+          <section aria-label={t.preview} style={{ position: 'sticky', top: 16 }}>
+            <p style={{ ...labelStyle, margin: '0 0 8px' }}>{t.preview}</p>
             <div style={{ height: 'min(760px, 80vh)', borderRadius: 28, overflow: 'hidden', background: '#1C0B16' }}>
               <OccasionFrame
-                key={`${previewKey}|${photoPreview}`}
+                key={previewKey}
                 occasion={{
                   ...previewOccasion,
-                  to: previewOccasion.to || 'Имя',
-                  from: previewOccasion.from || 'Я',
+                  to: previewOccasion.to || t.toPh,
+                  from: previewOccasion.from || (lang === 'uz' ? 'Men' : 'Я'),
                   // в превью сразу показываем сам повод, а не экран ожидания полуночи
                   openAt: '',
-                  ...(photoPreview ? { photo: photoPreview, photoType: photoFile?.type || '' } : {}),
+                  photos: previewPhotos,
                 }}
                 isPreview
               />
@@ -408,7 +623,7 @@ function Chip({ on, onClick, children }) {
 
 function Toggle({ options, value, onChange }) {
   return (
-    <div role="radiogroup" style={{ display: 'inline-flex', background: C.blush, borderRadius: 999, padding: 4, gap: 4 }}>
+    <div role="radiogroup" style={{ display: 'inline-flex', background: C.blush, borderRadius: 999, padding: 4, gap: 4, alignSelf: 'flex-start' }}>
       {options.map(([label, v]) => (
         <button key={label} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
           style={{ border: 0, borderRadius: 999, padding: '9px 16px', fontFamily: TEXT, fontSize: 14, fontWeight: 600, cursor: 'pointer',
@@ -427,3 +642,5 @@ const inputStyle = { width: '100%', boxSizing: 'border-box', fontFamily: TEXT, f
 const yesStyle = { border: 0, borderRadius: 999, background: C.cherry, color: '#fff', fontFamily: TEXT, fontSize: 16, fontWeight: 600,
   padding: '14px 26px', cursor: 'pointer', boxShadow: '0 12px 24px -10px rgba(184,32,79,.55)' };
 const linkStyle = { color: C.cherry, fontWeight: 600, fontSize: 15, textDecoration: 'underline', textUnderlineOffset: 3, fontFamily: TEXT };
+const ghostLink = { background: 'none', border: 0, padding: 0, color: C.muted, fontFamily: TEXT, fontSize: 13, textDecoration: 'underline', cursor: 'pointer' };
+const thumb = { width: 68, height: 68, objectFit: 'cover', borderRadius: 10, display: 'block' };

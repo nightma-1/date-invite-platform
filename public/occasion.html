@@ -182,6 +182,12 @@ canvas.rainc{position:absolute;inset:0;z-index:2;pointer-events:none}
 .pola:nth-child(1){transform:rotate(-8deg) translateX(10px)}.pola:nth-child(1) i{background:#FFDCE5}
 .pola:nth-child(2){transform:rotate(3deg) translateY(-6px);z-index:1}.pola:nth-child(2) i{background:#FFD3B8}
 .pola:nth-child(3){transform:rotate(9deg) translateX(-10px)}.pola:nth-child(3) i{background:#F9B9CB}
+/* слайдшоу фото автора на экране поздравления */
+.slides{position:relative;width:100%;height:178px;display:flex;justify-content:center;margin-top:4px}
+.slides .pola.one{position:absolute;top:0;width:150px;height:150px;padding:6px 6px 22px;box-sizing:content-box;opacity:0;transform:rotate(-3deg) scale(.94);transition:opacity .6s,transform .6s;cursor:pointer}
+.slides .pola.one.on{opacity:1;transform:rotate(2deg) scale(1);z-index:2}
+.slides .pola.one img,.slides .pola.one video{width:150px;height:150px;object-fit:cover;display:block;border-radius:2px}
+.slides .dots{position:absolute;bottom:0;display:flex;gap:6px}.slides .dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}.slides .dots i.on{background:var(--cherry)}
 
 /* gift */
 .box{position:relative;width:100%;height:100%;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -375,9 +381,11 @@ const g=(f,a,b)=>f?a:b;
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const K={pink:'#F85589',cherry:'#B8204F',apricot:'#FF9F6E',blush:'#FFDCE5',white:'#FFFFFF',peach:'#FFD3B8'};
 
-function cfg(){const o=window.__OCC;if(o){return{scn:o.scn||'bday',to:o.to||'Тебе',toF:!!o.toF,from:o.from||'',fromF:!!o.fromF,
-  age:o.age?String(o.age):'',wish:o.wish||WISH[o.scn]||WISH.bday,gift:o.gift||'',early:o.scn==='bday'&&openTarget(o.openAt)>nowMs(),openAt:o.openAt||'',since:o.since||'',reason:o.reason||'',peace:Array.isArray(o.peace)?o.peace:[]}}
-  return{
+const POLITE_REL=['mom','dad','colleague'];
+function cfg(){const o=window.__OCC;if(o){const lang=o.lang==='uz'?'uz':'ru';return{scn:o.scn||'bday',lang,rel:o.rel||'',polite:lang==='uz'&&POLITE_REL.includes(o.rel),
+  to:o.to||(lang==='uz'?'Senga':'Тебе'),toF:!!o.toF,from:o.from||'',fromF:!!o.fromF,
+  age:o.age?String(o.age):'',wish:o.wish||(lang==='uz'?WISH_UZ:(WISH[o.scn]||WISH.bday)),gift:o.gift||'',early:o.scn==='bday'&&openTarget(o.openAt)>nowMs(),openAt:o.openAt||'',since:o.since||'',reason:o.reason||'',peace:Array.isArray(o.peace)?o.peace:[]}}
+  return{lang:'ru',rel:'',polite:false,
   scn:document.querySelector('input[name=scn]:checked').value,
   to:$('#toName').value.trim()||'Муниса',
   toF:document.querySelector('input[name=toG]:checked').value==='f',
@@ -408,7 +416,8 @@ const S={
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 const spk=on=>`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2z" style="stroke:none"/>${on?'<path d="M11 5.5c1 1.4 1 3.6 0 5M12.8 3.8c2 2.4 2 6 0 8.4" stroke-width="1.5" stroke-linecap="round" style="fill:none"/>':'<path d="M11 6l4 4M15 6l-4 4" stroke-width="1.5" stroke-linecap="round" style="fill:none"/>'}</svg>`;
 $('#mute').innerHTML=spk(true);
-$('#mute').onclick=()=>{muted=!muted;$('#mute').innerHTML=spk(!muted);$('#mute').setAttribute('aria-label',muted?'Включить звук':'Выключить звук');if(!muted)S.tap()};
+$('#mute').onclick=()=>{muted=!muted;$('#mute').innerHTML=spk(!muted);const T=TX(cfg());$('#mute').setAttribute('aria-label',muted?T.soundOn:T.soundOff);if(!muted)S.tap()};
+if(window.__OCC&&window.__OCC.lang==='uz')document.documentElement.lang='uz';
 screenEl.addEventListener('pointerdown',()=>ac(),{passive:true});
 
 /* ===== hearts & petals ===== */
@@ -447,6 +456,8 @@ function lookAll(){if(px===null)return;document.querySelectorAll('#screen .pupil
 /* ===== helpers ===== */
 let toastT;
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),2300)}
+/* Аналитика: родительская страница (OccasionFrame.jsx) пишет шаги в track_event */
+function postStep(step){try{if(parent!==window)parent.postMessage({source:'senti-occasion',type:'step',step:String(step)},location.origin)}catch(e){}}
 function notify(text){try{if(parent!==window)parent.postMessage({source:'senti-occasion',text:String(text)},location.origin)}catch(e){}const e=$('#logEmpty');if(e)e.remove();const tm=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
   const m=document.createElement('div');m.className='msg';m.innerHTML='<span>'+esc(text)+'</span><time>'+tm+'</time>';logEl.appendChild(m)}
 function resetLog(){logEl.innerHTML='<p class="tg-empty" id="logEmpty">Здесь появятся сообщения, которые придут автору, пока получатель проходит приглашение.</p>'}
@@ -460,6 +471,8 @@ function rel(el){const a=el.getBoundingClientRect(),b=screenEl.getBoundingClient
 const shade=v=>$('#shade').style.opacity=v;
 const OCC_LABEL={bday:'с днём рождения',women:'с 8 марта',anniv:'мы вместе',proud:'для тебя',newyear:'с Новым годом'};
 const WISH={newyear:'С Новым годом! Пусть этот год будет лёгким и щедрым на всё, что ты любишь.',bday:'Ты человек, рядом с которым любой день становится лучше. Пусть этот год будет таким же тёплым, как ты.',women:'С 8 марта! Пусть будет легко, тепло и много того, что радует.',anniv:'Спасибо, что мы вместе. Каждый из этих дней — мой любимый.',proud:'Я горжусь тобой. Не только результатом — тем, как всё было сделано.'};
+const WISH_UZ='Sen bilan har qanday kun yaxshiroq bo‘ladi. Bu yil ham o‘zingdek iliq o‘tsin.';
+const WISH_DEF=c=>c.lang==='uz'?WISH_UZ:(WISH[c.scn]||WISH.bday);
 let lastScn=null;
 function daysSince(s){if(!s)return null;const d=new Date(s);if(isNaN(d))return null;return Math.max(0,Math.floor((Date.now()-d)/864e5))}
 const dayWord=n=>(n%10===1&&n%100!==11)?'день':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?'дня':'дней';
@@ -512,7 +525,7 @@ function runner(area,yes,no,labels,finalLabel,onYes,onNo){
   no.addEventListener('click',e=>{if(stopped){S.tap();onNo(n)}else e.preventDefault()});
   yes.addEventListener('click',()=>{S.tap();buzz(25);onYes(n)});
 }
-const pair=(yesTxt,note)=>`<div class="ask-area" id="area"><svg class="trails" aria-hidden="true"></svg><div class="ask-row"><button class="yes" id="yes">${yesTxt}</button><button class="no" id="no">Нет</button></div>${note?`<span class="note ask-note">${ARROW_UP}<span>${note}</span></span>`:''}</div>`;
+const pair=(yesTxt,note,noTxt)=>`<div class="ask-area" id="area"><svg class="trails" aria-hidden="true"></svg><div class="ask-row"><button class="yes" id="yes">${yesTxt}</button><button class="no" id="no">${noTxt||'Нет'}</button></div>${note?`<span class="note ask-note">${ARROW_UP}<span>${note}</span></span>`:''}</div>`;
 
 /* ===== illustrations in Senti colours ===== */
 const P='#2A0F20';
@@ -527,9 +540,9 @@ function balloonsSVG(age){
     <radialGradient id="ba3" cx=".35" cy=".3"><stop offset="0" stop-color="#E0517E"/><stop offset="1" stop-color="#B8204F"/></radialGradient></defs>
     <path d="M10 196C60 176 90 200 130 186S210 170 250 190" fill="none" stroke="#F85589" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 9"/>
     ${b(72,82,'ba2','#FF9F6E','',.4)}${b(188,78,'ba3','#B8204F','',.8)}${b(130,64,'ba1','#F85589',age,0)}</svg>`}
-function cakeSVG(age){
+function cakeSVG(age,candleLabel){
   const xs=[98,114,130,146,162];
-  const candles=xs.map((x,i)=>`<g class="candle" data-i="${i}" role="button" tabindex="0" aria-label="Свеча ${i+1}">
+  const candles=xs.map((x,i)=>`<g class="candle" data-i="${i}" role="button" tabindex="0" aria-label="${candleLabel||'Свеча'} ${i+1}">
     <rect x="${x-10}" y="34" width="20" height="74" fill="transparent" pointer-events="all"/>
     <circle class="glowc" cx="${x}" cy="56" r="15" fill="url(#cg)"/>
     <rect x="${x-3.5}" y="66" width="7" height="30" rx="3" fill="url(#cs${i%2})"/>
@@ -579,10 +592,9 @@ const moonSVG=`<svg viewBox="0 0 260 208" aria-hidden="true"><circle cx="130" cy
   <g fill="#F85589"><path d="M206 52l1.5 4.5 4.5 1.5-4.5 1.5-1.5 4.5-1.5-4.5-4.5-1.5 4.5-1.5z"/><path d="M52 148l1.5 4.5 4.5 1.5-4.5 1.5-1.5 4.5-1.5-4.5-4.5-1.5 4.5-1.5z"/></g></svg>`;
 /* Своё фото или GIF автора стоит на обложке вместо рисунка. Берём только https: (Supabase Storage)
    и blob: (превью в конструкторе до загрузки) — никаких javascript: и прочего. */
-function coverPhoto(){const o=window.__OCC;const p=o&&typeof o.photo==='string'?o.photo:'';return st.step==='cover'&&/^(https:|blob:)/.test(p)?p:''}
+function coverPhoto(){if(st.step!=='cover')return null;return photosOf()[0]||null}
 const media=(inner,cls,ph)=>{const p=coverPhoto();
-  if(p){const isVideo=/\.(mp4|webm)(\?|#|$)/i.test(p)||(window.__OCC.photoType||'').startsWith('video/');
-    return `<div class="media photo ${cls||''}" id="md">${isVideo?`<video src="${esc(p)}" autoplay muted loop playsinline></video>`:`<img src="${esc(p)}" alt="">`}</div>`}
+  if(p)return `<div class="media photo ${cls||''}" id="md">${mediaEl(p)}</div>`;
   return `<div class="media ${cls||''}" id="md">${inner}${ph?`<span class="ph">${ph}</span>`:''}</div>`};
 
 /* ===== screens ===== */
@@ -595,15 +607,78 @@ function steps(c){
 function next(){const c=cfg(),l=steps(c);go(l[l.indexOf(st.step)+1]||l[l.length-1])}
 const R={};
 
+/* ===== тексты экранов: русский и узбекский =====
+   День рождения целиком на языке, который выбрал автор (c.lang). Узбекский —
+   без рода; маме, папе и коллеге обращаемся на «siz» (c.polite). */
+const UZ_MONTHS=['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'];
+function TX(c){const uz=c.lang==='uz',p=c.polite,f=c.toF,ff=c.fromF;
+  const pick=(a,b)=>p?b:a;
+  if(uz)return{
+    forYou:`${esc(c.to)}, ${pick('bu senga','bu sizga')}`,
+    opensAt:d=>`${d} kuni soat 00:00 da ochiladi`,
+    day:ms=>{const d=new Date(ms+5*3600e3);return d.getUTCDate()+'-'+UZ_MONTHS[d.getUTCMonth()]},
+    hh:'soat',mm:'daqiqa',ss:'soniya',peek:pick('mo‘ralama','mo‘ralamang'),canClose:'Yopib qo‘yish mumkin — havola o‘zi ochiladi.',
+    hb:pick('tug‘ilgan kuning bilan','tug‘ilgan kuningiz bilan'),
+    prepared:`${esc(c.from)} ${pick('senga','sizga')} <span class="uline">nimadir</span> tayyorladi`,
+    open:'Ochish',sound:'ovoz bilan yaxshiroq',
+    wishL:pick('orzu qil','orzu qiling'),blowL:pick('va shamlarni puflab o‘chir','va shamlarni puflab o‘chiring'),
+    swipe:pick('barmog‘ingni olovchalar ustidan yurgiz','barmog‘ingizni olovchalar ustidan yurgizing'),
+    mic:pick('yoki mikrofonga pufla','yoki mikrofonga puflang'),micListen:pick('kuchliroq pufla 🌬️','kuchliroq puflang 🌬️'),
+    micNo:pick('Mikrofon ishlamadi — barmoq bilan o‘chir','Mikrofon ishlamadi — barmoq bilan o‘chiring'),
+    candle:'Sham',blown:`${c.to} shamlarni o‘chirdi.`,wished:pick('orzu qildingmi?','orzu qildingizmi?'),comeTrue:'ushalsin',
+    next:'Keyingi',inside:'ICHIDA',yours:pick('seniki','sizniki'),forYouGift:pick('bu esa senga','bu esa sizga'),
+    shake:pick('silkit: uch marta bos','silkiting: uch marta bosing'),two:'yana ikki marta',one:'yana bir marta',openGift:'Sovg‘ani ochish',
+    giftOpened:`${c.to} sovg‘ani ochdi.`,
+    replyFor:`${esc(c.from)} uchun javob`,whatReply:pick('Nima deb javob berasan?','Nima deb javob berasiz?'),
+    reacts:[['🤍','sevaman'],['😭','ta’sirlandim'],['🥹','yoqimli'],['🙏','rahmat']],
+    orWrite:pick('yoki bir-ikki so‘z yoz','yoki bir-ikki so‘z yozing'),send:'Yuborish',skip:'O‘tkazib yuborish',answer:'Javob: ',
+    lastQ:'oxirgi savol',liked:'Yoqdimi?',yesVery:'Ha, juda ❤️',tryNo:pick('«Yo‘q»ni bosib ko‘r','«Yo‘q»ni bosib ko‘ring'),
+    noLabels:['Yo‘q','Aniqmi?',pick('Yana o‘ylab ko‘r','Yana o‘ylab ko‘ring'),'Ozgina bo‘lsa ham?','Oxirgi imkoniyat'],noFinal:'Rostini aytsam, unchalik emas',
+    likedN:`${c.to} javob berdi: yoqdi.`,mehN:`${c.to} rostini aytdi: unchalik emas.`,tried:n=>n?` «Yo‘q»ni ${n} marta bosishga urindi.`:'',
+    knows:`${esc(c.from)} ${pick('senga','sizga')} yoqqanini allaqachon biladi`,share:'Storisga ulashish',same:'Xuddi shunday yaratish',
+    thanksHonest:pick('Rostini aytganing uchun rahmat','Rostini aytganingiz uchun rahmat'),willGet:`${esc(c.from)} ${pick('javobingni','javobingizni')} oladi`,
+    soundOn:'Ovozni yoqish',soundOff:'Ovozni o‘chirish'};
+  return{
+    forYou:`${esc(c.to)}, это тебе`,
+    opensAt:d=>`Откроется ${d} ровно в 00:00`,
+    day:ms=>new Date(ms).toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'Asia/Tashkent'}),
+    hh:'часы',mm:'минуты',ss:'секунды',peek:'не подсматривай',canClose:'Можно закрыть — ссылка откроется сама.',
+    hb:'с днём рождения',prepared:`${esc(c.from)} ${g(ff,'приготовила','приготовил')} тебе <span class="uline">кое-что</span>`,
+    open:'Открыть',sound:'со звуком будет лучше',
+    wishL:'загадай желание',blowL:'и задуй свечи',swipe:'проведи пальцем по огонькам',
+    mic:'или подуй в микрофон',micListen:'дуй сильнее 🌬️',micNo:'Микрофон не включился — задуй пальцем',
+    candle:'Свеча',blown:c.to+' '+g(f,'задула','задул')+' свечи.',wished:g(f,'загадала?','загадал?'),comeTrue:'сбудется',
+    next:'Дальше',inside:'ВНУТРИ',yours:'твоё',forYouGift:'а это тебе',
+    shake:'потряси: нажми три раза',two:'ещё два раза',one:'ещё разок',openGift:'Открыть подарок',
+    giftOpened:c.to+' '+g(f,'открыла','открыл')+' подарок.',
+    replyFor:`ответ для ${esc(c.from)}`,whatReply:'Что ответишь?',
+    reacts:[['🤍','люблю'],['😭','до слёз'],['🥹','мило'],['🙏','спасибо']],
+    orWrite:'или напиши пару слов',send:'Отправить',skip:'Пропустить',answer:'Ответ: ',
+    lastQ:'последний вопрос',liked:'Понравилось?',yesVery:'Да, очень ❤️',tryNo:'попробуй «Нет»',
+    noLabels:['Нет',g(f,'Уверена?','Уверен?'),'А если подумать?','Ну хоть чуть-чуть?','Последний шанс'],noFinal:'Честно? Не очень',
+    likedN:c.to+' '+g(f,'ответила','ответил')+': понравилось.',mehN:c.to+' '+g(f,'ответила','ответил')+' честно: не очень.',tried:n=>tried(c,n),
+    knows:`${esc(c.from)} уже знает, что тебе понравилось`,share:'Поделиться в сторис',same:'Сделать такое же',
+    thanksHonest:'Спасибо, что честно',willGet:`${esc(c.from)} получит твой ответ`,
+    soundOn:'Включить звук',soundOff:'Выключить звук'};
+}
+/* «Сделать такое же» ведёт в конструктор поздравлений с меткой, откуда пришли */
+const SAME_URL=c=>`https://senti.uz/builder/occasion?utm_source=occasion&utm_medium=recipient&utm_campaign=${encodeURIComponent(c.scn)}`;
+/* Все фото автора (до 5). Старые поздравления хранили одно поле photo. */
+function photosOf(){const o=window.__OCC||{};let a=Array.isArray(o.photos)?o.photos:[];
+  if(!a.length&&typeof o.photo==='string'&&o.photo)a=[{url:o.photo,type:o.photoType||''}];
+  return a.filter(x=>x&&typeof x.url==='string'&&/^(https:|blob:)/.test(x.url)).slice(0,5)}
+const isVid=x=>/\.(mp4|webm)(\?|#|$)/i.test(x.url)||(x.type||'').startsWith('video/');
+const mediaEl=x=>isVid(x)?`<video src="${esc(x.url)}" autoplay muted loop playsinline></video>`:`<img src="${esc(x.url)}" alt="">`;
+
 R.wait=c=>{
-  evening(true);
-  const mid=new Date(openTarget(c.openAt));const day=mid.toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'Asia/Tashkent'});
+  evening(true);const T=TX(c);
+  const mid=openTarget(c.openAt);const day=T.day(mid);
   return[`${media(moonSVG,'')}
-    <p class="label" ${fd(.15)}>${esc(c.to)}, это тебе</p>
-    <p class="q" ${fd(.25)}>Откроется ${esc(day)} ровно в 00:00</p>
-    <div class="tiles" ${fd(.35)}><div class="tile"><b id="ch">--</b><span>часы</span></div><div class="tile"><b id="cm">--</b><span>минуты</span></div><div class="tile"><b id="cs">--</b><span>секунды</span></div></div>
-    <span ${fdc('note',.45)}>не подсматривай</span>
-    <p class="hint" ${fd(.55)}>Можно закрыть — ссылка откроется сама.</p>`,()=>{
+    <p class="label" ${fd(.15)}>${T.forYou}</p>
+    <p class="q" ${fd(.25)}>${esc(T.opensAt(day))}</p>
+    <div class="tiles" ${fd(.35)}><div class="tile"><b id="ch">--</b><span>${T.hh}</span></div><div class="tile"><b id="cm">--</b><span>${T.mm}</span></div><div class="tile"><b id="cs">--</b><span>${T.ss}</span></div></div>
+    <span ${fdc('note',.45)}>${T.peek}</span>
+    <p class="hint" ${fd(.55)}>${T.canClose}</p>`,()=>{
     let done=false;
     const tick=()=>{const s=Math.max(0,Math.floor((mid-nowMs())/1000));
       // больше суток — показываем дни в часах, чтобы плитки не врали
@@ -625,13 +700,13 @@ R.cover=c=>{
       <p class="body" ${fd(.32)}>${body}</p>
       <button class="yes glow" id="open" ${fd(.45)}>Открыть</button>`,()=>{later(()=>rise(14),500);$('#open').onclick=()=>{S.tap();buzz(20);0;next()}}];
   }
-  if(c.scn==='bday'){
-    return[`${media(balloonsSVG(c.age),'','ваше фото или GIF')}
-      <p class="label" ${fd(.15)}>с днём рождения</p>
+  if(c.scn==='bday'){const T=TX(c);
+    return[`${media(balloonsSVG(c.age),'','')}
+      <p class="label" ${fd(.15)}>${T.hb}</p>
       <h1 class="name xl" ${fd(.22)}>${esc(c.to)}</h1>
-      <p class="body" ${fd(.32)}>${esc(c.from)} ${g(c.fromF,'приготовила','приготовил')} тебе <span class="uline">кое-что</span></p>
-      <button class="yes glow" id="open" ${fd(.45)}>Открыть</button>
-      <span ${fdc('note-s',.55)}>со звуком будет лучше</span>`,()=>{later(()=>rise(14),500);$('#open').onclick=()=>{S.tap();buzz(20);0;next()}}];
+      <p class="body" ${fd(.32)}>${T.prepared}</p>
+      <button class="yes glow" id="open" ${fd(.45)}>${T.open}</button>
+      <span ${fdc('note-s',.55)}>${T.sound}</span>`,()=>{later(()=>rise(14),500);$('#open').onclick=()=>{S.tap();buzz(20);0;next()}}];
   }
   return[`${media(cloudSVG()+rainH,'rainy','ваше фото или GIF')}
     <p class="label" ${fd(.15)}>${esc(c.from)} ${g(c.fromF,'написала','написал')}</p>
@@ -639,77 +714,99 @@ R.cover=c=>{
     <button class="yes glow" id="open" ${fd(.4)}>Открыть</button>`,()=>{$('#open').onclick=()=>{S.tap();buzz(20);0;next()}}];
 };
 
-R.cake=c=>[`${media(cakeSVG(c.age),'')}
-    <p class="label" ${fd(.15)}>загадай желание</p>
-    <p class="name" ${fd(.22)}>и задуй свечи</p>
-    <span class="note" id="hint" ${fd(.35)}>${ARROW_UP}<span>проведи пальцем по огонькам</span></span>
-    <button class="linkbtn" id="mic" ${fd(.45)}>или подуй в микрофон</button>`,()=>{
+/* Микрофон: слушаем громкость, на сильный выдох гасим свечи по одной.
+   Разрешение браузер спрашивает только после нажатия на кнопку. */
+let micStream=null;
+function stopMic(){if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null}}
+R.cake=c=>{const T=TX(c);return[`${media(cakeSVG(c.age,T.candle),'')}
+    <p class="label" ${fd(.15)}>${T.wishL}</p>
+    <p class="name" ${fd(.22)}>${T.blowL}</p>
+    <span class="note" id="hint" ${fd(.35)}>${ARROW_UP}<span>${T.swipe}</span></span>
+    <button class="linkbtn" id="mic" ${fd(.45)}>${T.mic}</button>`,()=>{
   const cz=$('#cz'),md=$('#md');let out=0,down=false,done=false;
   later(()=>evening(true),500);
   const kill=el=>{if(!el||el.classList.contains('out')||done)return;el.classList.add('out');out++;S.puff();buzz(16);
-    if(out===5){done=true;notify(c.to+' '+g(c.toF,'задула','задул')+' свечи.');
-      later(()=>{shade(.94);$('#lightsTxt').textContent=g(c.toF,'загадала?','загадал?');$('#lights').classList.add('on')},450);
-      later(()=>{$('#lights').classList.remove('on');shade(0);evening(false);S.bloom();buzz([30,40,60]);const[x,y]=rel(md);bloom(x,y,110);later(()=>rainHearts(50),250);$('#hint').innerHTML='<span>сбудется</span>'},2300);
+    if(out===5){done=true;stopMic();notify(T.blown);
+      later(()=>{shade(.94);$('#lightsTxt').textContent=T.wished;$('#lights').classList.add('on')},450);
+      later(()=>{$('#lights').classList.remove('on');shade(0);evening(false);S.bloom();buzz([30,40,60]);const[x,y]=rel(md);bloom(x,y,110);later(()=>rainHearts(50),250);$('#hint').innerHTML='<span>'+T.comeTrue+'</span>'},2300);
       later(next,4700)}};
   const at=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.closest('.candle')};
   cz.addEventListener('pointerdown',e=>{down=true;kill(at(e))});
   cz.addEventListener('pointermove',e=>{if(down||e.pointerType!=='mouse')kill(at(e))});
   cz.addEventListener('pointerup',()=>down=false);cz.addEventListener('pointerleave',()=>down=false);
   cz.querySelectorAll('.candle').forEach(el=>el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();kill(el)}}));
-  $('#mic').onclick=()=>toast('Здесь браузер спросит доступ к микрофону. В прототипе задуваем пальцем.')}];
+  $('#mic').onclick=async()=>{S.tap();const btn=$('#mic');
+    try{
+      if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('no mic');
+      micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+      postStep('mic_on');btn.textContent=T.micListen;
+      const a=ac(),src=a.createMediaStreamSource(micStream),an=a.createAnalyser();an.fftSize=512;src.connect(an);
+      const buf=new Uint8Array(an.fftSize);let loud=0,cool=0;
+      // выдох в микрофон — громкий шум; считаем, сколько кадров подряд громко
+      every(()=>{if(done||!micStream)return;an.getByteTimeDomainData(buf);let sum=0;for(let i=0;i<buf.length;i++){const v=(buf[i]-128)/128;sum+=v*v}
+        const rms=Math.sqrt(sum/buf.length);if(cool>0){cool--;return}
+        if(rms>.18){loud++;if(loud>=3){loud=0;cool=4;kill(cz.querySelector('.candle:not(.out)'))}}else loud=Math.max(0,loud-1)},60);
+    }catch(e){stopMic();postStep('mic_denied');toast(T.micNo);btn.hidden=true}}}]};
 
-R.msg=c=>{evening(false);return[`<p class="label" ${fd(.1)}>${esc(c.to)},</p>
+R.msg=c=>{evening(false);const T=TX(c),ph=photosOf();
+  // слайдшоу: фото автора по очереди в полароиде; без фото блока нет
+  const show=ph.length?`<div class="slides" ${fd(.3)}>${ph.map((x,i)=>`<div class="pola one${i===0?' on':''}" data-i="${i}">${mediaEl(x)}</div>`).join('')}${ph.length>1?`<div class="dots">${ph.map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>`:''}</div>`:'';
+  return[`<p class="label" ${fd(.1)}>${esc(c.to)},</p>
     <div class="letter" id="lt"></div>
     <span class="note-s sign" id="sg">— ${esc(c.from)}</span>
-    <div class="polas" ${fd(.3)}><div class="pola"><i></i><span>ваше фото</span></div><div class="pola"><i></i><span>ваше фото</span></div><div class="pola"><i></i><span>ваше фото</span></div></div>
-    <button class="yes" id="nx" hidden>Дальше</button>`,()=>{
-  later(()=>wordsIn($('#lt'),c.wish||'С днём рождения!',.08,()=>{$('#sg').style.opacity=1;later(()=>{const b=$('#nx');b.hidden=false;b.classList.add('fade')},450)}),400);
+    ${show}
+    <button class="yes" id="nx" hidden>${T.next}</button>`,()=>{
+  if(ph.length>1){let k=0;const els=[...document.querySelectorAll('.slides .pola')],ds=[...document.querySelectorAll('.slides .dots i')];
+    const turn=d=>{els[k].classList.remove('on');ds[k]&&ds[k].classList.remove('on');k=(k+d+els.length)%els.length;els[k].classList.add('on');ds[k]&&ds[k].classList.add('on')};
+    every(()=>turn(1),2600);els.forEach(e=>e.onclick=()=>{S.tap();turn(1)})}
+  later(()=>wordsIn($('#lt'),c.wish||WISH_DEF(c),.08,()=>{$('#sg').style.opacity=1;later(()=>{const b=$('#nx');b.hidden=false;b.classList.add('fade')},450)}),400);
   $('#nx').onclick=()=>{S.tap();next()}}]};
 
-R.gift=c=>[`<div class="media" id="md"><div class="gift-pop" id="gp" aria-live="polite"><div><small>ВНУТРИ</small><b>${esc(c.gift)}</b></div><span class="stamp">твоё</span></div><button class="box" id="box" aria-label="Открыть подарок">${giftSVG()}</button></div>
-    <p class="label" ${fd(.15)}>а это тебе</p>
+R.gift=c=>{const T=TX(c);return[`<div class="media" id="md"><div class="gift-pop" id="gp" aria-live="polite"><div><small>${T.inside}</small><b>${esc(c.gift)}</b></div><span class="stamp">${T.yours}</span></div><button class="box" id="box" aria-label="${T.openGift}">${giftSVG()}</button></div>
+    <p class="label" ${fd(.15)}>${T.forYouGift}</p>
     <div class="taps" id="taps" ${fd(.25)}><i></i><i></i><i></i></div>
-    <span class="note" id="gh" ${fd(.3)}>${ARROW_UP}<span>потряси: нажми три раза</span></span>
-    <button class="yes" id="nx" hidden>Дальше</button>`,()=>{
+    <span class="note" id="gh" ${fd(.3)}>${ARROW_UP}<span>${T.shake}</span></span>
+    <button class="yes" id="nx" hidden>${T.next}</button>`,()=>{
   let n=0;const box=$('#box'),bg=$('#bxg'),dots=[...document.querySelectorAll('#taps i')];
   box.onclick=()=>{if(n>=3)return;n++;dots[n-1].classList.add('on');
-    if(n<3){bg.classList.remove('s1','s2');void bg.getBBox();bg.classList.add(n===1?'s1':'s2');S.shy(1.3+n*.2);buzz(n*20);$('#gh').innerHTML=ARROW_UP+'<span>'+(n===1?'ещё два раза':'ещё разок')+'</span>'}
+    if(n<3){bg.classList.remove('s1','s2');void bg.getBBox();bg.classList.add(n===1?'s1':'s2');S.shy(1.3+n*.2);buzz(n*20);$('#gh').innerHTML=ARROW_UP+'<span>'+(n===1?T.two:T.one)+'</span>'}
     else{$('#md').classList.add('open');$('#gh').innerHTML='';$('#taps').style.visibility='hidden';S.chime();buzz([20,30,60]);
       const[x,y]=rel(box);bloom(x,y-20,80);later(()=>rise(18),300);
       later(()=>{const[px,py]=rel($('#gp'));bloom(px,py,50);S.shy(1.9)},RM?0:800);
       later(()=>{$('#gp .stamp').classList.add('hit');S.thud();buzz(22)},RM?0:1650);
       later(()=>{const b=$('#nx');b.hidden=false;b.classList.add('fade')},RM?0:2100);
-      notify(c.to+' '+g(c.toF,'открыла','открыл')+' подарок.')}};
-  $('#nx').onclick=()=>{S.tap();next()}}];
+      notify(T.giftOpened)}};
+  $('#nx').onclick=()=>{S.tap();next()}}]};
 
-R.reply=c=>{
-  const opts=[['🤍','люблю'],['😭','до слёз'],['🥹','мило'],['🙏','спасибо']];
-  return[`<p class="label" ${fd(.1)}>ответ для ${esc(c.from)}</p>
-    <p class="name" ${fd(.18)}>Что ответишь?</p>
+R.reply=c=>{const T=TX(c);
+  const opts=T.reacts;
+  return[`<p class="label" ${fd(.1)}>${T.replyFor}</p>
+    <p class="name" ${fd(.18)}>${T.whatReply}</p>
     <div class="reacts" ${fd(.28)}>${opts.map(o=>`<button aria-pressed="false" data-v="${o[0]} ${o[1]}"><b>${o[0]}</b>${o[1]}</button>`).join('')}</div>
-    <input class="pinput" id="rt" type="text" maxlength="100" placeholder="или напиши пару слов" ${fd(.38)}>
-    <button class="yes wide" id="send" ${fd(.48)}>Отправить</button>
-    <button class="linkbtn" id="skipr" ${fd(.55)}>Пропустить</button>`,()=>{
+    <input class="pinput" id="rt" type="text" maxlength="100" placeholder="${T.orWrite}" ${fd(.38)}>
+    <button class="yes wide" id="send" ${fd(.48)}>${T.send}</button>
+    <button class="linkbtn" id="skipr" ${fd(.55)}>${T.skip}</button>`,()=>{
   document.querySelectorAll('.reacts button').forEach(b=>b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);S.tap();buzz(10);
     if(on&&!RM){const[x,y]=rel(b);for(let i=0;i<4;i++){const f=document.createElement('span');f.className='floaty';f.textContent=b.querySelector('b').textContent;f.style.left=(x-13+rnd(-26,26))+'px';f.style.top=(y-20)+'px';f.style.animationDelay=(i*.08)+'s';screenEl.appendChild(f);setTimeout(()=>f.remove(),1500)}}});
   $('#send').onclick=()=>{const r=[...document.querySelectorAll('.reacts button[aria-pressed=true]')].map(b=>b.dataset.v).join(', '),t=$('#rt').value.trim();
-    if(!r&&!t){next();return}S.chime();notify('Ответ: '+[r,t].filter(Boolean).join(' · '));next()};
+    if(!r&&!t){next();return}S.chime();notify(T.answer+[r,t].filter(Boolean).join(' · '));next()};
   $('#skipr').onclick=next}]};
 
-R.final=c=>[`<p class="label" ${fd(.1)}>последний вопрос</p>
-    <h1 class="name xl" ${fd(.18)}>Понравилось?</h1>
-    <div ${fd(.3)} style="width:100%">${pair('Да, очень ❤️','попробуй «Нет»')}</div>`,()=>{
-  runner($('#area'),$('#yes'),$('#no'),['Нет',g(c.toF,'Уверена?','Уверен?'),'А если подумать?','Ну хоть чуть-чуть?','Последний шанс'],'Честно? Не очень',
-    n=>{notify(c.to+' '+g(c.toF,'ответила','ответил')+': понравилось.'+tried(c,n));st.branch='love';go('end')},
-    n=>{notify(c.to+' '+g(c.toF,'ответила','ответил')+' честно: не очень.'+tried(c,n));st.branch='meh';go('end')})}];
+R.final=c=>{const T=TX(c);return[`<p class="label" ${fd(.1)}>${T.lastQ}</p>
+    <h1 class="name xl" ${fd(.18)}>${T.liked}</h1>
+    <div ${fd(.3)} style="width:100%">${pair(T.yesVery,T.tryNo,T.noLabels[0])}</div>`,()=>{
+  runner($('#area'),$('#yes'),$('#no'),T.noLabels,T.noFinal,
+    n=>{notify(T.likedN+T.tried(n));st.branch='love';go('end')},
+    n=>{notify(T.mehN+T.tried(n));st.branch='meh';go('end')})}]};
 
-R.end=c=>{const love=st.branch!=='meh';
-  return[love?`<p class="label" ${fd(.1)}>${OCC_LABEL[c.scn]||'с днём рождения'}</p><h1 class="name xl" ${fd(.18)}>${esc(c.to)}</h1><span ${fdc('note-s',.3)}>${esc(c.from)} уже знает, что тебе понравилось</span>
-    <div class="end-actions" ${fd(.45)}><button class="yes wide" data-inert>Поделиться в сторис</button><button class="soft wide" data-inert>Сделать такое же</button></div>`
-    :`<p class="name" ${fd(.1)}>Спасибо, что честно</p><p class="hint" ${fd(.2)}>${esc(c.from)} получит твой ответ</p>
-    <div class="end-actions" ${fd(.35)}><button class="soft wide" data-inert>Сделать такое же</button></div>`,()=>{
+R.end=c=>{const love=st.branch!=='meh',T=TX(c);
+  const label=c.scn==='bday'?T.hb:(OCC_LABEL[c.scn]||T.hb);
+  return[love?`<p class="label" ${fd(.1)}>${label}</p><h1 class="name xl" ${fd(.18)}>${esc(c.to)}</h1><span ${fdc('note-s',.3)}>${T.knows}</span>
+    <div class="end-actions" ${fd(.45)}><button class="yes wide" data-inert>${T.share}</button><button class="soft wide" data-inert>${T.same}</button></div>`
+    :`<p class="name" ${fd(.1)}>${T.thanksHonest}</p><p class="hint" ${fd(.2)}>${T.willGet}</p>
+    <div class="end-actions" ${fd(.35)}><button class="soft wide" data-inert>${T.same}</button></div>`,()=>{
   if(love){later(()=>{S.bloom();rainHearts(70)},300)}
-  document.querySelectorAll('[data-inert]').forEach(b=>b.onclick=()=>{S.tap();window.open('https://senti.uz','_blank','noopener')})}]};
+  document.querySelectorAll('[data-inert]').forEach(b=>b.onclick=()=>{S.tap();postStep('make_same');window.open(SAME_URL(c),'_blank','noopener')})}]};
 
 R.confess=c=>[`<p class="label" ${fd(.1)}>${esc(c.to)},</p>
     <h1 class="name xl" style="text-align:left;align-self:flex-start" id="ttl"></h1>
@@ -755,7 +852,7 @@ const TILTS=['-1.6deg','1.4deg','-1deg','2deg','-2.2deg','1deg'];
 function progress(c){const l=steps(c),i=l.indexOf(st.step);$('#prog').innerHTML=l.map((_,k)=>`<i class="${k<i?'done':k===i?'now':''}"></i>`).join('')}
 function go(step,instant){
   clearT();$('#lights').classList.remove('on');shade(0);
-  st.step=step;const c=cfg();progress(c);
+  stopMic();st.step=step;const c=cfg();progress(c);postStep(step);
   const [html,bind]=R[step](c);applyMood(c,step);
   const old=deck.querySelector('.slot:not(.leaving)');
   const slot=document.createElement('div');slot.className='slot';
