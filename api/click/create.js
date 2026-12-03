@@ -494,6 +494,12 @@ export function cleanOccasion(o) {
   out.photos = photos.slice(0, 5)
     .filter((x) => x && typeof x.url === 'string' && x.url.length <= 600 && MEDIA_URL_RE.test(x.url))
     .map((x) => ({ url: x.url, type: str(x.type, 40) }));
+  // Голосовое автора (день рождения): только https-ссылка на аудио из хранилища
+  const v = o.voice;
+  if (scn === 'bday' && v && typeof v.url === 'string' && v.url.length <= 600 && MEDIA_URL_RE.test(v.url)
+    && typeof v.type === 'string' && /^audio\//.test(v.type)) {
+    out.voice = { url: v.url, type: str(v.type, 40), dur: Math.max(0, Math.min(60, Math.round(Number(v.dur) || 0))) };
+  }
   if (out.photos.length) {
     out.photo = out.photos[0].url;
     out.photoType = out.photos[0].type;

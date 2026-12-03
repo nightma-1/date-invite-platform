@@ -183,6 +183,17 @@ canvas.rainc{position:absolute;inset:0;z-index:2;pointer-events:none}
 .pola:nth-child(2){transform:rotate(3deg) translateY(-6px);z-index:1}.pola:nth-child(2) i{background:#FFD3B8}
 .pola:nth-child(3){transform:rotate(9deg) translateX(-10px)}.pola:nth-child(3) i{background:#F9B9CB}
 /* слайдшоу фото автора на экране поздравления */
+.media.tilt{transition:transform .18s ease-out;transform-style:preserve-3d;will-change:transform}
+.media.tilt>svg,.media.tilt>img,.media.tilt>video{transition:transform .18s ease-out}
+.media.tilt::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--gx,50%) var(--gy,35%),rgba(255,255,255,.42),transparent 55%);mix-blend-mode:soft-light}
+.gift-pop.scratching{z-index:3!important;pointer-events:auto}
+.gift-pop .scratch{position:absolute;inset:0;border-radius:14px;touch-action:none;cursor:grab;z-index:4}
+.voice{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 4px;padding:10px 14px 10px 10px;border:0;border-radius:18px;background:var(--blush);color:inherit;cursor:pointer;text-align:left;font:inherit}
+.voice .vplay{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--cherry);color:#fff;font-size:14px;box-shadow:0 8px 16px -8px rgba(184,32,79,.7)}
+.voice .vtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.voice b{font-size:13px;font-weight:600;line-height:1.25}
+.voice .vbars{display:flex;align-items:center;gap:2px;height:20px}.voice .vbars i{flex:1;height:var(--h);border-radius:2px;background:var(--cherry);opacity:.45;transform-origin:center}
+.voice.on .vbars i{opacity:.9;animation:vb .7s ease-in-out infinite alternate}.voice.on .vbars i:nth-child(3n){animation-delay:.2s}.voice.on .vbars i:nth-child(3n+1){animation-delay:.4s}
+@keyframes vb{to{transform:scaleY(.35)}}
 .slides{position:relative;width:100%;height:178px;display:flex;justify-content:center;margin-top:4px}
 .slides .pola.one{position:absolute;top:0;width:150px;height:150px;padding:6px 6px 22px;box-sizing:content-box;opacity:0;transform:rotate(-3deg) scale(.94);transition:opacity .6s,transform .6s;cursor:pointer}
 .slides .pola.one.on{opacity:1;transform:rotate(2deg) scale(1);z-index:2}
@@ -382,9 +393,10 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 const K={pink:'#F85589',cherry:'#B8204F',apricot:'#FF9F6E',blush:'#FFDCE5',white:'#FFFFFF',peach:'#FFD3B8'};
 
 const POLITE_REL=['mom','dad','colleague'];
-function cfg(){const o=window.__OCC;if(o){const lang=o.lang==='uz'?'uz':'ru';return{scn:o.scn||'bday',lang,rel:o.rel||'',polite:lang==='uz'&&POLITE_REL.includes(o.rel),
+let DEMO_AT=0;
+function cfg(){const o=window.__OCC;if(o){if(o.demoMidnight&&!DEMO_AT)DEMO_AT=nowMs()+6000;const lang=o.lang==='uz'?'uz':'ru';return{scn:o.scn||'bday',lang,rel:o.rel||'',polite:lang==='uz'&&POLITE_REL.includes(o.rel),
   to:o.to||(lang==='uz'?'Senga':'Тебе'),toF:!!o.toF,from:o.from||'',fromF:!!o.fromF,
-  age:o.age?String(o.age):'',wish:o.wish||(lang==='uz'?WISH_UZ:(WISH[o.scn]||WISH.bday)),gift:o.gift||'',early:o.scn==='bday'&&openTarget(o.openAt)>nowMs(),openAt:o.openAt||'',since:o.since||'',reason:o.reason||'',peace:Array.isArray(o.peace)?o.peace:[]}}
+  age:o.age?String(o.age):'',wish:o.wish||(lang==='uz'?WISH_UZ:(WISH[o.scn]||WISH.bday)),gift:o.gift||'',demoAt:o.demoMidnight?DEMO_AT:0,early:o.scn==='bday'&&((o.demoMidnight&&DEMO_AT>nowMs())||openTarget(o.openAt)>nowMs()),openAt:o.openAt||'',since:o.since||'',reason:o.reason||'',peace:Array.isArray(o.peace)?o.peace:[]}}
   return{lang:'ru',rel:'',polite:false,
   scn:document.querySelector('input[name=scn]:checked').value,
   to:$('#toName').value.trim()||'Муниса',
@@ -477,6 +489,120 @@ let lastScn=null;
 function daysSince(s){if(!s)return null;const d=new Date(s);if(isNaN(d))return null;return Math.max(0,Math.floor((Date.now()-d)/864e5))}
 const dayWord=n=>(n%10===1&&n%100!==11)?'день':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?'дня':'дней';
 function evening(on){screenEl.classList.toggle('evening',!!on)}
+
+/* ===== мелодия «Happy Birthday» музыкальной шкатулкой =====
+   Мелодия в общественном достоянии. Отдельный общий регулятор громкости,
+   чтобы оборвать её, когда получатель включит голосовое автора. */
+let melBus=null;
+function stopMelody(){if(melBus){try{const a=ac();melBus.gain.setTargetAtTime(0,a.currentTime,.08);const b=melBus;setTimeout(()=>{try{b.disconnect()}catch(e){}},400)}catch(e){}melBus=null}}
+function hbMelody(){if(muted)return;const a=ac();if(!a)return;stopMelody();
+  melBus=a.createGain();melBus.gain.value=1;melBus.connect(a.destination);
+  const N={G4:392,A4:440,B4:493.88,C5:523.25,D5:587.33,E5:659.25,F5:698.46,G5:783.99};
+  const seq=[['G4',.75],['G4',.25],['A4',1],['G4',1],['C5',1],['B4',2],['G4',.75],['G4',.25],['A4',1],['G4',1],['D5',1],['C5',2],
+    ['G4',.75],['G4',.25],['G5',1],['E5',1],['C5',1],['B4',1],['A4',2],['F5',.75],['F5',.25],['E5',1],['C5',1],['D5',1],['C5',2.5]];
+  const beat=.34;let t=a.currentTime+.05;
+  const pluck=(f,at,vol,type,dur)=>{const o=a.createOscillator(),gn=a.createGain();o.type=type;o.frequency.value=f;
+    gn.gain.setValueAtTime(.0001,at);gn.gain.exponentialRampToValueAtTime(vol,at+.01);gn.gain.exponentialRampToValueAtTime(.0001,at+dur);
+    o.connect(gn).connect(melBus);o.start(at);o.stop(at+dur+.05)};
+  seq.forEach(([n,d])=>{const f=N[n];pluck(f,t,.09,'sine',1.3);pluck(f*2,t,.025,'triangle',.5);pluck(f*3,t,.008,'sine',.3);t+=d*beat});
+}
+
+/* ===== салют и имя из искр — момент полуночи ===== */
+const fwc=document.createElement('canvas');fwc.className='fx';fwc.style.zIndex='70';fwc.setAttribute('aria-hidden','true');screenEl.appendChild(fwc);
+const fwx=fwc.getContext('2d');
+function fwSize(){const d=Math.min(2,devicePixelRatio||1);fwc.width=W*d;fwc.height=H*d;fwc.style.width=W+'px';fwc.style.height=H+'px';fwx.setTransform(d,0,0,d,0,0)}
+const FW_COL=['#FFD27A','#F85589','#FFFFFF','#FF9F6E','#FFC2D4'];
+function textPoints(text,cy,maxW){const c=document.createElement('canvas');c.width=Math.ceil(W);c.height=Math.ceil(H);const x=c.getContext('2d');
+  let fs=96;const font=s=>`${s}px "Yeseva One", Georgia, serif`;x.font=font(fs);while(x.measureText(text).width>maxW&&fs>26){fs-=4;x.font=font(fs)}
+  x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(text,W/2,cy);
+  const d=x.getImageData(0,0,c.width,c.height).data,pts=[],step=Math.max(2,Math.round(fs/22));
+  for(let y=0;y<c.height;y+=step)for(let xx=0;xx<c.width;xx+=step)if(d[(y*c.width+xx)*4+3]>140)pts.push([xx,y]);
+  for(let i=pts.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[pts[i],pts[j]]=[pts[j],pts[i]]}
+  return{pts:pts.slice(0,2400),fs}}
+function fireworks(name,sub,done){
+  if(RM){shade(.94);$('#lightsTxt').textContent=name;$('#lights').classList.add('on');setTimeout(()=>{$('#lights').classList.remove('on');shade(0);done()},2200);return}
+  fwSize();shade(.97);evening(true);
+  let sparks=[],rockets=[],running=true,word=null,subA=0;const t0=performance.now();
+  const pop=()=>{noise(.5,900,120,.25);tone(140,60,.3,'sine',.12)};
+  const whistle=()=>tone(500,1500,.7,'sine',.03);
+  const burst=(x,y,n,col)=>{pop();for(let i=0;i<n;i++){const a=rnd(0,6.283),s=rnd(1.2,5.2);sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,c:col||FW_COL[Math.random()*FW_COL.length|0],life:1,dec:rnd(.008,.016),r:rnd(1.2,2.4)})}};
+  const launch=(x,ty,cb)=>{whistle();rockets.push({x,y:H+10,ty:ty+4,cb})};
+  // три салюта по сторонам, затем главный в центре — его искры собираются в имя
+  setTimeout(()=>launch(W*.25,H*.28,r=>burst(r.x,r.y,90)),150);
+  setTimeout(()=>launch(W*.75,H*.22,r=>burst(r.x,r.y,90)),750);
+  setTimeout(()=>launch(W*.5,H*.32,r=>burst(r.x,r.y,70,'#FFD27A')),1350);
+  setTimeout(()=>launch(W*.5,H*.42,r=>{
+    pop();buzz([30,40,80]);const tp=textPoints(name,H*.42,W*.84);word=tp;
+    tp.pts.forEach(([px,py])=>{const a=rnd(0,6.283),s=rnd(2,7);sparks.push({x:r.x,y:r.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,tx:px,ty:py,c:FW_COL[Math.random()*3|0],life:1,dec:0,r:rnd(1.1,1.9),home:0})});
+    S.bloom();
+  }),2100);
+  // имя висит, мерцает; затем искры осыпаются
+  setTimeout(()=>{sparks.forEach(s=>{if(s.tx!==undefined){s.tx=undefined;s.vx=rnd(-1,1);s.vy=rnd(-1.5,.5);s.dec=rnd(.006,.012)}});subA=-1},6900);
+  setTimeout(()=>{running=false;fwx.clearRect(0,0,W,H);shade(0);evening(false);done()},8200);
+  // движение считаем по реальному времени (dt), а не по кадрам: на слабом
+  // телефоне с 20 кадрами в секунду имя успевает собраться так же, как на 60
+  let last=t0;
+  (function frame(now){if(!running)return;const dt=Math.max(0,Math.min(4,(now-last)/16.67));last=now;
+    const forming=word&&now-t0>3300&&subA>=0;
+    fwx.globalCompositeOperation='destination-out';fwx.fillStyle=`rgba(0,0,0,${(1-Math.pow(forming?.4:.72,dt)).toFixed(3)})`;fwx.fillRect(0,0,W,H);fwx.globalCompositeOperation='lighter';
+    rockets.forEach(r=>{r.y-=Math.max(3,(r.y-r.ty)*.07)*dt;fwx.fillStyle='#FFE3B0';fwx.beginPath();fwx.arc(r.x,r.y,2.2,0,6.283);fwx.fill();if(r.y<=r.ty){r.dead=1;r.cb(r)}});
+    rockets=rockets.filter(r=>!r.dead);
+    sparks.forEach(s=>{
+      if(s.tx!==undefined){s.home=Math.min(1,s.home+.02*dt);
+        // сначала искры разлетаются, потом плавно (без пружины) садятся на буквы
+        if(s.home<.3){const f=Math.pow(.92,dt);s.vx*=f;s.vy*=f;s.x+=s.vx*dt;s.y+=s.vy*dt}
+        else{const e=1-Math.pow(1-(.06+(s.home-.3)*.16),dt);s.x+=(s.tx-s.x)*e;s.y+=(s.ty-s.y)*e}}
+      else{s.vy+=.05*dt;const f=Math.pow(.985,dt);s.vx*=f;s.vy*=f;s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=s.dec*dt}
+      const tw=s.tx!==undefined?(.75+.25*Math.sin(now/160+s.x*.7)):s.life;
+      fwx.globalAlpha=Math.max(0,tw);fwx.fillStyle=s.c;fwx.beginPath();fwx.arc(s.x,s.y,s.r,0,6.283);fwx.fill()});
+    fwx.globalAlpha=1;sparks=sparks.filter(s=>s.life>0&&s.y<H+20);
+    // подпись под именем появляется, когда буквы собрались
+    if(word&&now-t0>3600&&subA>=0)subA=Math.min(1,subA+.03*dt);if(subA<0)subA=0;
+    if(word&&subA>0){fwx.globalCompositeOperation='source-over';fwx.globalAlpha=subA;fwx.fillStyle='#FFC2D4';fwx.font='700 13px Onest, system-ui, sans-serif';fwx.textAlign='center';
+      fwx.fillText(sub.toUpperCase().split('').join(' '),W/2,H*.42+word.fs*.75);fwx.globalAlpha=1}
+    requestAnimationFrame(frame)})(t0);
+}
+
+/* ===== живая открытка: карточка наклоняется за пальцем, мышью или телефоном ===== */
+let tiltEl=null;
+function tiltTo(rx,ry){if(!tiltEl||RM)return;tiltEl.style.transform=`perspective(700px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+  tiltEl.style.setProperty('--gx',(50+ry*4).toFixed(1)+'%');tiltEl.style.setProperty('--gy',(40-rx*4).toFixed(1)+'%');
+  const inner=tiltEl.querySelector(':scope > svg, :scope > img, :scope > video');if(inner)inner.style.transform=`translate(${(ry*1.3).toFixed(1)}px,${(-rx*1.3).toFixed(1)}px) scale(1.07)`}
+function tiltBind(){tiltEl=null;const md=deck.querySelector('.slot:not(.leaving) #md');if(md&&['cover','wait'].includes(st.step)){tiltEl=md;md.classList.add('tilt')}}
+screenEl.addEventListener('pointermove',e=>{if(!tiltEl)return;const r=screenEl.getBoundingClientRect();tiltTo(-((e.clientY-r.top)/r.height-.5)*12,((e.clientX-r.left)/r.width-.5)*14)},{passive:true});
+addEventListener('deviceorientation',e=>{if(!tiltEl||e.beta==null)return;const b=Math.max(-20,Math.min(20,e.beta-40)),gm=Math.max(-20,Math.min(20,e.gamma||0));tiltTo(-b*.4,gm*.5)});
+
+/* ===== скретч-слой поверх подарка ===== */
+function scratchOver(host,label,onDone){
+  const w=host.offsetWidth,h=host.offsetHeight,d=Math.min(2,devicePixelRatio||1);
+  const cv=document.createElement('canvas');cv.className='scratch';cv.width=w*d;cv.height=h*d;cv.style.width=w+'px';cv.style.height=h+'px';
+  const x=cv.getContext('2d');x.scale(d,d);
+  const gr=x.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#E9C9D3');gr.addColorStop(.5,'#FBEFF3');gr.addColorStop(1,'#D9A9B9');x.fillStyle=gr;x.fillRect(0,0,w,h);
+  for(let i=0;i<40;i++){x.fillStyle=`rgba(255,255,255,${rnd(.3,.9)})`;x.beginPath();x.arc(rnd(0,w),rnd(0,h),rnd(.6,1.8),0,6.283);x.fill()}
+  x.fillStyle='#8A3A55';x.font='600 13px Onest, system-ui, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(label,w/2,h/2);
+  host.appendChild(cv);let down=false,last=null,done=false,moves=0;
+  const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*w/r.width,(e.clientY-r.top)*h/r.height]};
+  const erase=e=>{const [px,py]=pt(e);x.globalCompositeOperation='destination-out';x.lineWidth=30;x.lineCap='round';x.beginPath();
+    if(last){x.moveTo(last[0],last[1]);x.lineTo(px,py);x.stroke()}else{x.arc(px,py,15,0,6.283);x.fill()}last=[px,py];
+    if(++moves%6===0){noise(.08,3000,1800,.05);check()}};
+  const check=()=>{if(done)return;const data=x.getImageData(0,0,cv.width,cv.height).data;let clear=0,all=0;for(let i=3;i<data.length;i+=32){all++;if(data[i]<40)clear++}
+    if(clear/all>.5){done=true;cv.style.transition='opacity .5s';cv.style.opacity=0;setTimeout(()=>cv.remove(),550);onDone()}};
+  cv.addEventListener('pointerdown',e=>{down=true;last=null;cv.setPointerCapture&&cv.setPointerCapture(e.pointerId);erase(e)});
+  cv.addEventListener('pointermove',e=>{if(down)erase(e)});
+  const up=()=>{down=false;last=null;check()};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  return cv}
+
+/* ===== голосовое от автора ===== */
+function voiceOf(){const v=(window.__OCC||{}).voice;return v&&typeof v.url==='string'&&/^(https:|blob:)/.test(v.url)?v:null}
+let voiceAudio=null;
+function stopVoice(){if(voiceAudio){voiceAudio.pause();voiceAudio=null}}
+function voiceBlock(c,T){const v=voiceOf();if(!v)return'';
+  return`<button class="voice" id="vc" type="button" aria-label="${T.voicePlay}" ${fd(.2)}><span class="vplay" aria-hidden="true">▶</span><span class="vtxt"><b>${T.voiceFrom}</b><span class="vbars">${Array.from({length:22},(_,i)=>`<i style="--h:${(30+Math.abs(Math.sin(i*1.7))*70).toFixed(0)}%"></i>`).join('')}</span></span></button>`}
+function voiceBind(c,T){const b=$('#vc');if(!b)return;const v=voiceOf();let heard=false;
+  b.onclick=()=>{if(voiceAudio){stopVoice();b.classList.remove('on');b.querySelector('.vplay').textContent='▶';return}
+    stopMelody();voiceAudio=new Audio(v.url);voiceAudio.play().catch(()=>{});b.classList.add('on');b.querySelector('.vplay').textContent='❚❚';postStep('voice_play');
+    if(!heard){heard=true;notify(T.voiceHeard)}
+    voiceAudio.onended=()=>{b.classList.remove('on');b.querySelector('.vplay').textContent='▶';voiceAudio=null;const[x,y]=rel(b);bloom(x,y,40)}}}
 /* ===== weather: the apology goes from rain to warmth ===== */
 const sky={el:{},t:0,v:0};
 ['storm','calm','dusk','sun'].forEach(n=>{const d=document.createElement('div');d.className='sky sky-'+n;d.setAttribute('aria-hidden','true');screenEl.appendChild(d);sky.el[n]=d});
@@ -611,7 +737,7 @@ const R={};
    День рождения целиком на языке, который выбрал автор (c.lang). Узбекский —
    без рода; маме, папе и коллеге обращаемся на «siz» (c.polite). */
 const UZ_MONTHS=['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'];
-function TX(c){const uz=c.lang==='uz',p=c.polite,f=c.toF,ff=c.fromF;
+function TX(c){const uz=c.lang==='uz',p=c.polite,f=c.toF,ff=c.fromF,hasFrom=!!c.from;
   const pick=(a,b)=>p?b:a;
   if(uz)return{
     forYou:`${esc(c.to)}, ${pick('bu senga','bu sizga')}`,
@@ -619,7 +745,7 @@ function TX(c){const uz=c.lang==='uz',p=c.polite,f=c.toF,ff=c.fromF;
     day:ms=>{const d=new Date(ms+5*3600e3);return d.getUTCDate()+'-'+UZ_MONTHS[d.getUTCMonth()]},
     hh:'soat',mm:'daqiqa',ss:'soniya',peek:pick('mo‘ralama','mo‘ralamang'),canClose:'Yopib qo‘yish mumkin — havola o‘zi ochiladi.',
     hb:pick('tug‘ilgan kuning bilan','tug‘ilgan kuningiz bilan'),
-    prepared:`${esc(c.from)} ${pick('senga','sizga')} <span class="uline">nimadir</span> tayyorladi`,
+    prepared:hasFrom?`${esc(c.from)} ${pick('senga','sizga')} <span class="uline">nimadir</span> tayyorladi`:`${pick('senga','sizga')} <span class="uline">nimadir</span> tayyorlashdi`,
     open:'Ochish',sound:'ovoz bilan yaxshiroq',
     wishL:pick('orzu qil','orzu qiling'),blowL:pick('va shamlarni puflab o‘chir','va shamlarni puflab o‘chiring'),
     swipe:pick('barmog‘ingni olovchalar ustidan yurgiz','barmog‘ingizni olovchalar ustidan yurgizing'),
@@ -629,21 +755,23 @@ function TX(c){const uz=c.lang==='uz',p=c.polite,f=c.toF,ff=c.fromF;
     next:'Keyingi',inside:'ICHIDA',yours:pick('seniki','sizniki'),forYouGift:pick('bu esa senga','bu esa sizga'),
     shake:pick('silkit: uch marta bos','silkiting: uch marta bosing'),two:'yana ikki marta',one:'yana bir marta',openGift:'Sovg‘ani ochish',
     giftOpened:`${c.to} sovg‘ani ochdi.`,
-    replyFor:`${esc(c.from)} uchun javob`,whatReply:pick('Nima deb javob berasan?','Nima deb javob berasiz?'),
+    replyFor:hasFrom?`${esc(c.from)} uchun javob`:'muallifga javob',whatReply:pick('Nima deb javob berasan?','Nima deb javob berasiz?'),
     reacts:[['🤍','sevaman'],['😭','ta’sirlandim'],['🥹','yoqimli'],['🙏','rahmat']],
     orWrite:pick('yoki bir-ikki so‘z yoz','yoki bir-ikki so‘z yozing'),send:'Yuborish',skip:'O‘tkazib yuborish',answer:'Javob: ',
     lastQ:'oxirgi savol',liked:'Yoqdimi?',yesVery:'Ha, juda ❤️',tryNo:pick('«Yo‘q»ni bosib ko‘r','«Yo‘q»ni bosib ko‘ring'),
     noLabels:['Yo‘q','Aniqmi?',pick('Yana o‘ylab ko‘r','Yana o‘ylab ko‘ring'),'Ozgina bo‘lsa ham?','Oxirgi imkoniyat'],noFinal:'Rostini aytsam, unchalik emas',
     likedN:`${c.to} javob berdi: yoqdi.`,mehN:`${c.to} rostini aytdi: unchalik emas.`,tried:n=>n?` «Yo‘q»ni ${n} marta bosishga urindi.`:'',
-    knows:`${esc(c.from)} ${pick('senga','sizga')} yoqqanini allaqachon biladi`,share:'Storisga ulashish',same:'Xuddi shunday yaratish',
-    thanksHonest:pick('Rostini aytganing uchun rahmat','Rostini aytganingiz uchun rahmat'),willGet:`${esc(c.from)} ${pick('javobingni','javobingizni')} oladi`,
-    soundOn:'Ovozni yoqish',soundOff:'Ovozni o‘chirish'};
+    knows:`${hasFrom?esc(c.from):'Muallif'} ${pick('senga','sizga')} yoqqanini allaqachon biladi`,share:'Storisga ulashish',same:'Xuddi shunday yaratish',
+    thanksHonest:pick('Rostini aytganing uchun rahmat','Rostini aytganingiz uchun rahmat'),willGet:`${hasFrom?esc(c.from):'Muallif'} ${pick('javobingni','javobingizni')} oladi`,
+    soundOn:'Ovozni yoqish',soundOff:'Ovozni o‘chirish',
+    voiceFrom:hasFrom?`${esc(c.from)} ${pick('senga','sizga')} ovozli xabar yozdi`:`${pick('senga','sizga')} ovozli xabar bor`,voicePlay:'Tinglash',voiceHeard:`${c.to} ovozli xabarni tingladi.`,
+    scratch:pick('barmog‘ing bilan o‘chir','barmog‘ingiz bilan o‘chiring'),scratchLabel:pick('o‘chir ✨','o‘chiring ✨')};
   return{
     forYou:`${esc(c.to)}, это тебе`,
     opensAt:d=>`Откроется ${d} ровно в 00:00`,
     day:ms=>new Date(ms).toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'Asia/Tashkent'}),
     hh:'часы',mm:'минуты',ss:'секунды',peek:'не подсматривай',canClose:'Можно закрыть — ссылка откроется сама.',
-    hb:'с днём рождения',prepared:`${esc(c.from)} ${g(ff,'приготовила','приготовил')} тебе <span class="uline">кое-что</span>`,
+    hb:'с днём рождения',prepared:hasFrom?`${esc(c.from)} ${g(ff,'приготовила','приготовил')} тебе <span class="uline">кое-что</span>`:'тебе приготовили <span class="uline">кое-что</span>',
     open:'Открыть',sound:'со звуком будет лучше',
     wishL:'загадай желание',blowL:'и задуй свечи',swipe:'проведи пальцем по огонькам',
     mic:'или подуй в микрофон',micListen:'дуй сильнее 🌬️',micNo:'Микрофон не включился — задуй пальцем',
@@ -651,15 +779,17 @@ function TX(c){const uz=c.lang==='uz',p=c.polite,f=c.toF,ff=c.fromF;
     next:'Дальше',inside:'ВНУТРИ',yours:'твоё',forYouGift:'а это тебе',
     shake:'потряси: нажми три раза',two:'ещё два раза',one:'ещё разок',openGift:'Открыть подарок',
     giftOpened:c.to+' '+g(f,'открыла','открыл')+' подарок.',
-    replyFor:`ответ для ${esc(c.from)}`,whatReply:'Что ответишь?',
+    replyFor:hasFrom?`ответ для ${esc(c.from)}`:'ответ автору',whatReply:'Что ответишь?',
     reacts:[['🤍','люблю'],['😭','до слёз'],['🥹','мило'],['🙏','спасибо']],
     orWrite:'или напиши пару слов',send:'Отправить',skip:'Пропустить',answer:'Ответ: ',
     lastQ:'последний вопрос',liked:'Понравилось?',yesVery:'Да, очень ❤️',tryNo:'попробуй «Нет»',
     noLabels:['Нет',g(f,'Уверена?','Уверен?'),'А если подумать?','Ну хоть чуть-чуть?','Последний шанс'],noFinal:'Честно? Не очень',
     likedN:c.to+' '+g(f,'ответила','ответил')+': понравилось.',mehN:c.to+' '+g(f,'ответила','ответил')+' честно: не очень.',tried:n=>tried(c,n),
-    knows:`${esc(c.from)} уже знает, что тебе понравилось`,share:'Поделиться в сторис',same:'Сделать такое же',
-    thanksHonest:'Спасибо, что честно',willGet:`${esc(c.from)} получит твой ответ`,
-    soundOn:'Включить звук',soundOff:'Выключить звук'};
+    knows:`${hasFrom?esc(c.from):'Автор'} уже знает, что тебе понравилось`,share:'Поделиться в сторис',same:'Сделать такое же',
+    thanksHonest:'Спасибо, что честно',willGet:`${hasFrom?esc(c.from):'Автор'} получит твой ответ`,
+    soundOn:'Включить звук',soundOff:'Выключить звук',
+    voiceFrom:hasFrom?`${esc(c.from)} ${g(ff,'записала','записал')} тебе голосовое`:'Тебе записали голосовое',voicePlay:'Послушать',voiceHeard:c.to+' '+g(f,'послушала','послушал')+' голосовое.',
+    scratch:'сотри пальцем',scratchLabel:'сотри ✨'};
 }
 /* «Сделать такое же» ведёт в конструктор поздравлений с меткой, откуда пришли */
 const SAME_URL=c=>`https://senti.uz/builder/occasion?utm_source=occasion&utm_medium=recipient&utm_campaign=${encodeURIComponent(c.scn)}`;
@@ -672,7 +802,7 @@ const mediaEl=x=>isVid(x)?`<video src="${esc(x.url)}" autoplay muted loop playsi
 
 R.wait=c=>{
   evening(true);const T=TX(c);
-  const mid=openTarget(c.openAt);const day=T.day(mid);
+  const mid=c.demoAt||openTarget(c.openAt);const day=T.day(mid);
   return[`${media(moonSVG,'')}
     <p class="label" ${fd(.15)}>${T.forYou}</p>
     <p class="q" ${fd(.25)}>${esc(T.opensAt(day))}</p>
@@ -683,7 +813,7 @@ R.wait=c=>{
     const tick=()=>{const s=Math.max(0,Math.floor((mid-nowMs())/1000));
       // больше суток — показываем дни в часах, чтобы плитки не врали
       $('#ch').textContent=String(s/3600|0).padStart(2,'0');$('#cm').textContent=String((s%3600)/60|0).padStart(2,'0');$('#cs').textContent=String(s%60).padStart(2,'0');
-      if(s===0&&!done){done=true;S.chime();buzz(30);next()}};
+      if(s===0&&!done){done=true;buzz(30);postStep('midnight');fireworks(c.to,T.hb,()=>next())}};
     tick();every(tick,1000)}];
 };
 
@@ -727,7 +857,7 @@ R.cake=c=>{const T=TX(c);return[`${media(cakeSVG(c.age,T.candle),'')}
   later(()=>evening(true),500);
   const kill=el=>{if(!el||el.classList.contains('out')||done)return;el.classList.add('out');out++;S.puff();buzz(16);
     if(out===5){done=true;stopMic();notify(T.blown);
-      later(()=>{shade(.94);$('#lightsTxt').textContent=T.wished;$('#lights').classList.add('on')},450);
+      later(()=>{shade(.94);$('#lightsTxt').textContent=T.wished;$('#lights').classList.add('on');hbMelody()},450);
       later(()=>{$('#lights').classList.remove('on');shade(0);evening(false);S.bloom();buzz([30,40,60]);const[x,y]=rel(md);bloom(x,y,110);later(()=>rainHearts(50),250);$('#hint').innerHTML='<span>'+T.comeTrue+'</span>'},2300);
       later(next,4700)}};
   const at=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.closest('.candle')};
@@ -753,12 +883,14 @@ R.msg=c=>{evening(false);const T=TX(c),ph=photosOf();
   const show=ph.length?`<div class="slides" ${fd(.3)}>${ph.map((x,i)=>`<div class="pola one${i===0?' on':''}" data-i="${i}">${mediaEl(x)}</div>`).join('')}${ph.length>1?`<div class="dots">${ph.map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>`:''}</div>`:'';
   return[`<p class="label" ${fd(.1)}>${esc(c.to)},</p>
     <div class="letter" id="lt"></div>
-    <span class="note-s sign" id="sg">— ${esc(c.from)}</span>
+    ${c.from?`<span class="note-s sign" id="sg">— ${esc(c.from)}</span>`:'<span id="sg"></span>'}
+    ${voiceBlock(c,T)}
     ${show}
     <button class="yes" id="nx" hidden>${T.next}</button>`,()=>{
   if(ph.length>1){let k=0;const els=[...document.querySelectorAll('.slides .pola')],ds=[...document.querySelectorAll('.slides .dots i')];
     const turn=d=>{els[k].classList.remove('on');ds[k]&&ds[k].classList.remove('on');k=(k+d+els.length)%els.length;els[k].classList.add('on');ds[k]&&ds[k].classList.add('on')};
     every(()=>turn(1),2600);els.forEach(e=>e.onclick=()=>{S.tap();turn(1)})}
+  voiceBind(c,T);
   later(()=>wordsIn($('#lt'),c.wish||WISH_DEF(c),.08,()=>{$('#sg').style.opacity=1;later(()=>{const b=$('#nx');b.hidden=false;b.classList.add('fade')},450)}),400);
   $('#nx').onclick=()=>{S.tap();next()}}]};
 
@@ -772,10 +904,13 @@ R.gift=c=>{const T=TX(c);return[`<div class="media" id="md"><div class="gift-pop
     if(n<3){bg.classList.remove('s1','s2');void bg.getBBox();bg.classList.add(n===1?'s1':'s2');S.shy(1.3+n*.2);buzz(n*20);$('#gh').innerHTML=ARROW_UP+'<span>'+(n===1?T.two:T.one)+'</span>'}
     else{$('#md').classList.add('open');$('#gh').innerHTML='';$('#taps').style.visibility='hidden';S.chime();buzz([20,30,60]);
       const[x,y]=rel(box);bloom(x,y-20,80);later(()=>rise(18),300);
-      later(()=>{const[px,py]=rel($('#gp'));bloom(px,py,50);S.shy(1.9)},RM?0:800);
-      later(()=>{$('#gp .stamp').classList.add('hit');S.thud();buzz(22)},RM?0:1650);
-      later(()=>{const b=$('#nx');b.hidden=false;b.classList.add('fade')},RM?0:2100);
-      notify(T.giftOpened)}};
+      later(()=>{const[px,py]=rel($('#gp'));bloom(px,py,30);S.shy(1.9)},RM?0:800);
+      // подарок под скретч-слоем: стереть пальцем, как лотерейный билет
+      later(()=>{const gp=$('#gp');gp.classList.add('scratching');box.style.pointerEvents='none';$('#gh').innerHTML=ARROW_UP+'<span>'+T.scratch+'</span>';postStep('scratch');
+        scratchOver(gp,T.scratchLabel,()=>{gp.classList.remove('scratching');$('#gh').innerHTML='';const[px,py]=rel(gp);bloom(px,py,70);S.chime();buzz([20,30,60]);
+          later(()=>{$('#gp .stamp').classList.add('hit');S.thud();buzz(22)},500);
+          later(()=>{const b=$('#nx');b.hidden=false;b.classList.add('fade')},900);
+          notify(T.giftOpened)})},RM?0:1600)}};
   $('#nx').onclick=()=>{S.tap();next()}}]};
 
 R.reply=c=>{const T=TX(c);
@@ -852,7 +987,7 @@ const TILTS=['-1.6deg','1.4deg','-1deg','2deg','-2.2deg','1deg'];
 function progress(c){const l=steps(c),i=l.indexOf(st.step);$('#prog').innerHTML=l.map((_,k)=>`<i class="${k<i?'done':k===i?'now':''}"></i>`).join('')}
 function go(step,instant){
   clearT();$('#lights').classList.remove('on');shade(0);
-  stopMic();st.step=step;const c=cfg();progress(c);postStep(step);
+  stopMic();stopVoice();st.step=step;const c=cfg();progress(c);postStep(step);
   const [html,bind]=R[step](c);applyMood(c,step);
   const old=deck.querySelector('.slot:not(.leaving)');
   const slot=document.createElement('div');slot.className='slot';
@@ -864,7 +999,7 @@ function go(step,instant){
   else if(old)old.remove();
   deck.appendChild(slot);
   if(old&&!instant&&!RM){slot.style.pointerEvents='none';setTimeout(()=>slot.style.pointerEvents='',500)}
-  bind&&bind();lookAll();
+  bind&&bind();lookAll();tiltBind();
 }
 function restart(){
   clearT();st.branch=null;st.tilt=-1;resetLog();parts=[];evening(false);

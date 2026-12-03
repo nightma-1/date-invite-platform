@@ -106,6 +106,8 @@ export default function OccasionBuilder() {
   // файлы уходят при оплате. Первое — обложка, остальные — слайдшоу.
   const [photos, setPhotos] = useState([]); // [{ file, url }]
   const [photoError, setPhotoError] = useState(saved?.hadPhotos ? 'again' : null);
+  const [voice, setVoice] = useState(null); // { blob, url, type, dur }
+  const [demoMidnight, setDemoMidnight] = useState(0);
   const [openMode, setOpenMode] = useState(saved?.openMode || 'now');
   const [openAt, setOpenAt] = useState(saved?.openAt || '');
 
@@ -149,8 +151,8 @@ export default function OccasionBuilder() {
 
   useEffect(() => {
     // hadPhotos — только на время входа: после ухода в Telegram файлов уже нет
-    writeJson(FORM_KEY, { scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, hadPhotos: stage === 'auth' && photos.length > 0 });
-  }, [scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, photos.length, stage]);
+    writeJson(FORM_KEY, { scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, hadPhotos: stage === 'auth' && (photos.length > 0 || Boolean(voice)) });
+  }, [scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, photos.length, voice, stage]);
 
   const occasion = useMemo(() => {
     const base = { scn: scenario, lang: isBday ? lang : 'ru', to: to.trim(), toF, from: from.trim(), fromF };
@@ -164,6 +166,15 @@ export default function OccasionBuilder() {
   }, [scenario, isBday, lang, to, toF, from, fromF, rel, wish, otherWishes, age, gift, since, reason, peace, openMode, openAt]);
 
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function setRecorded(blob, dur) {
+    if (voice?.url) URL.revokeObjectURL(voice.url);
+    if (!blob) { setVoice(null); return; }
+    // Запись приходит с типом вроде audio/webm;codecs=opus — в хранилище кладём базовый
+    const type = (blob.type || 'audio/mp4').split(';')[0];
+    setVoice({ blob, url: URL.createObjectURL(blob), type, dur });
+    track('occasion_voice_recorded', { dur });
+  }
 
   function pickPhotos(e) {
     const files = [...(e.target.files || [])];
@@ -193,7 +204,7 @@ export default function OccasionBuilder() {
 
   const previewOccasion = useDebounced(occasion, 600);
   const previewPhotos = photos.map((p) => ({ url: p.url, type: p.file.type || '' }));
-  const previewKey = JSON.stringify(previewOccasion) + previewPhotos.map((p) => p.url).join('|');
+  const previewKey = JSON.stringify(previewOccasion) + previewPhotos.map((p) => p.url).join('|') + (voice?.url || '') + demoMidnight;
 
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   const missing = !to.trim() ? t.needTo
@@ -255,9 +266,18 @@ export default function OccasionBuilder() {
       const reuse = readJson(DRAFT_KEY);
       const uploaded = [];
       for (const p of photos) uploaded.push({ url: await uploadMedia(p.file, user.id), type: p.file.type || '' });
-      const finalOccasion = uploaded.length
+      let finalOccasion = uploaded.length
         ? { ...occasion, photos: uploaded, photo: uploaded[0].url, photoType: uploaded[0].type }
         : occasion;
+      if (isBday && voice?.blob) {
+        const ext = voice.type.split('/')[1].replace(/[^a-z0-9]/g, '') || 'webm';
+        const path = `${user.id}/occasion/voice-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const { error: upErr } = await supabase.storage.from('invitation-media')
+          .upload(path, voice.blob, { contentType: voice.type, cacheControl: '31536000', upsert: false });
+        if (upErr) throw upErr;
+        const url = supabase.storage.from('invitation-media').getPublicUrl(path).data.publicUrl;
+        finalOccasion = { ...finalOccasion, voice: { url, type: voice.type, dur: voice.dur } };
+      }
 
       // Черновик сохраняет сервер: он проверяет повод и поля (api/click/create, purpose occasion-draft)
       const { data: sessionData } = await supabase.auth.getSession();
@@ -529,6 +549,13 @@ export default function OccasionBuilder() {
             )}
 
             {isBday && (
+              <Field label={t.voice}>
+                <VoiceField t={t} voice={voice} onDone={setRecorded} onError={setPhotoError} />
+                <span style={{ color: C.muted, fontSize: 12 }}>{t.voiceHint}</span>
+              </Field>
+            )}
+
+            {isBday && (
               <Field label={t.when}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                   <Toggle options={[[t.now, 'now'], [t.midnight, 'midnight']]} value={openMode} onChange={setOpenMode} />
@@ -570,18 +597,100 @@ export default function OccasionBuilder() {
                 occasion={{
                   ...previewOccasion,
                   to: previewOccasion.to || t.toPh,
-                  from: previewOccasion.from || (lang === 'uz' ? 'Men' : 'Я'),
-                  // в превью сразу показываем сам повод, а не экран ожидания полуночи
+                  // имени автора ещё нет — экраны пишут без рода («тебе приготовили»)
+                  from: previewOccasion.from || '',
+                  // в превью сразу показываем сам повод; полночь — по кнопке ниже
                   openAt: '',
+                  demoMidnight: demoMidnight > 0,
                   photos: previewPhotos,
+                  voice: voice ? { url: voice.url, type: voice.type, dur: voice.dur } : undefined,
                 }}
                 isPreview
               />
             </div>
+            {isBday && (
+              <button type="button" onClick={() => { setDemoMidnight((n) => n + 1); track('occasion_midnight_demo'); }}
+                style={{ ...ghostLink, color: C.cherry, fontWeight: 600, fontSize: 14, marginTop: 12, textDecoration: 'none' }}>
+                {t.midnightDemo}
+              </button>
+            )}
           </section>
         </div>
       </div>
     </div>
+  );
+}
+
+const MAX_VOICE_SECONDS = 30;
+
+// Запись голоса прямо в конструкторе. Микрофон запрашивается только по нажатию.
+function VoiceField({ t, voice, onDone, onError }) {
+  const [seconds, setSeconds] = useState(null);
+  const stopRef = useRef(null);
+  useEffect(() => () => stopRef.current?.(), []);
+
+  async function start() {
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      onError(t.micDenied);
+      return;
+    }
+    const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find((m) => window.MediaRecorder?.isTypeSupported(m));
+    let recorder;
+    try {
+      recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    } catch {
+      stream.getTracks().forEach((tr) => tr.stop());
+      onError(t.micDenied);
+      return;
+    }
+    const chunks = [];
+    let elapsed = 0;
+    recorder.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
+    recorder.onstop = () => {
+      stream.getTracks().forEach((tr) => tr.stop());
+      if (chunks.length) onDone(new Blob(chunks, { type: recorder.mimeType || type || 'audio/webm' }), Math.max(1, elapsed));
+    };
+    setSeconds(0);
+    const timer = setInterval(() => {
+      elapsed += 1;
+      setSeconds(elapsed);
+      if (elapsed >= MAX_VOICE_SECONDS) stopRef.current?.();
+    }, 1000);
+    stopRef.current = () => {
+      clearInterval(timer);
+      stopRef.current = null;
+      setSeconds(null);
+      if (recorder.state !== 'inactive') recorder.stop();
+    };
+    onError(null);
+    recorder.start();
+  }
+
+  if (seconds !== null) {
+    return (
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <button type="button" onClick={() => stopRef.current?.()} style={{ ...yesStyle, padding: '10px 18px', fontSize: 14 }}>{t.stop}</button>
+        <span style={{ color: C.cherry, fontSize: 14, fontWeight: 600 }}>● {t.recording(seconds)}</span>
+      </div>
+    );
+  }
+  if (voice) {
+    return (
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <audio src={voice.url} controls style={{ height: 36, maxWidth: '100%' }} />
+        <button type="button" onClick={start} style={{ ...ghostLink, color: C.cherry }}>{t.reRecord}</button>
+        <button type="button" onClick={() => onDone(null)} style={ghostLink}>{t.remove}</button>
+      </div>
+    );
+  }
+  return (
+    <button type="button" onClick={start}
+      style={{ ...inputStyle, width: 'auto', alignSelf: 'flex-start', cursor: 'pointer', color: C.ink, fontWeight: 600 }}>
+      {t.record}
+    </button>
   );
 }
 
