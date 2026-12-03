@@ -60,10 +60,6 @@ const MAX_PHOTOS = 5;
 const FORM_KEY = 'senti:occasion-form';
 const DRAFT_KEY = 'senti:occasion-draft';
 
-function generateSlug() {
-  return Math.random().toString(36).slice(2, 10);
-}
-
 function useDebounced(value, ms) {
   const [v, setV] = useState(value);
   useEffect(() => {
@@ -263,45 +259,32 @@ export default function OccasionBuilder() {
         ? { ...occasion, photos: uploaded, photo: uploaded[0].url, photoType: uploaded[0].type }
         : occasion;
 
-      let inv = null;
-      if (reuse?.invitationId && reuse.userId === user.id) {
-        const { data: upd } = await supabase
-          .from('invitations')
-          .update({ occasion: finalOccasion, recipient_name: occasion.to, recipient_gender: toF ? 'female' : 'male' })
-          .eq('id', reuse.invitationId)
-          .eq('status', 'draft')
-          .select('id, slug')
-          .maybeSingle();
-        inv = upd || null;
-      }
-      if (!inv) {
-        const { data: ins, error: insertError } = await supabase
-          .from('invitations')
-          .insert({
-            user_id: user.id,
-            slug: generateSlug(),
-            kind: 'occasion',
+      // Черновик сохраняет сервер: он проверяет повод и поля (api/click/create, purpose occasion-draft)
+      const { data: sessionData } = await supabase.auth.getSession();
+      const authHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session?.access_token}` };
+      const draft = await withRetry(async () => {
+        const r = await fetch('/api/click/create', {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            purpose: 'occasion-draft',
             occasion: finalOccasion,
-            recipient_name: occasion.to,
-            recipient_gender: toF ? 'female' : 'male',
-            template_key: 'romantic',
-            mood: 'romantic',
-            card_shape: 'classic',
-            status: 'draft',
-          })
-          .select('id, slug')
-          .single();
-        if (insertError) throw insertError;
-        inv = ins;
+            invitationId: reuse?.userId === user.id ? reuse.invitationId : undefined,
+          }),
+        });
+        return { r, d: await r.json().catch(() => ({})) };
+      });
+      if (!draft.r.ok || !draft.d.id) throw new Error(draft.d.error || 'draft');
+      const inv = draft.d;
+      if (reuse?.invitationId !== inv.id) {
         writeJson(DRAFT_KEY, { invitationId: inv.id, slug: inv.slug, userId: user.id });
         track('draft_created', { kind: 'occasion', scn: scenario, lang });
       }
 
-      const { data: sessionData } = await supabase.auth.getSession();
       const { res, data } = await withRetry(async () => {
         const r = await fetch('/api/click/create', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session?.access_token}` },
+          headers: authHeaders,
           body: JSON.stringify({ invitationId: inv.id, method, promoCode: getStoredPromo() || undefined, lang }),
         });
         return { res: r, data: await r.json().catch(() => ({})) };

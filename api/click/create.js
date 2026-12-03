@@ -9,7 +9,7 @@ import { clickProvider, isClickConfigured, PAYMENT_METHOD } from '../../src/lib/
 import { paymeProvider, isPaymeConfigured } from '../../src/lib/paymeProvider.js';
 import { rateLimit, clientIp } from '../_lib/rateLimit.js';
 import { MUSEUM_PUBLIC, museumPublishPrice, museumExtendPrice, museumTerm } from '../../src/lib/museumPlans.js';
-import { occasionPrice } from '../../src/lib/occasions.js';
+import { occasionPrice, isPublicOccasion } from '../../src/lib/occasions.js';
 
 const INVITATION_PRICE = 19000; // сум, см. ТЗ раздел 3 (цена задаётся только здесь, клиент её не передаёт)
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -77,6 +77,12 @@ export default async function handler(req, res) {
   // Покупка подарочного кода «купи другу» — без приглашения (см. миграцию gift_codes)
   if (req.body?.purpose === 'gift') {
     return createGiftPayment(res, userId, pickMethod(req.body?.method), req.body?.lang);
+  }
+
+  // Черновик повода (день рождения) сохраняет сервер: так он сам проверяет
+  // повод и поля, а клиенту не нужно право записи колонки occasion.
+  if (req.body?.purpose === 'occasion-draft') {
+    return saveOccasionDraft(res, supabase, userId, req.body);
   }
 
   const invitationId = req.body?.invitationId;
@@ -446,4 +452,119 @@ async function replyDiscountAllowed(admin, invitation, userId) {
     console.error('click/create: reply discount check failed', err?.message || err);
     return false;
   }
+}
+
+
+// ---------- Черновик повода ----------
+
+const OCC_SCENARIOS = ['bday', 'sorry', 'women', 'anniv', 'proud', 'newyear'];
+const OCC_ROLES = ['friend', 'love', 'mom', 'dad', 'sibling', 'colleague', 'other'];
+const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const MEDIA_URL_RE = /^https:\/\/[^\s"'<>]+$/;
+
+// Белый список полей с ограничением длины: в jsonb попадает только то, что
+// умеет показывать public/occasion.html, и ничего больше.
+export function cleanOccasion(o) {
+  const scn = OCC_SCENARIOS.includes(o?.scn) ? o.scn : null;
+  if (!scn) return null;
+  const out = {
+    scn,
+    lang: o.lang === 'uz' ? 'uz' : 'ru',
+    to: str(o.to, 16),
+    toF: Boolean(o.toF),
+    from: str(o.from, 16),
+    fromF: Boolean(o.fromF),
+  };
+  if (!out.to || !out.from) return null;
+  if (scn === 'bday') {
+    out.rel = OCC_ROLES.includes(o.rel) ? o.rel : 'other';
+    out.wish = str(o.wish, 220);
+    const age = parseInt(o.age, 10);
+    out.age = age >= 1 && age <= 120 ? String(age) : '';
+    out.gift = str(o.gift, 50);
+    out.openAt = /^\d{4}-\d{2}-\d{2}$/.test(o.openAt || '') ? o.openAt : '';
+  } else if (scn === 'sorry') {
+    out.reason = str(o.reason, 160);
+    out.peace = Array.isArray(o.peace) ? o.peace.slice(0, 6).map((x) => str(x, 40)).filter(Boolean) : [];
+  } else {
+    out.wish = str(o.wish, 220);
+    if (scn === 'anniv') out.since = /^\d{4}-\d{2}-\d{2}$/.test(o.since || '') ? o.since : '';
+  }
+  const photos = Array.isArray(o.photos) ? o.photos : [];
+  out.photos = photos.slice(0, 5)
+    .filter((x) => x && typeof x.url === 'string' && x.url.length <= 600 && MEDIA_URL_RE.test(x.url))
+    .map((x) => ({ url: x.url, type: str(x.type, 40) }));
+  if (out.photos.length) {
+    out.photo = out.photos[0].url;
+    out.photoType = out.photos[0].type;
+  }
+  return out;
+}
+
+async function saveOccasionDraft(res, userSupabase, userId, body) {
+  const occasion = cleanOccasion(body?.occasion);
+  if (!occasion) return res.status(400).json({ error: 'заполните, кому и от кого' });
+
+  // Клиентам открыт только день рождения, остальные поводы — владельцам сервиса
+  if (!isPublicOccasion(occasion.scn)) {
+    const { data: profile } = await getAdmin().from('profiles').select('is_admin').eq('id', userId).maybeSingle();
+    if (!profile?.is_admin) return res.status(403).json({ error: 'этот повод пока недоступен' });
+  }
+
+  const row = {
+    occasion,
+    recipient_name: occasion.to,
+    recipient_gender: occasion.toF ? 'female' : 'male',
+  };
+  const admin = getAdmin();
+
+  // Повторная попытка оплаты: перезаписываем свой же черновик, а не плодим строки
+  const reuseId = body?.invitationId;
+  if (typeof reuseId === 'string' && UUID_RE.test(reuseId)) {
+    const { data: upd } = await admin
+      .from('invitations')
+      .update(row)
+      .eq('id', reuseId)
+      .eq('user_id', userId)
+      .eq('kind', 'occasion')
+      .eq('status', 'draft')
+      .select('id, slug')
+      .maybeSingle();
+    if (upd) return res.status(200).json(upd);
+  }
+
+  // Не больше 20 черновиков поводов в сутки на человека — защита от мусора
+  const since = new Date(Date.now() - 24 * 3600e3).toISOString();
+  const { count } = await admin
+    .from('invitations')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .eq('kind', 'occasion')
+    .eq('status', 'draft')
+    .gte('created_at', since);
+  if ((count || 0) >= 20) return res.status(429).json({ error: 'слишком много черновиков, попробуйте позже' });
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const slug = Math.random().toString(36).slice(2, 10);
+    const { data: ins, error } = await admin
+      .from('invitations')
+      .insert({
+        ...row,
+        user_id: userId,
+        slug,
+        kind: 'occasion',
+        template_key: 'romantic',
+        mood: 'romantic',
+        card_shape: 'classic',
+        status: 'draft',
+      })
+      .select('id, slug')
+      .single();
+    if (!error) return res.status(200).json(ins);
+    if (error.code !== '23505') {
+      console.error('occasion draft insert failed', error);
+      return res.status(500).json({ error: 'не удалось сохранить черновик' });
+    }
+  }
+  return res.status(500).json({ error: 'не удалось сохранить черновик' });
 }
