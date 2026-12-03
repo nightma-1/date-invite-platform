@@ -500,6 +500,12 @@ export function cleanOccasion(o) {
     && typeof v.type === 'string' && /^audio\//.test(v.type)) {
     out.voice = { url: v.url, type: str(v.type, 40), dur: Math.max(0, Math.min(60, Math.round(Number(v.dur) || 0))) };
   }
+  // Фоновая музыка автора (день рождения): https-ссылка на аудио из хранилища
+  const sg = o.song;
+  if (scn === 'bday' && sg && typeof sg.url === 'string' && sg.url.length <= 600 && MEDIA_URL_RE.test(sg.url)
+    && typeof sg.type === 'string' && /^audio\//.test(sg.type)) {
+    out.song = { url: sg.url, type: str(sg.type, 40), name: str(sg.name, 80) };
+  }
   if (out.photos.length) {
     out.photo = out.photos[0].url;
     out.photoType = out.photos[0].type;

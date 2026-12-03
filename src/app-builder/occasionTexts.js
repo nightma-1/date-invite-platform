@@ -125,7 +125,10 @@ export const UI = {
     record: '🎙 Записать', stop: '■ Стоп', recording: (n) => `Запись… ${n} с`, reRecord: 'Перезаписать',
     micDenied: 'Нет доступа к микрофону. Разреши его в настройках браузера.',
     midnightDemo: '▶ Посмотреть, как откроется в 00:00',
-    photoAgain: 'После входа фото и голосовое не сохранились — добавь их ещё раз.',
+    photoAgain: 'После входа фото, голосовое и музыка не сохранились — добавь их ещё раз.',
+    song: 'Музыка фоном · MP3 до 10 МБ',
+    songHint: 'Тихо играет всё поздравление и затихает под «Happy Birthday» и голосовое. Загружай только музыку, которую можно использовать.',
+    songPick: '🎵 Выбрать трек', songBad: 'Нужен аудиофайл MP3, M4A, OGG или WAV до 10 МБ.',
   },
   uz: {
     back: '← Mening taklifnomalarim',
@@ -165,6 +168,9 @@ export const UI = {
     record: '🎙 Yozib olish', stop: '■ To‘xtatish', recording: (n) => `Yozilmoqda… ${n} s`, reRecord: 'Qayta yozish',
     micDenied: 'Mikrofonga ruxsat yo‘q. Brauzer sozlamalarida ruxsat bering.',
     midnightDemo: '▶ Soat 00:00 dagi ochilishni ko‘rish',
-    photoAgain: 'Kirgandan keyin rasm va ovozli xabar saqlanmadi — ularni qaytadan qo‘shing.',
+    photoAgain: 'Kirgandan keyin rasm, ovozli xabar va musiqa saqlanmadi — ularni qaytadan qo‘shing.',
+    song: 'Fon musiqasi · MP3, 10 MB gacha',
+    songHint: 'Butun tabrik davomida sekin yangraydi, «Happy Birthday» va ovozli xabar paytida pasayadi. Faqat foydalanish mumkin bo‘lgan musiqani yuklang.',
+    songPick: '🎵 Trek tanlash', songBad: 'MP3, M4A, OGG yoki WAV audio fayl kerak, 10 MB gacha.',
   },
 };

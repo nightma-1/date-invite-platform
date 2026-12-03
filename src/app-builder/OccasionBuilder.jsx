@@ -107,6 +107,7 @@ export default function OccasionBuilder() {
   const [photos, setPhotos] = useState([]); // [{ file, url }]
   const [photoError, setPhotoError] = useState(saved?.hadPhotos ? 'again' : null);
   const [voice, setVoice] = useState(null); // { blob, url, type, dur }
+  const [song, setSong] = useState(null); // { file, url, type, name }
   const [demoMidnight, setDemoMidnight] = useState(0);
   const [openMode, setOpenMode] = useState(saved?.openMode || 'now');
   const [openAt, setOpenAt] = useState(saved?.openAt || '');
@@ -151,8 +152,8 @@ export default function OccasionBuilder() {
 
   useEffect(() => {
     // hadPhotos — только на время входа: после ухода в Telegram файлов уже нет
-    writeJson(FORM_KEY, { scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, hadPhotos: stage === 'auth' && (photos.length > 0 || Boolean(voice)) });
-  }, [scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, photos.length, voice, stage]);
+    writeJson(FORM_KEY, { scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, hadPhotos: stage === 'auth' && (photos.length > 0 || Boolean(voice) || Boolean(song)) });
+  }, [scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, photos.length, voice, song, stage]);
 
   const occasion = useMemo(() => {
     const base = { scn: scenario, lang: isBday ? lang : 'ru', to: to.trim(), toF, from: from.trim(), fromF };
@@ -166,6 +167,28 @@ export default function OccasionBuilder() {
   }, [scenario, isBday, lang, to, toF, from, fromF, rel, wish, otherWishes, age, gift, since, reason, peace, openMode, openAt]);
 
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const SONG_TYPES = ['audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/ogg', 'audio/wav', 'audio/webm'];
+  function pickSong(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    // Некоторые телефоны отдают mp3 без типа — определяем по расширению
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    const type = file.type || { mp3: 'audio/mpeg', m4a: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav', aac: 'audio/aac' }[ext] || '';
+    if (!SONG_TYPES.includes(type) || file.size > 10 * 1024 * 1024) {
+      setPhotoError(t.songBad);
+      return;
+    }
+    if (song?.url) URL.revokeObjectURL(song.url);
+    setPhotoError(null);
+    setSong({ file, url: URL.createObjectURL(file), type, name: file.name.replace(/\.[^.]+$/, '').slice(0, 80) });
+    track('occasion_song_added', { type });
+  }
+  function removeSong() {
+    if (song?.url) URL.revokeObjectURL(song.url);
+    setSong(null);
+  }
 
   function setRecorded(blob, dur) {
     if (voice?.url) URL.revokeObjectURL(voice.url);
@@ -204,7 +227,7 @@ export default function OccasionBuilder() {
 
   const previewOccasion = useDebounced(occasion, 600);
   const previewPhotos = photos.map((p) => ({ url: p.url, type: p.file.type || '' }));
-  const previewKey = JSON.stringify(previewOccasion) + previewPhotos.map((p) => p.url).join('|') + (voice?.url || '') + demoMidnight;
+  const previewKey = JSON.stringify(previewOccasion) + previewPhotos.map((p) => p.url).join('|') + (voice?.url || '') + (song?.url || '') + demoMidnight;
 
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   const missing = !to.trim() ? t.needTo
@@ -277,6 +300,15 @@ export default function OccasionBuilder() {
         if (upErr) throw upErr;
         const url = supabase.storage.from('invitation-media').getPublicUrl(path).data.publicUrl;
         finalOccasion = { ...finalOccasion, voice: { url, type: voice.type, dur: voice.dur } };
+      }
+      if (isBday && song?.file) {
+        const ext = song.type.split('/')[1].replace('mpeg', 'mp3').replace(/[^a-z0-9]/g, '') || 'mp3';
+        const path = `${user.id}/occasion/song-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const { error: songErr } = await supabase.storage.from('invitation-media')
+          .upload(path, song.file, { contentType: song.type, cacheControl: '31536000', upsert: false });
+        if (songErr) throw songErr;
+        const url = supabase.storage.from('invitation-media').getPublicUrl(path).data.publicUrl;
+        finalOccasion = { ...finalOccasion, song: { url, type: song.type, name: song.name } };
       }
 
       // Черновик сохраняет сервер: он проверяет повод и поля (api/click/create, purpose occasion-draft)
@@ -556,6 +588,24 @@ export default function OccasionBuilder() {
             )}
 
             {isBday && (
+              <Field label={t.song}>
+                {song ? (
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 14, fontWeight: 600, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>🎵 {song.name}</span>
+                    <audio src={song.url} controls style={{ height: 36, maxWidth: '100%' }} />
+                    <button type="button" onClick={removeSong} style={ghostLink}>{t.remove}</button>
+                  </div>
+                ) : (
+                  <label style={{ ...inputStyle, width: 'auto', alignSelf: 'flex-start', cursor: 'pointer', color: C.ink, fontWeight: 600 }}>
+                    {t.songPick}
+                    <input type="file" accept="audio/*,.mp3,.m4a" onChange={pickSong} style={{ display: 'none' }} />
+                  </label>
+                )}
+                <span style={{ color: C.muted, fontSize: 12 }}>{t.songHint}</span>
+              </Field>
+            )}
+
+            {isBday && (
               <Field label={t.when}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                   <Toggle options={[[t.now, 'now'], [t.midnight, 'midnight']]} value={openMode} onChange={setOpenMode} />
@@ -604,6 +654,7 @@ export default function OccasionBuilder() {
                   demoMidnight: demoMidnight > 0,
                   photos: previewPhotos,
                   voice: voice ? { url: voice.url, type: voice.type, dur: voice.dur } : undefined,
+                  song: song ? { url: song.url, type: song.type, name: song.name } : undefined,
                 }}
                 isPreview
               />
