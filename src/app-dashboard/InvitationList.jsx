@@ -602,9 +602,9 @@ export default function InvitationList() {
                         )}
                       </>
                     )}
-                    {!isEditLocked(inv, now) && inv.kind !== 'occasion' && (
+                    {!isEditLocked(inv, now) && (inv.kind !== 'occasion' || inv.status === 'published') && (
                     <Link
-                      to={inv.kind === 'museum' ? `/museum/edit/${inv.id}` : `/builder/edit/${inv.id}`}
+                      to={inv.kind === 'museum' ? `/museum/edit/${inv.id}` : inv.kind === 'occasion' ? `/builder/occasion?edit=${inv.id}` : `/builder/edit/${inv.id}`}
                       className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold no-underline"
                       style={{ background: 'white', color: t.ink, border: `1.5px solid ${t.ink}25`, fontFamily: t.fontUI }}
                     >
