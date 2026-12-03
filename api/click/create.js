@@ -84,6 +84,10 @@ export default async function handler(req, res) {
   if (req.body?.purpose === 'occasion-draft') {
     return saveOccasionDraft(res, supabase, userId, req.body);
   }
+  // Правка уже опубликованного поздравления: в пределах срока правки (3 дня)
+  if (req.body?.purpose === 'occasion-edit') {
+    return editOccasion(res, userId, req.body);
+  }
 
   const invitationId = req.body?.invitationId;
   if (typeof invitationId !== 'string' || !UUID_RE.test(invitationId)) {
@@ -579,4 +583,32 @@ async function saveOccasionDraft(res, userSupabase, userId, body) {
     }
   }
   return res.status(500).json({ error: 'не удалось сохранить черновик' });
+}
+
+async function editOccasion(res, userId, body) {
+  const id = body?.invitationId;
+  if (typeof id !== 'string' || !UUID_RE.test(id)) return res.status(400).json({ error: 'invitationId обязателен' });
+  const admin = getAdmin();
+  const { data: inv } = await admin
+    .from('invitations')
+    .select('id, slug, status, user_id, kind, occasion, edit_until')
+    .eq('id', id)
+    .maybeSingle();
+  if (!inv || inv.user_id !== userId || inv.kind !== 'occasion') return res.status(404).json({ error: 'поздравление не найдено' });
+  if (inv.status !== 'published' && inv.status !== 'draft') return res.status(409).json({ error: 'срок правки закончился' });
+  if (inv.status === 'published' && (!inv.edit_until || new Date(inv.edit_until).getTime() <= Date.now())) {
+    return res.status(409).json({ error: 'срок правки закончился' });
+  }
+  // Повод менять нельзя — за него заплачено; остальное проходит тот же белый список
+  const occasion = cleanOccasion({ ...(body?.occasion || {}), scn: inv.occasion?.scn });
+  if (!occasion) return res.status(400).json({ error: 'заполните, кому и от кого' });
+  const { error } = await admin
+    .from('invitations')
+    .update({ occasion, recipient_name: occasion.to, recipient_gender: occasion.toF ? 'female' : 'male' })
+    .eq('id', id);
+  if (error) {
+    console.error('occasion edit failed', error);
+    return res.status(500).json({ error: 'не удалось сохранить' });
+  }
+  return res.status(200).json({ id: inv.id, slug: inv.slug, status: inv.status });
 }

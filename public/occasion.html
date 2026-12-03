@@ -833,10 +833,10 @@ function photosOf(){const o=window.__OCC||{};let a=Array.isArray(o.photos)?o.pho
 const isVid=x=>/\.(mp4|webm)(\?|#|$)/i.test(x.url)||(x.type||'').startsWith('video/');
 const mediaEl=x=>isVid(x)?`<video src="${esc(x.url)}" autoplay muted loop playsinline></video>`:`<img src="${esc(x.url)}" alt="">`;
 
-/* Заставка «Коснись, чтобы открыть»: браузер не даёт звук до первого касания.
-   Нужна, только когда есть что озвучивать с первой секунды — фоновая музыка
-   автора или салют в полночь. Одно касание открывает звук на всё поздравление. */
-function needTap(c){return!!window.__OCC&&c.scn==='bday'&&!st.tapped&&(!!songOf()||c.early)}
+/* Заставка «Коснись, чтобы открыть»: браузер не даёт звук до первого касания,
+   а у дня рождения салют со звуком есть всегда — в полночь или сразу после
+   касания. Одно касание открывает звук на всё поздравление. */
+function needTap(c){return!!window.__OCC&&c.scn==='bday'&&!st.tapped}
 R.tap=c=>{const T=TX(c);evening(!!c.early);
   return[`${media(giftSVG(),'')}
     <p class="label" ${fd(.15)}>${T.forYou}</p>
@@ -844,7 +844,11 @@ R.tap=c=>{const T=TX(c);evening(!!c.early);
     <button class="yes glow" id="open" ${fd(.35)}>🎁 ${T.open}</button>
     <span ${fdc('note-s',.45)}>${T.soundTip}</span>`,()=>{
   const card=deck.querySelector('.slot:last-child .ic');let gone=false;
-  const go2=()=>{if(gone)return;gone=true;st.tapped=true;ac();S.tap();buzz(20);bgmStart();postStep('tap');next()};
+  const go2=()=>{if(gone)return;gone=true;st.tapped=true;ac();S.tap();buzz(20);bgmStart();postStep('tap');
+    // открытие в 00:00 — салют будет в полночь; открытие сразу — салют прямо сейчас
+    if(c.early){next();return}
+    const ic=deck.querySelector('.slot:last-child .ic');if(ic){ic.style.transition='opacity .4s';ic.style.opacity=0}
+    postStep('fireworks');fireworks(c.to,T.hb,()=>next())};
   $('#open').onclick=go2;card.addEventListener('click',go2);card.style.cursor='pointer'}]};
 
 R.wait=c=>{

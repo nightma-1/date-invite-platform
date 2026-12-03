@@ -14,7 +14,7 @@ import { supabase } from '../lib/supabaseClient.js';
 import { A, DataTable, Stat } from './adminUi.jsx';
 
 const OCC_STEP_LABELS = {
-  wait: 'Ждут полуночи', midnight: 'Салют в 00:00', voice_play: '…слушали голосовое', scratch: '…стирают подарок', cover: 'Обложка', cake: 'Торт и свечи', mic_on: '…включили микрофон',
+  tap: 'Коснулись заставки', fireworks: 'Салют сразу', wait: 'Ждут полуночи', midnight: 'Салют в 00:00', voice_play: '…слушали голосовое', scratch: '…стирают подарок', cover: 'Обложка', cake: 'Торт и свечи', mic_on: '…включили микрофон',
   msg: 'Поздравление', gift: 'Подарок', reply: 'Ответ', final: '«Понравилось?»', end: 'Финал', make_same: 'Нажали «Сделать такое же»',
 };
 
@@ -222,7 +222,7 @@ export default function AnalyticsSection() {
 
   // День рождения: сколько приглашений дошло до каждого экрана получателя
   const bdaySteps = useMemo(() => {
-    const order = ['wait', 'midnight', 'cover', 'cake', 'mic_on', 'msg', 'voice_play', 'gift', 'scratch', 'reply', 'final', 'end', 'make_same'];
+    const order = ['tap', 'fireworks', 'wait', 'midnight', 'cover', 'cake', 'mic_on', 'msg', 'voice_play', 'gift', 'scratch', 'reply', 'final', 'end', 'make_same'];
     const rows = (occSteps || []).filter((r) => r.scn === 'bday' && order.includes(r.step));
     rows.sort((a, b) => order.indexOf(a.step) - order.indexOf(b.step));
     return toBars(rows.map((r) => ({ label: OCC_STEP_LABELS[r.step] || r.step, value: r.invitations })));

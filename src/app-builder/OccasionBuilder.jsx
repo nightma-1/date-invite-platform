@@ -15,7 +15,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../lib/supabaseClient.js';
 import { track, trackBeforeLeaving } from '../lib/analytics.js';
@@ -88,7 +88,11 @@ export default function OccasionBuilder() {
   const t = UI[lang];
 
   // Форма переживает уход на вход через Telegram и обратно (без файлов фото)
-  const saved = useMemo(() => readJson(FORM_KEY), []);
+  // ?edit=<id> — правка своего поздравления (из «Моих приглашений»)
+  const [searchParams] = useSearchParams();
+  const editId = searchParams.get('edit');
+  const [editLoad, setEditLoad] = useState(editId ? 'loading' : null); // loading | ready | error
+  const saved = useMemo(() => (editId ? null : readJson(FORM_KEY)), [editId]);
   const [scn, setScn] = useState(saved?.scn || 'bday');
   const [to, setTo] = useState(saved?.to || '');
   const [toF, setToF] = useState(saved?.toF ?? true);
@@ -131,6 +135,36 @@ export default function OccasionBuilder() {
   const price = BIRTHDAY_PRICE;
 
   useEffect(() => {
+    if (!editId) return;
+    let cancelled = false;
+    (async () => {
+      const { data, error: loadErr } = await supabase
+        .from('invitations')
+        .select('id, slug, status, occasion')
+        .eq('id', editId)
+        .maybeSingle();
+      if (cancelled) return;
+      const o = data?.occasion;
+      if (loadErr || !o) { setEditLoad('error'); return; }
+      if (o.lang && o.lang !== lang) i18n.changeLanguage(o.lang);
+      lastLang.current = o.lang || lang;
+      setScn(o.scn || 'bday');
+      setTo(o.to || ''); setToF(Boolean(o.toF)); setFrom(o.from || ''); setFromF(Boolean(o.fromF));
+      if (o.rel) setRel(o.rel);
+      if (o.wish) setWish(o.wish);
+      setAge(o.age || ''); setGift(o.gift || '');
+      setOpenMode(o.openAt ? 'midnight' : 'now'); setOpenAt(o.openAt || '');
+      const list = Array.isArray(o.photos) && o.photos.length ? o.photos : (o.photo ? [{ url: o.photo, type: o.photoType || '' }] : []);
+      setPhotos(list.map((x) => ({ url: x.url, type: x.type || '', existing: true })));
+      if (o.voice?.url) setVoice({ url: o.voice.url, type: o.voice.type, dur: o.voice.dur, existing: true });
+      if (o.song?.url) setSong({ url: o.song.url, type: o.song.type, name: o.song.name || '🎵', existing: true });
+      setEditLoad('ready');
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId]);
+
+  useEffect(() => {
     track('builder_start', { kind: 'occasion', lang });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -151,6 +185,7 @@ export default function OccasionBuilder() {
   }
 
   useEffect(() => {
+    if (editId) return; // правка не должна оседать в черновике новой формы
     // hadPhotos — только на время входа: после ухода в Telegram файлов уже нет
     writeJson(FORM_KEY, { scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, hadPhotos: stage === 'auth' && (photos.length > 0 || Boolean(voice) || Boolean(song)) });
   }, [scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, photos.length, voice, song, stage]);
@@ -226,7 +261,8 @@ export default function OccasionBuilder() {
   }
 
   const previewOccasion = useDebounced(occasion, 600);
-  const previewPhotos = photos.map((p) => ({ url: p.url, type: p.file.type || '' }));
+  const mediaType = (p) => p.type || p.file?.type || '';
+  const previewPhotos = photos.map((p) => ({ url: p.url, type: mediaType(p) }));
   const previewKey = JSON.stringify(previewOccasion) + previewPhotos.map((p) => p.url).join('|') + (voice?.url || '') + (song?.url || '') + demoMidnight;
 
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
@@ -242,8 +278,8 @@ export default function OccasionBuilder() {
     }
     setError(null);
     track('builder_publish_click', { kind: 'occasion', scn: scenario, lang, photos: photos.length, rel });
-    if (free) {
-      startPublish('invoice');
+    if (free || editId) {
+      startPublish(editId ? null : 'invoice');
       return;
     }
     setStage('pay');
@@ -288,7 +324,8 @@ export default function OccasionBuilder() {
       // переиспользуем, а не плодим новые строки.
       const reuse = readJson(DRAFT_KEY);
       const uploaded = [];
-      for (const p of photos) uploaded.push({ url: await uploadMedia(p.file, user.id), type: p.file.type || '' });
+      // уже загруженные (при правке) оставляем как есть, догружаем только новые
+      for (const p of photos) uploaded.push(p.file ? { url: await uploadMedia(p.file, user.id), type: p.file.type || '' } : { url: p.url, type: p.type || '' });
       let finalOccasion = uploaded.length
         ? { ...occasion, photos: uploaded, photo: uploaded[0].url, photoType: uploaded[0].type }
         : occasion;
@@ -301,6 +338,8 @@ export default function OccasionBuilder() {
         const url = supabase.storage.from('invitation-media').getPublicUrl(path).data.publicUrl;
         finalOccasion = { ...finalOccasion, voice: { url, type: voice.type, dur: voice.dur } };
       }
+      if (isBday && voice?.existing) finalOccasion = { ...finalOccasion, voice: { url: voice.url, type: voice.type, dur: voice.dur } };
+      if (isBday && song?.existing) finalOccasion = { ...finalOccasion, song: { url: song.url, type: song.type, name: song.name } };
       if (isBday && song?.file) {
         const ext = song.type.split('/')[1].replace('mpeg', 'mp3').replace(/[^a-z0-9]/g, '') || 'mp3';
         const path = `${user.id}/occasion/song-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
@@ -314,6 +353,20 @@ export default function OccasionBuilder() {
       // Черновик сохраняет сервер: он проверяет повод и поля (api/click/create, purpose occasion-draft)
       const { data: sessionData } = await supabase.auth.getSession();
       const authHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session?.access_token}` };
+
+      // Правка опубликованного: сохраняем без оплаты, ссылка та же
+      if (editId) {
+        const r = await fetch('/api/click/create', {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({ purpose: 'occasion-edit', invitationId: editId, occasion: finalOccasion }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || 'save');
+        track('occasion_edited', { scn: scenario, lang });
+        setResult({ slug: d.slug, url: inviteShareUrl(d.slug, occasion.to, 'romantic'), edited: true });
+        return;
+      }
       const draft = await withRetry(async () => {
         const r = await fetch('/api/click/create', {
           method: 'POST',
@@ -389,7 +442,7 @@ export default function OccasionBuilder() {
     return (
       <Shell>
         <p style={labelStyle}>{t.done}</p>
-        <h1 style={{ fontFamily: DISPLAY, fontSize: 34, margin: '6px 0 12px' }}>{t.linkReady}</h1>
+        <h1 style={{ fontFamily: DISPLAY, fontSize: 34, margin: '6px 0 12px' }}>{result.edited ? t.savedEdit : t.linkReady}</h1>
         <p style={{ color: C.muted, margin: '0 0 16px' }}>{t.linkHint}</p>
         <div style={{ ...cardStyle, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <code style={{ flex: 1, minWidth: 0, wordBreak: 'break-all', fontSize: 14 }}>{result.url}</code>
@@ -471,6 +524,15 @@ export default function OccasionBuilder() {
     );
   }
 
+  if (editLoad === 'loading' || editLoad === 'error') {
+    return (
+      <Shell>
+        <p style={{ color: C.muted }}>{editLoad === 'loading' ? t.saving : t.editMissing}</p>
+        <Link to="/dashboard" style={linkStyle}>{t.myInv}</Link>
+      </Shell>
+    );
+  }
+
   return (
     <div style={{ minHeight: '100vh', background: C.ground, color: C.ink, fontFamily: TEXT }}>
       <FontLink />
@@ -489,7 +551,7 @@ export default function OccasionBuilder() {
               </Field>
             )}
 
-            {isAdmin && (
+            {isAdmin && !editId && (
               <Field label={t.what}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {SCENARIOS.map((s) => (
@@ -528,7 +590,7 @@ export default function OccasionBuilder() {
                   <div key={p.url} style={{ position: 'relative', width: 72 }}>
                     <button type="button" onClick={() => makeCover(i)} title={t.cover}
                       style={{ border: i === 0 ? `2px solid ${C.cherry}` : `2px solid transparent`, padding: 0, borderRadius: 12, background: 'none', cursor: 'pointer', display: 'block' }}>
-                      {p.file.type.startsWith('video/')
+                      {mediaType(p).startsWith('video/')
                         ? <video src={p.url} muted autoPlay loop playsInline style={thumb} />
                         : <img src={p.url} alt="" style={thumb} />}
                     </button>
@@ -635,7 +697,7 @@ export default function OccasionBuilder() {
             {error && <p role="alert" style={{ color: C.cherry, margin: 0, fontWeight: 600 }}>{error}</p>}
             <button type="button" onClick={onPublishClick} disabled={publishing || isAdmin === null}
               style={{ ...yesStyle, width: '100%', opacity: publishing ? 0.7 : 1 }}>
-              {publishing ? t.saving : free ? t.publishFree : t.pay(fmt(price))}
+              {publishing ? t.saving : editId ? t.saveEdit : free ? t.publishFree : t.pay(fmt(price))}
             </button>
           </section>
 
