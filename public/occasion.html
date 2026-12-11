@@ -395,10 +395,12 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 const K={pink:'#F85589',cherry:'#B8204F',apricot:'#FF9F6E',blush:'#FFDCE5',white:'#FFFFFF',peach:'#FFD3B8'};
 
 const POLITE_REL=['mom','dad','colleague'];
+/* День рождения и Новый год: полный набор (касание, отсчёт до 00:00, салют, голосовое, музыка, ru/uz) */
+const RICH=s=>s==='bday'||s==='newyear';
 let DEMO_AT=0;
 function cfg(){const o=window.__OCC;if(o){if(o.demoMidnight&&!DEMO_AT)DEMO_AT=nowMs()+6000;const lang=o.lang==='uz'?'uz':'ru';return{scn:o.scn||'bday',lang,rel:o.rel||'',polite:lang==='uz'&&POLITE_REL.includes(o.rel),
   to:o.to||(lang==='uz'?'Senga':'Тебе'),toF:!!o.toF,from:o.from||'',fromF:!!o.fromF,
-  age:o.age?String(o.age):'',wish:o.wish||(lang==='uz'?WISH_UZ:(WISH[o.scn]||WISH.bday)),gift:o.gift||'',demoAt:o.demoMidnight?DEMO_AT:0,early:o.scn==='bday'&&((o.demoMidnight&&DEMO_AT>nowMs())||openTarget(o.openAt)>nowMs()),openAt:o.openAt||'',since:o.since||'',reason:o.reason||'',peace:Array.isArray(o.peace)?o.peace:[]}}
+  age:o.age?String(o.age):'',wish:o.wish||(lang==='uz'?(o.scn==='newyear'?WISH_NY_UZ:WISH_UZ):(WISH[o.scn]||WISH.bday)),gift:o.gift||'',demoAt:o.demoMidnight?DEMO_AT:0,early:RICH(o.scn)&&((o.demoMidnight&&DEMO_AT>nowMs())||openTarget(o.openAt)>nowMs()),openAt:o.openAt||'',since:o.since||'',reason:o.reason||'',peace:Array.isArray(o.peace)?o.peace:[]}}
   return{lang:'ru',rel:'',polite:false,
   scn:document.querySelector('input[name=scn]:checked').value,
   to:$('#toName').value.trim()||'Муниса',
@@ -485,8 +487,9 @@ function rel(el){const a=el.getBoundingClientRect(),b=screenEl.getBoundingClient
 const shade=v=>$('#shade').style.opacity=v;
 const OCC_LABEL={bday:'с днём рождения',women:'с 8 марта',anniv:'мы вместе',proud:'для тебя',newyear:'с Новым годом'};
 const WISH={newyear:'С Новым годом! Пусть этот год будет лёгким и щедрым на всё, что ты любишь.',bday:'Ты человек, рядом с которым любой день становится лучше. Пусть этот год будет таким же тёплым, как ты.',women:'С 8 марта! Пусть будет легко, тепло и много того, что радует.',anniv:'Спасибо, что мы вместе. Каждый из этих дней — мой любимый.',proud:'Я горжусь тобой. Не только результатом — тем, как всё было сделано.'};
+const WISH_NY_UZ='Yangi yil muborak! Bu yil yengil va sevgan hamma narsangizga saxovatli bo‘lsin.';
 const WISH_UZ='Sen bilan har qanday kun yaxshiroq bo‘ladi. Bu yil ham o‘zingdek iliq o‘tsin.';
-const WISH_DEF=c=>c.lang==='uz'?WISH_UZ:(WISH[c.scn]||WISH.bday);
+const WISH_DEF=c=>c.lang==='uz'?(c.scn==='newyear'?WISH_NY_UZ:WISH_UZ):(WISH[c.scn]||WISH.bday);
 let lastScn=null;
 function daysSince(s){if(!s)return null;const d=new Date(s);if(isNaN(d))return null;return Math.max(0,Math.floor((Date.now()-d)/864e5))}
 const dayWord=n=>(n%10===1&&n%100!==11)?'день':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?'дня':'дней';
@@ -684,6 +687,15 @@ const pair=(yesTxt,note,noTxt)=>`<div class="ask-area" id="area"><svg class="tra
 
 /* ===== illustrations in Senti colours ===== */
 const P='#2A0F20';
+/* Ёлка для новогодней обложки: в палитре Senti, гирлянда мерцает */
+function treeSVG(){const L=(x,y,d)=>`<circle class="twk" cx="${x}" cy="${y}" r="4.2" fill="${['#FFD3B8','#FF9F6E','#FFFFFF','#FFDCE5'][(x+y)%4]}" style="animation-delay:${d}s"/>`;
+  return `<svg viewBox="0 0 260 208" aria-hidden="true"><style>.twk{animation:twk 1.6s ease-in-out infinite}@keyframes twk{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.twk{animation:none}}</style>
+    <path d="M130 8l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z" fill="#FFD3B8"/>
+    <path d="M130 34L84 98h22L70 146h26L52 192h156l-44-46h26l-36-48h22z" fill="#B8204F"/>
+    <path d="M130 34L84 98h22L70 146h26L52 192h78z" fill="#F85589" opacity=".55"/>
+    <rect x="118" y="192" width="24" height="12" rx="3" fill="#7A3A52"/>
+    <path d="M96 96q34 14 70 -2M82 144q48 18 98 -2M66 188q64 14 128 0" stroke="#FFDCE5" stroke-width="1.6" fill="none" stroke-dasharray="2 6"/>
+    ${L(104,100,0)}${L(130,106,.3)}${L(156,98,.6)}${L(92,148,.9)}${L(118,154,.2)}${L(146,154,.5)}${L(172,146,.8)}${L(80,186,.4)}${L(130,192,.7)}${L(182,186,.1)}</svg>`}
 function balloonsSVG(age){
   const b=(x,y,c1,c2,txt,d)=>`<g class="bob" style="animation-delay:${d}s"><path d="M${x} ${y+46} q-6 30 4 70" stroke="#C9A3B3" stroke-width="1.4" fill="none"/>
     <ellipse cx="${x}" cy="${y}" rx="34" ry="42" fill="url(#${c1})"/><path d="M${x-4} ${y+41} l4 7 4 -7z" fill="${c2}"/>
@@ -756,7 +768,8 @@ const media=(inner,cls,ph)=>{const p=coverPhoto();
 const st={step:null,branch:null,tilt:0};
 function steps(c){
   if(c.scn==='bday')return[needTap(c)?'tap':null,c.early?'wait':null,'cover','cake','msg',c.gift?'gift':null,'reply','final','end'].filter(Boolean);
-  if(['women','anniv','proud','newyear'].includes(c.scn))return['cover','msg','reply','final','end'];
+  if(c.scn==='newyear')return[needTap(c)?'tap':null,c.early?'wait':null,'cover','msg',c.gift?'gift':null,'reply','final','end'].filter(Boolean);
+  if(['women','anniv','proud'].includes(c.scn))return['cover','msg','reply','final','end'];
   return['cover','confess',c.peace.length?'peace':null,'ask',st.branch||'yes'].filter(Boolean);
 }
 function next(){const c=cfg(),l=steps(c),i=l.indexOf(st.step);go(i<0?l[0]:(l[i+1]||l[l.length-1]))}
@@ -773,7 +786,7 @@ function TX(c){const uz=c.lang==='uz',p=c.polite,f=c.toF,ff=c.fromF,hasFrom=!!c.
     opensAt:d=>`${d} kuni soat 00:00 da ochiladi`,
     day:ms=>{const d=new Date(ms+5*3600e3);return d.getUTCDate()+'-'+UZ_MONTHS[d.getUTCMonth()]},
     hh:'soat',mm:'daqiqa',ss:'soniya',peek:pick('mo‘ralama','mo‘ralamang'),canClose:'Yopib qo‘yish mumkin — havola o‘zi ochiladi.',
-    hb:pick('tug‘ilgan kuning bilan','tug‘ilgan kuningiz bilan'),
+    hb:c.scn==='newyear'?pick('Yangi yiling bilan','Yangi yilingiz bilan'):pick('tug‘ilgan kuning bilan','tug‘ilgan kuningiz bilan'),
     prepared:hasFrom?`${esc(c.from)} ${pick('senga','sizga')} <span class="uline">nimadir</span> tayyorladi`:`${pick('senga','sizga')} <span class="uline">nimadir</span> tayyorlashdi`,
     open:'Ochish',sound:'ovoz bilan yaxshiroq',
     wishL:pick('orzu qil','orzu qiling'),blowL:pick('va shamlarni puflab o‘chir','va shamlarni puflab o‘chiring'),
@@ -802,7 +815,7 @@ function TX(c){const uz=c.lang==='uz',p=c.polite,f=c.toF,ff=c.fromF,hasFrom=!!c.
     opensAt:d=>`Откроется ${d} ровно в 00:00`,
     day:ms=>new Date(ms).toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'Asia/Tashkent'}),
     hh:'часы',mm:'минуты',ss:'секунды',peek:'не подсматривай',canClose:'Можно закрыть — ссылка откроется сама.',
-    hb:'с днём рождения',prepared:hasFrom?`${esc(c.from)} ${g(ff,'приготовила','приготовил')} тебе <span class="uline">кое-что</span>`:'тебе приготовили <span class="uline">кое-что</span>',
+    hb:c.scn==='newyear'?'с Новым годом':'с днём рождения',prepared:hasFrom?`${esc(c.from)} ${g(ff,'приготовила','приготовил')} тебе <span class="uline">кое-что</span>`:'тебе приготовили <span class="uline">кое-что</span>',
     open:'Открыть',sound:'со звуком будет лучше',
     wishL:'загадай желание',blowL:'и задуй свечи',swipe:'проведи пальцем по огонькам',
     mic:'или подуй в микрофон',micListen:'дуй сильнее 🌬️',micNo:'Микрофон не включился — задуй пальцем',
@@ -825,7 +838,7 @@ function TX(c){const uz=c.lang==='uz',p=c.polite,f=c.toF,ff=c.fromF,hasFrom=!!c.
     song:n=>['С днём рождения тебя','С днём рождения тебя',`С днём рождения, ${n}`,'С днём рождения тебя']};
 }
 /* «Сделать такое же» ведёт в конструктор поздравлений с меткой, откуда пришли */
-const SAME_URL=c=>`https://senti.uz/builder/occasion?utm_source=occasion&utm_medium=recipient&utm_campaign=${encodeURIComponent(c.scn)}`;
+const SAME_URL=c=>`https://senti.uz/builder/occasion?scn=${encodeURIComponent(c.scn)}&utm_source=occasion&utm_medium=recipient&utm_campaign=${encodeURIComponent(c.scn)}`;
 /* Все фото автора (до 5). Старые поздравления хранили одно поле photo. */
 function photosOf(){const o=window.__OCC||{};let a=Array.isArray(o.photos)?o.photos:[];
   if(!a.length&&typeof o.photo==='string'&&o.photo)a=[{url:o.photo,type:o.photoType||''}];
@@ -836,7 +849,7 @@ const mediaEl=x=>isVid(x)?`<video src="${esc(x.url)}" autoplay muted loop playsi
 /* Заставка «Коснись, чтобы открыть»: браузер не даёт звук до первого касания,
    а у дня рождения салют со звуком есть всегда — в полночь или сразу после
    касания. Одно касание открывает звук на всё поздравление. */
-function needTap(c){return!!window.__OCC&&c.scn==='bday'&&!st.tapped}
+function needTap(c){return!!window.__OCC&&RICH(c.scn)&&!st.tapped}
 R.tap=c=>{const T=TX(c);evening(!!c.early);
   return[`${media(giftSVG(),'')}
     <p class="label" ${fd(.15)}>${T.forYou}</p>
@@ -870,7 +883,15 @@ R.wait=c=>{
 
 R.cover=c=>{
   evening(false);
-  if(['women','anniv','proud','newyear'].includes(c.scn)){
+  if(c.scn==='newyear'){const T=TX(c);
+    return[`${media(treeSVG(),'','')}
+      <p class="label" ${fd(.15)}>${T.hb}</p>
+      <h1 class="name xl" ${fd(.22)}>${esc(c.to)}</h1>
+      <p class="body" ${fd(.32)}>${T.prepared}</p>
+      <button class="yes glow" id="open" ${fd(.45)}>${T.open}</button>
+      <span ${fdc('note-s',.55)}>${T.sound}</span>`,()=>{later(()=>rainHearts(30),400);$('#open').onclick=()=>{S.tap();buzz(20);bgmStart();next()}}];
+  }
+  if(['women','anniv','proud'].includes(c.scn)){
     const days=c.scn==='anniv'?daysSince(c.since):null;
     const label=OCC_LABEL[c.scn];
     const title=(c.scn==='women'||c.scn==='newyear')?esc(c.to):c.scn==='anniv'?(days!==null?`${days} ${dayWord(days)}`:'наша история'):'Я горжусь тобой';
@@ -996,7 +1017,7 @@ R.final=c=>{const T=TX(c);return[`<p class="label" ${fd(.1)}>${T.lastQ}</p>
     n=>{notify(T.mehN+T.tried(n));st.branch='meh';go('end')})}]};
 
 R.end=c=>{const love=st.branch!=='meh',T=TX(c);
-  const label=c.scn==='bday'?T.hb:(OCC_LABEL[c.scn]||T.hb);
+  const label=RICH(c.scn)?T.hb:(OCC_LABEL[c.scn]||T.hb);
   return[love?`<p class="label" ${fd(.1)}>${label}</p><h1 class="name xl" ${fd(.18)}>${esc(c.to)}</h1><span ${fdc('note-s',.3)}>${T.knows}</span>
     <div class="end-actions" ${fd(.45)}><button class="yes wide" data-inert>${T.share}</button><button class="soft wide" data-inert>${T.same}</button></div>`
     :`<p class="name" ${fd(.1)}>${T.thanksHonest}</p><p class="hint" ${fd(.2)}>${T.willGet}</p>

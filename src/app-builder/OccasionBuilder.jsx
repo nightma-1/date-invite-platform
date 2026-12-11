@@ -24,12 +24,12 @@ import { uploadMedia, validateMediaFile } from '../lib/uploadMedia.js';
 import { getStoredPromo, storePromo, checkPromo, normalizePromo, discounted } from '../lib/promo.js';
 import { PAYME_ENABLED } from '../lib/paymeConfig.js';
 import { pixelInitiateCheckout } from '../lib/metaPixel.js';
-import { BIRTHDAY_PRICE, isPublicOccasion } from '../lib/occasions.js';
+import { occasionPrice, isPublicOccasion, isRichOccasion, nextNewYearDate } from '../lib/occasions.js';
 import { useIsAdmin } from '../lib/useIsAdmin.js';
 import { withRetry, isNetworkError } from './publishDraft.js';
 import AuthGate from './AuthGate.jsx';
 import OccasionFrame from '../app-recipient/OccasionFrame.jsx';
-import { ROLES, WISHES, UI } from './occasionTexts.js';
+import { ROLES, WISHES, WISHES_NY, UI } from './occasionTexts.js';
 
 const C = {
   ground: '#FFF6F3', surface: '#FFFFFF', blush: '#FFDCE5', ink: '#2A0F20',
@@ -93,13 +93,15 @@ export default function OccasionBuilder() {
   const editId = searchParams.get('edit');
   const [editLoad, setEditLoad] = useState(editId ? 'loading' : null); // loading | ready | error
   const saved = useMemo(() => (editId ? null : readJson(FORM_KEY)), [editId]);
-  const [scn, setScn] = useState(saved?.scn || 'bday');
+  // ?scn=newyear — ссылка из рекламы и сторис ведёт сразу на нужный повод
+  const linkScn = isPublicOccasion(searchParams.get('scn')) ? searchParams.get('scn') : null;
+  const [scn, setScn] = useState(linkScn || saved?.scn || 'bday');
   const [to, setTo] = useState(saved?.to || '');
   const [toF, setToF] = useState(saved?.toF ?? true);
   const [from, setFrom] = useState(saved?.from || '');
   const [fromF, setFromF] = useState(saved?.fromF ?? false);
   const [rel, setRel] = useState(saved?.rel || 'friend');
-  const [wish, setWish] = useState(saved?.wish || WISHES[lang].friend[0]);
+  const [wish, setWish] = useState(saved?.wish && !linkScn ? saved.wish : ((linkScn || saved?.scn) === 'newyear' ? WISHES_NY : WISHES)[lang][saved?.rel || 'friend'][0]);
   const [otherWishes, setOtherWishes] = useState(DEFAULT_WISH);
   const [age, setAge] = useState(saved?.age || '');
   const [gift, setGift] = useState(saved?.gift || '');
@@ -129,10 +131,17 @@ export default function OccasionBuilder() {
   const [promoStatus, setPromoStatus] = useState(null);
 
   // Не владелец и повод закрыт — возвращаем на день рождения
-  const scenario = isAdmin ? scn : 'bday';
+  const scenario = isAdmin || isPublicOccasion(scn) ? scn : 'bday';
   const isBday = scenario === 'bday';
+  const isNy = scenario === 'newyear';
+  // День рождения и Новый год: язык ru/uz, роли, голосовое, музыка, открытие в 00:00
+  const rich = isRichOccasion(scenario);
+  const presets = isNy ? WISHES_NY : WISHES;
   const free = isAdmin === true;
-  const price = BIRTHDAY_PRICE;
+  const price = occasionPrice(scenario) || occasionPrice('bday');
+  // Новогоднее «в полночь» имеет смысл только в декабре (по Ташкенту)
+  const nyDate = nextNewYearDate();
+  const nyMidnightOk = new Date(Date.now() + 5 * 3600e3).getUTCMonth() === 11;
 
   useEffect(() => {
     if (!editId) return;
@@ -171,17 +180,27 @@ export default function OccasionBuilder() {
 
   // Смена языка или роли: если текст не правили руками, подставляем первый
   // готовый вариант под новую роль и язык.
-  const allPresets = useMemo(() => Object.values(WISHES).flatMap((byRole) => Object.values(byRole).flat()), []);
+  const allPresets = useMemo(() => [WISHES, WISHES_NY].flatMap((set) => Object.values(set).flatMap((byRole) => Object.values(byRole).flat())), []);
   const lastLang = useRef(lang);
   useEffect(() => {
     if (lastLang.current === lang) return;
     lastLang.current = lang;
-    if (!wish.trim() || allPresets.includes(wish)) setWish(WISHES[lang][rel][0]);
+    if (!wish.trim() || allPresets.includes(wish)) setWish(presets[lang][rel][0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang]);
   function pickRole(r) {
     setRel(r);
-    if (!wish.trim() || allPresets.includes(wish)) setWish(WISHES[lang][r][0]);
+    if (!wish.trim() || allPresets.includes(wish)) setWish(presets[lang][r][0]);
+  }
+  // Смена повода (день рождения ↔ Новый год): готовый текст — под новый повод
+  function pickScenario(next) {
+    setScn(next);
+    if (isRichOccasion(next) && (!wish.trim() || allPresets.includes(wish))) {
+      setWish((next === 'newyear' ? WISHES_NY : WISHES)[lang][rel][0]);
+    }
+    if (next === 'newyear') { setOpenAt(nyDate); if (!nyMidnightOk) setOpenMode('now'); }
+    else if (openAt === nyDate) setOpenAt('');
+    track('occasion_scenario', { scn: next });
   }
 
   useEffect(() => {
@@ -191,15 +210,16 @@ export default function OccasionBuilder() {
   }, [scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, photos.length, voice, song, stage]);
 
   const occasion = useMemo(() => {
-    const base = { scn: scenario, lang: isBday ? lang : 'ru', to: to.trim(), toF, from: from.trim(), fromF };
+    const base = { scn: scenario, lang: rich ? lang : 'ru', to: to.trim(), toF, from: from.trim(), fromF };
     if (scenario === 'sorry') return { ...base, reason: reason.trim(), peace };
-    if (isBday) {
-      return { ...base, rel, wish: wish.trim(), age: String(age).trim(), gift: gift.trim(), openAt: openMode === 'midnight' ? openAt : '' };
+    if (rich) {
+      const at = openMode !== 'midnight' ? '' : isNy ? (nyMidnightOk ? nyDate : '') : openAt;
+      return { ...base, rel, wish: wish.trim(), age: isBday ? String(age).trim() : '', gift: gift.trim(), openAt: at };
     }
     const extra = { wish: (otherWishes[scenario] || '').trim() };
     if (scenario === 'anniv') return { ...base, ...extra, since };
     return { ...base, ...extra };
-  }, [scenario, isBday, lang, to, toF, from, fromF, rel, wish, otherWishes, age, gift, since, reason, peace, openMode, openAt]);
+  }, [scenario, rich, isBday, isNy, nyDate, nyMidnightOk, lang, to, toF, from, fromF, rel, wish, otherWishes, age, gift, since, reason, peace, openMode, openAt]);
 
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -329,7 +349,7 @@ export default function OccasionBuilder() {
       let finalOccasion = uploaded.length
         ? { ...occasion, photos: uploaded, photo: uploaded[0].url, photoType: uploaded[0].type }
         : occasion;
-      if (isBday && voice?.blob) {
+      if (rich && voice?.blob) {
         const ext = voice.type.split('/')[1].replace(/[^a-z0-9]/g, '') || 'webm';
         const path = `${user.id}/occasion/voice-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
         const { error: upErr } = await supabase.storage.from('invitation-media')
@@ -338,9 +358,9 @@ export default function OccasionBuilder() {
         const url = supabase.storage.from('invitation-media').getPublicUrl(path).data.publicUrl;
         finalOccasion = { ...finalOccasion, voice: { url, type: voice.type, dur: voice.dur } };
       }
-      if (isBday && voice?.existing) finalOccasion = { ...finalOccasion, voice: { url: voice.url, type: voice.type, dur: voice.dur } };
-      if (isBday && song?.existing) finalOccasion = { ...finalOccasion, song: { url: song.url, type: song.type, name: song.name } };
-      if (isBday && song?.file) {
+      if (rich && voice?.existing) finalOccasion = { ...finalOccasion, voice: { url: voice.url, type: voice.type, dur: voice.dur } };
+      if (rich && song?.existing) finalOccasion = { ...finalOccasion, song: { url: song.url, type: song.type, name: song.name } };
+      if (rich && song?.file) {
         const ext = song.type.split('/')[1].replace('mpeg', 'mp3').replace(/[^a-z0-9]/g, '') || 'mp3';
         const path = `${user.id}/occasion/song-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
         const { error: songErr } = await supabase.storage.from('invitation-media')
@@ -538,13 +558,22 @@ export default function OccasionBuilder() {
       <FontLink />
       <div style={{ maxWidth: 1080, margin: '0 auto', padding: '24px 16px 48px' }}>
         <Link to="/dashboard" style={{ color: C.muted, fontSize: 14, textDecoration: 'none' }}>{t.back}</Link>
-        <h1 style={{ fontFamily: DISPLAY, fontSize: 36, margin: '10px 0 4px' }}>{isAdmin ? t.adminTitle : t.title}</h1>
+        <h1 style={{ fontFamily: DISPLAY, fontSize: 36, margin: '10px 0 4px' }}>{isAdmin ? t.adminTitle : isNy ? t.titleNy : t.title}</h1>
         <p style={{ color: C.muted, margin: '0 0 22px', fontSize: 14 }}>{isAdmin ? t.adminSub : t.sub}</p>
 
         <div className="occ-grid" style={{ display: 'grid', gap: 22, alignItems: 'start' }}>
           <style>{`.occ-grid{grid-template-columns:minmax(0,1fr)}@media(min-width:900px){.occ-grid{grid-template-columns:minmax(0,1fr) 380px}}`}</style>
           <section style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: 18 }}>
-            {isBday && (
+            {!isAdmin && !editId && (
+              <Field label={t.occasion}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <Chip on={isBday} onClick={() => pickScenario('bday')}>{t.occBday} · {fmt(occasionPrice('bday'))}</Chip>
+                  <Chip on={isNy} onClick={() => pickScenario('newyear')}>{t.occNy} · {fmt(occasionPrice('newyear'))}</Chip>
+                </div>
+              </Field>
+            )}
+
+            {rich && (
               <Field label={t.lang}>
                 <Toggle options={[['Русский', 'ru'], ['O‘zbekcha', 'uz']]} value={lang}
                   onChange={(v) => { i18n.changeLanguage(v); track('occasion_lang', { lang: v }); }} />
@@ -555,7 +584,7 @@ export default function OccasionBuilder() {
               <Field label={t.what}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {SCENARIOS.map((s) => (
-                    <Chip key={s.id} on={scenario === s.id} onClick={() => setScn(s.id)}>
+                    <Chip key={s.id} on={scenario === s.id} onClick={() => pickScenario(s.id)}>
                       {s.label}{!isPublicOccasion(s.id) ? ' · тест' : ''}
                     </Chip>
                   ))}
@@ -576,7 +605,7 @@ export default function OccasionBuilder() {
               {lang === 'ru' && <Toggle options={[[t.he, false], [t.she, true]]} value={fromF} onChange={setFromF} />}
             </Row>
 
-            {isBday && (
+            {rich && (
               <Field label={t.rel}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {ROLES.map((r) => <Chip key={r} on={rel === r} onClick={() => pickRole(r)}>{t.roles[r]}</Chip>)}
@@ -625,12 +654,12 @@ export default function OccasionBuilder() {
                   </div>
                 </Field>
               </>
-            ) : isBday ? (
+            ) : rich ? (
               <Field label={t.wish}>
                 <textarea value={wish} onChange={(e) => setWish(e.target.value)} maxLength={220} rows={4} style={{ ...inputStyle, resize: 'vertical' }} />
                 <span style={{ color: C.muted, fontSize: 12 }}>{t.variants}</span>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {WISHES[lang][rel].map((w, i) => (
+                  {presets[lang][rel].map((w, i) => (
                     <Chip key={w} on={wish === w} onClick={() => { setWish(w); track('occasion_wish_preset', { rel, i }); }}>{t.variant(i + 1)}</Chip>
                   ))}
                 </div>
@@ -642,14 +671,14 @@ export default function OccasionBuilder() {
               </Field>
             )}
 
-            {isBday && (
+            {rich && (
               <Field label={t.voice}>
                 <VoiceField t={t} voice={voice} onDone={setRecorded} onError={setPhotoError} />
                 <span style={{ color: C.muted, fontSize: 12 }}>{t.voiceHint}</span>
               </Field>
             )}
 
-            {isBday && (
+            {rich && (
               <Field label={t.song}>
                 {song ? (
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -663,10 +692,21 @@ export default function OccasionBuilder() {
                     <input type="file" accept="audio/*,.mp3,.m4a" onChange={pickSong} style={{ display: 'none' }} />
                   </label>
                 )}
-                <span style={{ color: C.muted, fontSize: 12 }}>{t.songHint}</span>
+                <span style={{ color: C.muted, fontSize: 12 }}>{isNy ? t.songHintNy : t.songHint}</span>
               </Field>
             )}
 
+            {isNy && nyMidnightOk && (
+              <Field label={t.when}>
+                <Toggle options={[[t.now, 'now'], [t.midnightNy, 'midnight']]} value={openMode} onChange={setOpenMode} />
+                {openMode === 'midnight' && <span style={{ color: C.muted, fontSize: 12 }}>{t.whenHintNy}</span>}
+              </Field>
+            )}
+            {isNy && (
+              <Field label={t.gift}>
+                <input value={gift} onChange={(e) => setGift(e.target.value)} maxLength={50} placeholder={t.giftPh} style={inputStyle} />
+              </Field>
+            )}
             {isBday && (
               <Field label={t.when}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -721,7 +761,7 @@ export default function OccasionBuilder() {
                 isPreview
               />
             </div>
-            {isBday && (
+            {rich && (
               <button type="button" onClick={() => { setDemoMidnight((n) => n + 1); track('occasion_midnight_demo'); }}
                 style={{ ...ghostLink, color: C.cherry, fontWeight: 600, fontSize: 14, marginTop: 12, textDecoration: 'none' }}>
                 {t.midnightDemo}
