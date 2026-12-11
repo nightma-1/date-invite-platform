@@ -1,4 +1,4 @@
-// Поводы: клиентам открыт только день рождения, цена 25 000 сум
+// Поводы: клиентам открыты день рождения (25 000 сум) и Новый год (15 000 сум)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { occasionPrice, isPublicOccasion, BIRTHDAY_PRICE } from '../src/lib/occasions.js';
@@ -9,8 +9,37 @@ test('день рождения стоит 25 000 и открыт всем', () 
   assert.equal(isPublicOccasion('bday'), true);
 });
 
+test('Новый год стоит 15 000 и открыт всем', () => {
+  assert.equal(occasionPrice('newyear'), 15000);
+  assert.equal(isPublicOccasion('newyear'), true);
+});
+
+test('ближайшее 1 января считается по Ташкенту', async () => {
+  const { nextNewYearDate } = await import('../src/lib/occasions.js');
+  assert.equal(nextNewYearDate(new Date('2026-12-11T10:00:00Z')), '2027-01-01');
+  // 31 декабря 20:00 UTC — в Ташкенте уже 1 января
+  assert.equal(nextNewYearDate(new Date('2026-12-31T20:00:00Z')), '2028-01-01');
+});
+
+test('Новый год: язык, роль, голосовое, музыка; открытие только 1 января', async () => {
+  const { cleanOccasion } = await import('../api/click/create.js');
+  const o = cleanOccasion({
+    scn: 'newyear', lang: 'uz', rel: 'dad', to: 'Aziz', from: 'Kamola', age: '30', gift: 'Sovg‘a', wish: 'Yangi yil muborak!',
+    openAt: '2027-01-01', voice: { url: 'https://cdn.example/v.webm', type: 'audio/webm', dur: 5 },
+    song: { url: 'https://cdn.example/s.mp3', type: 'audio/mpeg', name: 'Trek' },
+  });
+  assert.equal(o.lang, 'uz');
+  assert.equal(o.rel, 'dad');
+  assert.equal(o.age, '');
+  assert.equal(o.gift, 'Sovg‘a');
+  assert.equal(o.openAt, '2027-01-01');
+  assert.equal(o.voice.dur, 5);
+  assert.equal(o.song.name, 'Trek');
+  assert.equal(cleanOccasion({ scn: 'newyear', to: 'A', from: 'B', openAt: '2026-12-25' }).openAt, '');
+});
+
 test('остальные поводы клиентам не продаются', () => {
-  for (const scn of ['sorry', 'women', 'anniv', 'proud', 'newyear', undefined, '']) {
+  for (const scn of ['sorry', 'women', 'anniv', 'proud', undefined, '']) {
     assert.equal(occasionPrice(scn), null);
     assert.equal(isPublicOccasion(scn), false);
   }
