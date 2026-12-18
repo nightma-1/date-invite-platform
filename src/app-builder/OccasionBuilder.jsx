@@ -24,17 +24,54 @@ import { uploadMedia, validateMediaFile } from '../lib/uploadMedia.js';
 import { getStoredPromo, storePromo, checkPromo, normalizePromo, discounted } from '../lib/promo.js';
 import { PAYME_ENABLED } from '../lib/paymeConfig.js';
 import { pixelInitiateCheckout } from '../lib/metaPixel.js';
-import { BIRTHDAY_PRICE, isPublicOccasion } from '../lib/occasions.js';
+import { occasionPrice, isPublicOccasion, isRichOccasion, nextNewYearDate } from '../lib/occasions.js';
 import { useIsAdmin } from '../lib/useIsAdmin.js';
 import { withRetry, isNetworkError } from './publishDraft.js';
 import AuthGate from './AuthGate.jsx';
 import OccasionFrame from '../app-recipient/OccasionFrame.jsx';
-import { ROLES, WISHES, UI } from './occasionTexts.js';
+import { ROLES, WISHES, WISHES_NY, UI } from './occasionTexts.js';
 
+// Цвета — через CSS-переменные: у Нового года своя тема (ночь, снег, золото), см. THEME_CSS
 const C = {
-  ground: '#FFF6F3', surface: '#FFFFFF', blush: '#FFDCE5', ink: '#2A0F20',
-  muted: '#7A5E6C', cherry: '#B8204F', line: '#F2D5DE',
+  ground: 'var(--ob-ground, #FFF6F3)', surface: 'var(--ob-surface, #FFFFFF)', blush: 'var(--ob-blush, #FFDCE5)', ink: 'var(--ob-ink, #2A0F20)',
+  muted: 'var(--ob-muted, #7A5E6C)', cherry: 'var(--ob-cherry, #B8204F)', line: 'var(--ob-line, #F2D5DE)', on: 'var(--ob-on, #FFFFFF)',
 };
+const THEME_CSS = `
+.ob-ny{--ob-ground:#0E1430;--ob-surface:#18214A;--ob-blush:#253064;--ob-ink:#F5F2FF;--ob-muted:#AEB6DA;--ob-cherry:#F2C46B;--ob-line:#2E3A72;--ob-on:#14183A;
+  background:radial-gradient(90% 50% at 50% -10%,#2B3A84,transparent 65%),linear-gradient(180deg,#0E1430,#1C1A42)!important;position:relative;overflow:hidden;color-scheme:dark}
+.ob-ny h1{text-shadow:0 0 28px rgba(242,196,107,.35)}
+.ob-ny input::placeholder,.ob-ny textarea::placeholder{color:#7E88B8}
+.ob-ny .ob-garland{display:block}
+.ob-garland{display:none;position:absolute;top:0;left:0;right:0;height:46px;pointer-events:none;z-index:0}
+.ob-garland i{animation:obgl 1.8s ease-in-out infinite}
+@keyframes obgl{0%,100%{opacity:1;filter:drop-shadow(0 0 6px currentColor)}50%{opacity:.3;filter:none}}
+.ob-snow{display:none;position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2px 2px at 140px 80px,#fff,transparent),radial-gradient(1.5px 1.5px at 260px 160px,#F2C46B,transparent),radial-gradient(2.5px 2.5px at 80px 220px,#fff,transparent),radial-gradient(1.5px 1.5px at 330px 280px,#fff,transparent);
+  background-size:360px 320px;animation:obsnow 14s linear infinite;opacity:.75}
+.ob-snow.s2{background-size:250px 260px;animation-duration:22s;opacity:.45}
+.ob-ny .ob-snow{display:block}
+@keyframes obsnow{to{background-position:40px 320px,-30px 320px,20px 320px,-20px 320px,30px 320px}}
+.ob-ny .ob-wrap{position:relative;z-index:1}
+@media (prefers-reduced-motion: reduce){.ob-snow,.ob-garland i{animation:none}}
+`;
+const GARLAND = [[4, 18, '#F2C46B'], [11, 30, '#FF6B8B'], [18, 14, '#8FE3FF'], [26, 26, '#F2C46B'], [34, 32, '#FF6B8B'], [42, 12, '#8FE3FF'], [50, 24, '#F2C46B'],
+  [58, 32, '#FF6B8B'], [66, 14, '#8FE3FF'], [74, 26, '#F2C46B'], [82, 32, '#FF6B8B'], [90, 14, '#8FE3FF'], [97, 22, '#F2C46B']];
+function ThemeDecor() {
+  return (
+    <>
+      <style>{THEME_CSS}</style>
+      <div className="ob-snow" aria-hidden="true" /><div className="ob-snow s2" aria-hidden="true" />
+      <div className="ob-garland" aria-hidden="true">
+        <svg viewBox="0 0 100 46" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
+          <path d="M0 8 Q12 40 25 14 T50 14 T75 14 T100 8" fill="none" stroke="#3A4580" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {GARLAND.map(([x, y, c], i) => (
+          <i key={i} style={{ position: 'absolute', left: `${x}%`, top: y - 4, width: 8, height: 8, borderRadius: '50%', background: c, color: c, animationDelay: `${(i % 5) * 0.35}s` }} />
+        ))}
+      </div>
+    </>
+  );
+}
 const DISPLAY = "'Yeseva One', Georgia, serif";
 const TEXT = "'Onest', system-ui, sans-serif";
 
@@ -93,13 +130,15 @@ export default function OccasionBuilder() {
   const editId = searchParams.get('edit');
   const [editLoad, setEditLoad] = useState(editId ? 'loading' : null); // loading | ready | error
   const saved = useMemo(() => (editId ? null : readJson(FORM_KEY)), [editId]);
-  const [scn, setScn] = useState(saved?.scn || 'bday');
+  // ?scn=newyear — ссылка из рекламы и сторис ведёт сразу на нужный повод
+  const linkScn = isPublicOccasion(searchParams.get('scn')) ? searchParams.get('scn') : null;
+  const [scn, setScn] = useState(linkScn || saved?.scn || 'bday');
   const [to, setTo] = useState(saved?.to || '');
   const [toF, setToF] = useState(saved?.toF ?? true);
   const [from, setFrom] = useState(saved?.from || '');
   const [fromF, setFromF] = useState(saved?.fromF ?? false);
   const [rel, setRel] = useState(saved?.rel || 'friend');
-  const [wish, setWish] = useState(saved?.wish || WISHES[lang].friend[0]);
+  const [wish, setWish] = useState(saved?.wish && !linkScn ? saved.wish : ((linkScn || saved?.scn) === 'newyear' ? WISHES_NY : WISHES)[lang][saved?.rel || 'friend'][0]);
   const [otherWishes, setOtherWishes] = useState(DEFAULT_WISH);
   const [age, setAge] = useState(saved?.age || '');
   const [gift, setGift] = useState(saved?.gift || '');
@@ -129,10 +168,17 @@ export default function OccasionBuilder() {
   const [promoStatus, setPromoStatus] = useState(null);
 
   // Не владелец и повод закрыт — возвращаем на день рождения
-  const scenario = isAdmin ? scn : 'bday';
+  const scenario = isAdmin || isPublicOccasion(scn) ? scn : 'bday';
   const isBday = scenario === 'bday';
+  const isNy = scenario === 'newyear';
+  // День рождения и Новый год: язык ru/uz, роли, голосовое, музыка, открытие в 00:00
+  const rich = isRichOccasion(scenario);
+  const presets = isNy ? WISHES_NY : WISHES;
   const free = isAdmin === true;
-  const price = BIRTHDAY_PRICE;
+  const price = occasionPrice(scenario) || occasionPrice('bday');
+  // Новогоднее «в полночь» имеет смысл только в декабре (по Ташкенту)
+  const nyDate = nextNewYearDate();
+  const nyMidnightOk = new Date(Date.now() + 5 * 3600e3).getUTCMonth() === 11;
 
   useEffect(() => {
     if (!editId) return;
@@ -171,17 +217,27 @@ export default function OccasionBuilder() {
 
   // Смена языка или роли: если текст не правили руками, подставляем первый
   // готовый вариант под новую роль и язык.
-  const allPresets = useMemo(() => Object.values(WISHES).flatMap((byRole) => Object.values(byRole).flat()), []);
+  const allPresets = useMemo(() => [WISHES, WISHES_NY].flatMap((set) => Object.values(set).flatMap((byRole) => Object.values(byRole).flat())), []);
   const lastLang = useRef(lang);
   useEffect(() => {
     if (lastLang.current === lang) return;
     lastLang.current = lang;
-    if (!wish.trim() || allPresets.includes(wish)) setWish(WISHES[lang][rel][0]);
+    if (!wish.trim() || allPresets.includes(wish)) setWish(presets[lang][rel][0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang]);
   function pickRole(r) {
     setRel(r);
-    if (!wish.trim() || allPresets.includes(wish)) setWish(WISHES[lang][r][0]);
+    if (!wish.trim() || allPresets.includes(wish)) setWish(presets[lang][r][0]);
+  }
+  // Смена повода (день рождения ↔ Новый год): готовый текст — под новый повод
+  function pickScenario(next) {
+    setScn(next);
+    if (isRichOccasion(next) && (!wish.trim() || allPresets.includes(wish))) {
+      setWish((next === 'newyear' ? WISHES_NY : WISHES)[lang][rel][0]);
+    }
+    if (next === 'newyear') { setOpenAt(nyDate); if (!nyMidnightOk) setOpenMode('now'); }
+    else if (openAt === nyDate) setOpenAt('');
+    track('occasion_scenario', { scn: next });
   }
 
   useEffect(() => {
@@ -191,15 +247,16 @@ export default function OccasionBuilder() {
   }, [scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, photos.length, voice, song, stage]);
 
   const occasion = useMemo(() => {
-    const base = { scn: scenario, lang: isBday ? lang : 'ru', to: to.trim(), toF, from: from.trim(), fromF };
+    const base = { scn: scenario, lang: rich ? lang : 'ru', to: to.trim(), toF, from: from.trim(), fromF };
     if (scenario === 'sorry') return { ...base, reason: reason.trim(), peace };
-    if (isBday) {
-      return { ...base, rel, wish: wish.trim(), age: String(age).trim(), gift: gift.trim(), openAt: openMode === 'midnight' ? openAt : '' };
+    if (rich) {
+      const at = openMode !== 'midnight' ? '' : isNy ? (nyMidnightOk ? nyDate : '') : openAt;
+      return { ...base, rel, wish: wish.trim(), age: isBday ? String(age).trim() : '', gift: gift.trim(), openAt: at };
     }
     const extra = { wish: (otherWishes[scenario] || '').trim() };
     if (scenario === 'anniv') return { ...base, ...extra, since };
     return { ...base, ...extra };
-  }, [scenario, isBday, lang, to, toF, from, fromF, rel, wish, otherWishes, age, gift, since, reason, peace, openMode, openAt]);
+  }, [scenario, rich, isBday, isNy, nyDate, nyMidnightOk, lang, to, toF, from, fromF, rel, wish, otherWishes, age, gift, since, reason, peace, openMode, openAt]);
 
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -329,7 +386,7 @@ export default function OccasionBuilder() {
       let finalOccasion = uploaded.length
         ? { ...occasion, photos: uploaded, photo: uploaded[0].url, photoType: uploaded[0].type }
         : occasion;
-      if (isBday && voice?.blob) {
+      if (rich && voice?.blob) {
         const ext = voice.type.split('/')[1].replace(/[^a-z0-9]/g, '') || 'webm';
         const path = `${user.id}/occasion/voice-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
         const { error: upErr } = await supabase.storage.from('invitation-media')
@@ -338,9 +395,9 @@ export default function OccasionBuilder() {
         const url = supabase.storage.from('invitation-media').getPublicUrl(path).data.publicUrl;
         finalOccasion = { ...finalOccasion, voice: { url, type: voice.type, dur: voice.dur } };
       }
-      if (isBday && voice?.existing) finalOccasion = { ...finalOccasion, voice: { url: voice.url, type: voice.type, dur: voice.dur } };
-      if (isBday && song?.existing) finalOccasion = { ...finalOccasion, song: { url: song.url, type: song.type, name: song.name } };
-      if (isBday && song?.file) {
+      if (rich && voice?.existing) finalOccasion = { ...finalOccasion, voice: { url: voice.url, type: voice.type, dur: voice.dur } };
+      if (rich && song?.existing) finalOccasion = { ...finalOccasion, song: { url: song.url, type: song.type, name: song.name } };
+      if (rich && song?.file) {
         const ext = song.type.split('/')[1].replace('mpeg', 'mp3').replace(/[^a-z0-9]/g, '') || 'mp3';
         const path = `${user.id}/occasion/song-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
         const { error: songErr } = await supabase.storage.from('invitation-media')
@@ -440,7 +497,7 @@ export default function OccasionBuilder() {
 
   if (result) {
     return (
-      <Shell>
+      <Shell ny={isNy}>
         <p style={labelStyle}>{t.done}</p>
         <h1 style={{ fontFamily: DISPLAY, fontSize: 34, margin: '6px 0 12px' }}>{result.edited ? t.savedEdit : t.linkReady}</h1>
         <p style={{ color: C.muted, margin: '0 0 16px' }}>{t.linkHint}</p>
@@ -459,7 +516,7 @@ export default function OccasionBuilder() {
 
   if (stage === 'auth') {
     return (
-      <Shell>
+      <Shell ny={isNy}>
         <AuthGate
           context="checkout"
           title={t.loginTitle}
@@ -476,7 +533,7 @@ export default function OccasionBuilder() {
       <button type="button" onClick={() => startPublish(method)} style={{ ...yesStyle, width: '100%', marginBottom: 10, ...style }}>{label}</button>
     );
     return (
-      <Shell>
+      <Shell ny={isNy}>
         <div style={{ ...cardStyle, maxWidth: 380, margin: '0 auto', textAlign: 'center' }}>
           <h1 style={{ fontFamily: DISPLAY, fontSize: 26, margin: '0 0 6px' }}>{promoFree ? t.free : t.payTitle}</h1>
           <p style={{ margin: '0 0 18px', fontSize: 16 }}>
@@ -490,7 +547,7 @@ export default function OccasionBuilder() {
           {promoFree ? btn(t.publishPromo, 'invoice') : (
             <>
               {btn(t.payClick, 'invoice')}
-              {btn(t.payCard, 'card', { background: '#fff', color: C.ink, border: `1.5px solid ${C.line}`, boxShadow: 'none' })}
+              {btn(t.payCard, 'card', { background: C.surface, color: C.ink, border: `1.5px solid ${C.line}`, boxShadow: 'none' })}
               {PAYME_ENABLED && btn(t.payPayme, 'payme', { background: '#33CCCC', boxShadow: 'none' })}
             </>
           )}
@@ -526,7 +583,7 @@ export default function OccasionBuilder() {
 
   if (editLoad === 'loading' || editLoad === 'error') {
     return (
-      <Shell>
+      <Shell ny={isNy}>
         <p style={{ color: C.muted }}>{editLoad === 'loading' ? t.saving : t.editMissing}</p>
         <Link to="/dashboard" style={linkStyle}>{t.myInv}</Link>
       </Shell>
@@ -534,17 +591,27 @@ export default function OccasionBuilder() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: C.ground, color: C.ink, fontFamily: TEXT }}>
+    <div className={isNy ? 'ob-ny' : undefined} style={{ minHeight: '100vh', background: C.ground, color: C.ink, fontFamily: TEXT }}>
       <FontLink />
-      <div style={{ maxWidth: 1080, margin: '0 auto', padding: '24px 16px 48px' }}>
+      <ThemeDecor />
+      <div className="ob-wrap" style={{ maxWidth: 1080, margin: '0 auto', padding: '24px 16px 48px' }}>
         <Link to="/dashboard" style={{ color: C.muted, fontSize: 14, textDecoration: 'none' }}>{t.back}</Link>
-        <h1 style={{ fontFamily: DISPLAY, fontSize: 36, margin: '10px 0 4px' }}>{isAdmin ? t.adminTitle : t.title}</h1>
+        <h1 style={{ fontFamily: DISPLAY, fontSize: 36, margin: '10px 0 4px' }}>{isAdmin ? t.adminTitle : isNy ? t.titleNy : t.title}</h1>
         <p style={{ color: C.muted, margin: '0 0 22px', fontSize: 14 }}>{isAdmin ? t.adminSub : t.sub}</p>
 
         <div className="occ-grid" style={{ display: 'grid', gap: 22, alignItems: 'start' }}>
           <style>{`.occ-grid{grid-template-columns:minmax(0,1fr)}@media(min-width:900px){.occ-grid{grid-template-columns:minmax(0,1fr) 380px}}`}</style>
           <section style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: 18 }}>
-            {isBday && (
+            {!isAdmin && !editId && (
+              <Field label={t.occasion}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <Chip on={isBday} onClick={() => pickScenario('bday')}>{t.occBday} · {fmt(occasionPrice('bday'))}</Chip>
+                  <Chip on={isNy} onClick={() => pickScenario('newyear')}>{t.occNy} · {fmt(occasionPrice('newyear'))}</Chip>
+                </div>
+              </Field>
+            )}
+
+            {rich && (
               <Field label={t.lang}>
                 <Toggle options={[['Русский', 'ru'], ['O‘zbekcha', 'uz']]} value={lang}
                   onChange={(v) => { i18n.changeLanguage(v); track('occasion_lang', { lang: v }); }} />
@@ -555,7 +622,7 @@ export default function OccasionBuilder() {
               <Field label={t.what}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {SCENARIOS.map((s) => (
-                    <Chip key={s.id} on={scenario === s.id} onClick={() => setScn(s.id)}>
+                    <Chip key={s.id} on={scenario === s.id} onClick={() => pickScenario(s.id)}>
                       {s.label}{!isPublicOccasion(s.id) ? ' · тест' : ''}
                     </Chip>
                   ))}
@@ -576,7 +643,7 @@ export default function OccasionBuilder() {
               {lang === 'ru' && <Toggle options={[[t.he, false], [t.she, true]]} value={fromF} onChange={setFromF} />}
             </Row>
 
-            {isBday && (
+            {rich && (
               <Field label={t.rel}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {ROLES.map((r) => <Chip key={r} on={rel === r} onClick={() => pickRole(r)}>{t.roles[r]}</Chip>)}
@@ -625,12 +692,12 @@ export default function OccasionBuilder() {
                   </div>
                 </Field>
               </>
-            ) : isBday ? (
+            ) : rich ? (
               <Field label={t.wish}>
                 <textarea value={wish} onChange={(e) => setWish(e.target.value)} maxLength={220} rows={4} style={{ ...inputStyle, resize: 'vertical' }} />
                 <span style={{ color: C.muted, fontSize: 12 }}>{t.variants}</span>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {WISHES[lang][rel].map((w, i) => (
+                  {presets[lang][rel].map((w, i) => (
                     <Chip key={w} on={wish === w} onClick={() => { setWish(w); track('occasion_wish_preset', { rel, i }); }}>{t.variant(i + 1)}</Chip>
                   ))}
                 </div>
@@ -642,14 +709,14 @@ export default function OccasionBuilder() {
               </Field>
             )}
 
-            {isBday && (
+            {rich && (
               <Field label={t.voice}>
                 <VoiceField t={t} voice={voice} onDone={setRecorded} onError={setPhotoError} />
                 <span style={{ color: C.muted, fontSize: 12 }}>{t.voiceHint}</span>
               </Field>
             )}
 
-            {isBday && (
+            {rich && (
               <Field label={t.song}>
                 {song ? (
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -663,10 +730,21 @@ export default function OccasionBuilder() {
                     <input type="file" accept="audio/*,.mp3,.m4a" onChange={pickSong} style={{ display: 'none' }} />
                   </label>
                 )}
-                <span style={{ color: C.muted, fontSize: 12 }}>{t.songHint}</span>
+                <span style={{ color: C.muted, fontSize: 12 }}>{isNy ? t.songHintNy : t.songHint}</span>
               </Field>
             )}
 
+            {isNy && nyMidnightOk && (
+              <Field label={t.when}>
+                <Toggle options={[[t.now, 'now'], [t.midnightNy, 'midnight']]} value={openMode} onChange={setOpenMode} />
+                {openMode === 'midnight' && <span style={{ color: C.muted, fontSize: 12 }}>{t.whenHintNy}</span>}
+              </Field>
+            )}
+            {isNy && (
+              <Field label={t.gift}>
+                <input value={gift} onChange={(e) => setGift(e.target.value)} maxLength={50} placeholder={t.giftPh} style={inputStyle} />
+              </Field>
+            )}
             {isBday && (
               <Field label={t.when}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -721,7 +799,7 @@ export default function OccasionBuilder() {
                 isPreview
               />
             </div>
-            {isBday && (
+            {rich && (
               <button type="button" onClick={() => { setDemoMidnight((n) => n + 1); track('occasion_midnight_demo'); }}
                 style={{ ...ghostLink, color: C.cherry, fontWeight: 600, fontSize: 14, marginTop: 12, textDecoration: 'none' }}>
                 {t.midnightDemo}
@@ -811,11 +889,12 @@ function FontLink() {
   return <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yeseva+One&family=Onest:wght@400;500;600;700&display=swap" />;
 }
 
-function Shell({ children }) {
+function Shell({ children, ny }) {
   return (
-    <div style={{ minHeight: '100vh', background: C.ground, color: C.ink, fontFamily: TEXT }}>
+    <div className={ny ? 'ob-ny' : undefined} style={{ minHeight: '100vh', background: C.ground, color: C.ink, fontFamily: TEXT }}>
       <FontLink />
-      <div style={{ maxWidth: 640, margin: '0 auto', padding: '40px 16px' }}>{children}</div>
+      <ThemeDecor />
+      <div className="ob-wrap" style={{ maxWidth: 640, margin: '0 auto', padding: '40px 16px' }}>{children}</div>
     </div>
   );
 }
@@ -837,7 +916,7 @@ function Chip({ on, onClick, children }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
       style={{ border: 0, borderRadius: 999, padding: '9px 16px', fontFamily: TEXT, fontSize: 14, fontWeight: 600, cursor: 'pointer',
-        background: on ? C.cherry : C.blush, color: on ? '#fff' : C.ink }}>
+        background: on ? C.cherry : C.blush, color: on ? C.on : C.ink }}>
       {children}
     </button>
   );
@@ -861,7 +940,7 @@ const labelStyle = { fontSize: 11, fontWeight: 700, letterSpacing: '.14em', text
 const cardStyle = { background: C.surface, borderRadius: 24, padding: 20, boxShadow: '0 24px 40px -28px rgba(42,15,32,.35)' };
 const inputStyle = { width: '100%', boxSizing: 'border-box', fontFamily: TEXT, fontSize: 16, color: C.ink, background: C.ground,
   border: `1.5px solid ${C.line}`, borderRadius: 12, padding: '11px 14px', outline: 'none' };
-const yesStyle = { border: 0, borderRadius: 999, background: C.cherry, color: '#fff', fontFamily: TEXT, fontSize: 16, fontWeight: 600,
+const yesStyle = { border: 0, borderRadius: 999, background: C.cherry, color: C.on, fontFamily: TEXT, fontSize: 16, fontWeight: 600,
   padding: '14px 26px', cursor: 'pointer', boxShadow: '0 12px 24px -10px rgba(184,32,79,.55)' };
 const linkStyle = { color: C.cherry, fontWeight: 600, fontSize: 15, textDecoration: 'underline', textUnderlineOffset: 3, fontFamily: TEXT };
 const ghostLink = { background: 'none', border: 0, padding: 0, color: C.muted, fontFamily: TEXT, fontSize: 13, textDecoration: 'underline', cursor: 'pointer' };

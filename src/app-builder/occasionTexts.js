@@ -86,13 +86,96 @@ export const WISHES = {
   },
 };
 
+// Новогодние поздравления: по три на роль, ru и uz. Маме, папе и коллеге — на «siz».
+export const WISHES_NY = {
+  ru: {
+    friend: [
+      'С Новым годом! Спасибо, что этот год был с тобой — с тобой даже обычные дни получались весёлыми. Пусть в новом будет ещё больше поводов смеяться вместе.',
+      'С Новым годом! Пусть сбудется всё, что мы обещали себе в декабре, и даже то, о чём мы пока не мечтали.',
+      'С наступающим! Желаю лёгкого года, смелых планов и людей рядом, с которыми тепло. Один такой у тебя уже есть 😉',
+    ],
+    love: [
+      'С Новым годом, моя радость. Лучшее в этом году — ты. Пусть следующий будет нашим: тёплым, спокойным и полным счастливых дней.',
+      'Загадываю одно желание на двоих: встретить вместе ещё много таких ночей. С Новым годом, люблю тебя.',
+      'Пусть новый год принесёт тебе всё, о чём ты мечтаешь. А я постараюсь быть рядом в каждом его дне.',
+    ],
+    mom: [
+      'Мама, с Новым годом! Спасибо за твою заботу и тепло весь этот год. Пусть новый будет спокойным, здоровым и счастливым.',
+      'С Новым годом, мамочка! Пусть в доме всегда будет уютно, а поводов улыбаться — каждый день. Очень тебя люблю.',
+      'Мама, с праздником! Пусть этот год подарит тебе столько же радости, сколько ты даришь нам.',
+    ],
+    dad: [
+      'Папа, с Новым годом! Спасибо, что на тебя всегда можно положиться. Пусть новый год будет щедрым на здоровье и силы.',
+      'С Новым годом, пап! Пусть всё задуманное получается, а дома всегда ждут тепло и мы.',
+      'Папа, с праздником! Желаю спокойного года, хороших новостей и больше времени на то, что ты любишь.',
+    ],
+    sibling: [
+      'С Новым годом! Мы можем спорить из-за ерунды, но встречать праздник без тебя было бы скучно. Пусть этот год будет классным.',
+      'С наступающим! Пусть в новом году всё получается с первого раза, а если нет — я рядом.',
+      'С Новым годом! Спасибо, что ты всегда на моей стороне. Пусть год будет таким же крутым, как ты.',
+    ],
+    colleague: [
+      'С Новым годом! Спасибо за этот год — с вами легко работать. Пусть в новом будут интересные задачи и заслуженный отдых.',
+      'С наступающим! Желаю успешных проектов, спокойных понедельников и почаще поводов для радости.',
+      'С Новым годом! Пусть год принесёт новые победы, хорошую команду рядом и время на себя.',
+    ],
+    other: [
+      'С Новым годом! Пусть этот год будет лёгким и щедрым на всё, что ты любишь.',
+      'С наступающим! Желаю тепла, людей рядом, которые тебя ценят, и поводов улыбаться каждый день.',
+      'С Новым годом! Пусть сбудется хотя бы одно большое желание и много маленьких.',
+    ],
+  },
+  uz: {
+    friend: [
+      'Yangi yiling bilan! Bu yil sen bilan o‘tgani uchun rahmat — oddiy kunlar ham quvnoq bo‘ldi. Yangi yilda birga kulish uchun sabablar yanada ko‘p bo‘lsin.',
+      'Yangi yil muborak! Dekabrda o‘zimizga bergan va‘dalar ham, hali orzu qilmaganlarimiz ham ro‘yobga chiqsin.',
+      'Yangi yiling bilan! Yengil yil, dadil rejalar va yoningda iliq odamlar bo‘lishini tilayman. Shunday odamlardan biri allaqachon bor 😉',
+    ],
+    love: [
+      'Yangi yiling bilan, quvonchim. Bu yilning eng yaxshi narsasi — sen. Keyingi yil bizniki bo‘lsin: iliq, tinch va baxtli kunlarga to‘la.',
+      'Ikkimiz uchun bitta tilak qilaman: shunday tunlarni birga yana ko‘p kutib olaylik. Yangi yil muborak, seni sevaman.',
+      'Yangi yil senga orzu qilgan hamma narsani olib kelsin. Men esa uning har bir kunida yoningda bo‘lishga harakat qilaman.',
+    ],
+    mom: [
+      'Onajon, Yangi yilingiz bilan! Butun yil davomidagi g‘amxo‘rligingiz va mehringiz uchun rahmat. Yangi yil tinch, sog‘lom va baxtli o‘tsin.',
+      'Yangi yilingiz muborak, onajon! Uyimizda doim shinamlik, har kuni esa tabassum uchun sabab bo‘lsin. Sizni juda yaxshi ko‘raman.',
+      'Onajon, bayramingiz bilan! Bu yil sizga biz uchun qilgan quvonchingizcha quvonch keltirsin.',
+    ],
+    dad: [
+      'Dadajon, Yangi yilingiz bilan! Doim tayanch bo‘lganingiz uchun rahmat. Yangi yil sog‘lik va kuch-quvvatga boy bo‘lsin.',
+      'Yangi yilingiz muborak, dada! Barcha rejalaringiz amalga oshsin, uyda esa doim iliqlik va biz kutib turamiz.',
+      'Dadajon, bayramingiz bilan! Tinch yil, xushxabarlar va sevgan ishlaringiz uchun ko‘proq vaqt tilayman.',
+    ],
+    sibling: [
+      'Yangi yiling bilan! Arzimas narsalar uchun tortishamiz, lekin bayramni sensiz kutib olish zerikarli bo‘lardi. Bu yil zo‘r o‘tsin.',
+      'Yangi yil muborak! Yangi yilda hamma narsa birinchi urinishda chiqsin, chiqmasa — men yoningdaman.',
+      'Yangi yiling bilan! Doim men tomonda bo‘lganing uchun rahmat. Yil o‘zingdek zo‘r bo‘lsin.',
+    ],
+    colleague: [
+      'Yangi yilingiz bilan! Bu yil uchun rahmat — siz bilan ishlash oson. Yangi yilda qiziqarli vazifalar va munosib dam olish bo‘lsin.',
+      'Yangi yilingiz muborak! Muvaffaqiyatli loyihalar, tinch dushanbalar va quvonch uchun ko‘proq sabablar tilayman.',
+      'Yangi yilingiz bilan! Yil yangi g‘alabalar, yaxshi jamoa va o‘zingiz uchun vaqt olib kelsin.',
+    ],
+    other: [
+      'Yangi yil muborak! Bu yil yengil va sevgan hamma narsangizga saxovatli bo‘lsin.',
+      'Yangi yilingiz bilan! Iliqlik, sizni qadrlaydigan odamlar va har kuni tabassum uchun sabablar tilayman.',
+      'Yangi yil muborak! Hech bo‘lmasa bitta katta va ko‘plab kichik orzular ushalsin.',
+    ],
+  },
+};
+
 export const UI = {
   ru: {
     back: '← Мои приглашения',
     title: 'Поздравление с днём рождения',
+    titleNy: 'Поздравление с Новым годом',
+    occasion: 'Повод', occBday: 'День рождения', occNy: 'Новый год 🎄',
+    midnightNy: 'в полночь 1 января',
+    whenHintNy: 'Отправь ссылку заранее: до полуночи 1 января получатель увидит обратный отсчёт, а ровно в 00:00 — салют со своим именем.',
+    songHintNy: 'Играет с первой секунды до конца. Затихает только под голосовое. Загружай только музыку, которую можно использовать.',
     adminTitle: 'Новые поводы',
     sub: 'Соберёшь за пару минут. Справа — ровно то, что увидит получатель.',
-    adminSub: 'День рождения видят все. Остальные поводы — только ты, публикация для тебя бесплатная.',
+    adminSub: 'День рождения и Новый год видят все. Остальные поводы — только ты, публикация для тебя бесплатная.',
     lang: 'Язык поздравления',
     what: 'Что хочешь сказать?',
     to: 'Кому', toPh: 'Имя', her: 'ей', him: 'ему',
@@ -134,9 +217,14 @@ export const UI = {
   uz: {
     back: '← Mening taklifnomalarim',
     title: 'Tug‘ilgan kun tabrigi',
+    titleNy: 'Yangi yil tabrigi',
+    occasion: 'Bayram', occBday: 'Tug‘ilgan kun', occNy: 'Yangi yil 🎄',
+    midnightNy: '1-yanvar yarim tunda',
+    whenHintNy: 'Havolani oldindan yuboring: 1-yanvar yarim tunigacha qabul qiluvchi teskari sanoqni, soat 00:00 da esa o‘z ismi bilan salyutni ko‘radi.',
+    songHintNy: 'Birinchi soniyadan oxirigacha yangraydi. Faqat ovozli xabar paytida pasayadi. Faqat foydalanish mumkin bo‘lgan musiqani yuklang.',
     adminTitle: 'Yangi bayramlar',
     sub: 'Bir necha daqiqada tayyorlaysiz. O‘ngda — qabul qiluvchi aynan nimani ko‘rishi.',
-    adminSub: 'Tug‘ilgan kun hamma uchun ochiq. Qolganlari faqat sizga ko‘rinadi.',
+    adminSub: 'Tug‘ilgan kun va Yangi yil hamma uchun ochiq. Qolganlari faqat sizga ko‘rinadi.',
     lang: 'Tabrik tili',
     what: 'Nima demoqchisiz?',
     to: 'Kimga', toPh: 'Ism', her: 'ayol', him: 'erkak',

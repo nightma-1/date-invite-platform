@@ -9,7 +9,7 @@ import { clickProvider, isClickConfigured, PAYMENT_METHOD } from '../../src/lib/
 import { paymeProvider, isPaymeConfigured } from '../../src/lib/paymeProvider.js';
 import { rateLimit, clientIp } from '../_lib/rateLimit.js';
 import { MUSEUM_PUBLIC, museumPublishPrice, museumExtendPrice, museumTerm } from '../../src/lib/museumPlans.js';
-import { occasionPrice, isPublicOccasion } from '../../src/lib/occasions.js';
+import { occasionPrice, isPublicOccasion, isRichOccasion } from '../../src/lib/occasions.js';
 
 const INVITATION_PRICE = 19000; // сум, см. ТЗ раздел 3 (цена задаётся только здесь, клиент её не передаёт)
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -480,13 +480,15 @@ export function cleanOccasion(o) {
     fromF: Boolean(o.fromF),
   };
   if (!out.to || !out.from) return null;
-  if (scn === 'bday') {
+  if (isRichOccasion(scn)) {
     out.rel = OCC_ROLES.includes(o.rel) ? o.rel : 'other';
     out.wish = str(o.wish, 220);
     const age = parseInt(o.age, 10);
-    out.age = age >= 1 && age <= 120 ? String(age) : '';
+    out.age = scn === 'bday' && age >= 1 && age <= 120 ? String(age) : '';
     out.gift = str(o.gift, 50);
-    out.openAt = /^\d{4}-\d{2}-\d{2}$/.test(o.openAt || '') ? o.openAt : '';
+    // Новый год открывается только 1 января, другие даты не принимаем
+    const openAt = /^\d{4}-\d{2}-\d{2}$/.test(o.openAt || '') ? o.openAt : '';
+    out.openAt = scn === 'newyear' && !openAt.endsWith('-01-01') ? '' : openAt;
   } else if (scn === 'sorry') {
     out.reason = str(o.reason, 160);
     out.peace = Array.isArray(o.peace) ? o.peace.slice(0, 6).map((x) => str(x, 40)).filter(Boolean) : [];
@@ -500,13 +502,13 @@ export function cleanOccasion(o) {
     .map((x) => ({ url: x.url, type: str(x.type, 40) }));
   // Голосовое автора (день рождения): только https-ссылка на аудио из хранилища
   const v = o.voice;
-  if (scn === 'bday' && v && typeof v.url === 'string' && v.url.length <= 600 && MEDIA_URL_RE.test(v.url)
+  if (isRichOccasion(scn) && v && typeof v.url === 'string' && v.url.length <= 600 && MEDIA_URL_RE.test(v.url)
     && typeof v.type === 'string' && /^audio\//.test(v.type)) {
     out.voice = { url: v.url, type: str(v.type, 40), dur: Math.max(0, Math.min(60, Math.round(Number(v.dur) || 0))) };
   }
   // Фоновая музыка автора (день рождения): https-ссылка на аудио из хранилища
   const sg = o.song;
-  if (scn === 'bday' && sg && typeof sg.url === 'string' && sg.url.length <= 600 && MEDIA_URL_RE.test(sg.url)
+  if (isRichOccasion(scn) && sg && typeof sg.url === 'string' && sg.url.length <= 600 && MEDIA_URL_RE.test(sg.url)
     && typeof sg.type === 'string' && /^audio\//.test(sg.type)) {
     out.song = { url: sg.url, type: str(sg.type, 40), name: str(sg.name, 80) };
   }
@@ -521,7 +523,7 @@ async function saveOccasionDraft(res, userSupabase, userId, body) {
   const occasion = cleanOccasion(body?.occasion);
   if (!occasion) return res.status(400).json({ error: 'заполните, кому и от кого' });
 
-  // Клиентам открыт только день рождения, остальные поводы — владельцам сервиса
+  // Клиентам открыты день рождения и Новый год, остальные поводы — владельцам сервиса
   if (!isPublicOccasion(occasion.scn)) {
     const { data: profile } = await getAdmin().from('profiles').select('is_admin').eq('id', userId).maybeSingle();
     if (!profile?.is_admin) return res.status(403).json({ error: 'этот повод пока недоступен' });

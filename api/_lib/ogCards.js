@@ -144,12 +144,16 @@ export function occasionText(occasion) {
     proud: 'я горжусь тобой',
     newyear: 'с Новым годом',
   }[scn] || 'это тебе';
-  const uz = scn === 'bday' && occasion?.lang === 'uz';
+  const rich = scn === 'bday' || scn === 'newyear';
+  const uz = rich && occasion?.lang === 'uz';
   const polite = uz && ['mom', 'dad', 'colleague'].includes(occasion?.rel);
-  const title = uz ? (polite ? 'tug‘ilgan kuningiz bilan' : 'tug‘ilgan kuning bilan') : headline;
+  const uzTitle = scn === 'newyear'
+    ? (polite ? 'Yangi yilingiz bilan' : 'Yangi yiling bilan')
+    : (polite ? 'tug‘ilgan kuningiz bilan' : 'tug‘ilgan kuning bilan');
+  const title = uz ? uzTitle : headline;
   let sub = uz ? 'Vaqtingiz bo‘lganda oching' : 'Открой, когда будет минутка';
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(occasion?.openAt || '');
-  if (scn === 'bday' && m) {
+  if (rich && m) {
     const target = Date.UTC(+m[1], +m[2] - 1, +m[3]) - 5 * 3600e3;
     if (target > Date.now()) {
       if (uz) {
