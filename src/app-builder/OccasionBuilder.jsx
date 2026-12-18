@@ -31,10 +31,47 @@ import AuthGate from './AuthGate.jsx';
 import OccasionFrame from '../app-recipient/OccasionFrame.jsx';
 import { ROLES, WISHES, WISHES_NY, UI } from './occasionTexts.js';
 
+// Цвета — через CSS-переменные: у Нового года своя тема (ночь, снег, золото), см. THEME_CSS
 const C = {
-  ground: '#FFF6F3', surface: '#FFFFFF', blush: '#FFDCE5', ink: '#2A0F20',
-  muted: '#7A5E6C', cherry: '#B8204F', line: '#F2D5DE',
+  ground: 'var(--ob-ground, #FFF6F3)', surface: 'var(--ob-surface, #FFFFFF)', blush: 'var(--ob-blush, #FFDCE5)', ink: 'var(--ob-ink, #2A0F20)',
+  muted: 'var(--ob-muted, #7A5E6C)', cherry: 'var(--ob-cherry, #B8204F)', line: 'var(--ob-line, #F2D5DE)', on: 'var(--ob-on, #FFFFFF)',
 };
+const THEME_CSS = `
+.ob-ny{--ob-ground:#0E1430;--ob-surface:#18214A;--ob-blush:#253064;--ob-ink:#F5F2FF;--ob-muted:#AEB6DA;--ob-cherry:#F2C46B;--ob-line:#2E3A72;--ob-on:#14183A;
+  background:radial-gradient(90% 50% at 50% -10%,#2B3A84,transparent 65%),linear-gradient(180deg,#0E1430,#1C1A42)!important;position:relative;overflow:hidden;color-scheme:dark}
+.ob-ny h1{text-shadow:0 0 28px rgba(242,196,107,.35)}
+.ob-ny input::placeholder,.ob-ny textarea::placeholder{color:#7E88B8}
+.ob-ny .ob-garland{display:block}
+.ob-garland{display:none;position:absolute;top:0;left:0;right:0;height:46px;pointer-events:none;z-index:0}
+.ob-garland i{animation:obgl 1.8s ease-in-out infinite}
+@keyframes obgl{0%,100%{opacity:1;filter:drop-shadow(0 0 6px currentColor)}50%{opacity:.3;filter:none}}
+.ob-snow{display:none;position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2px 2px at 140px 80px,#fff,transparent),radial-gradient(1.5px 1.5px at 260px 160px,#F2C46B,transparent),radial-gradient(2.5px 2.5px at 80px 220px,#fff,transparent),radial-gradient(1.5px 1.5px at 330px 280px,#fff,transparent);
+  background-size:360px 320px;animation:obsnow 14s linear infinite;opacity:.75}
+.ob-snow.s2{background-size:250px 260px;animation-duration:22s;opacity:.45}
+.ob-ny .ob-snow{display:block}
+@keyframes obsnow{to{background-position:40px 320px,-30px 320px,20px 320px,-20px 320px,30px 320px}}
+.ob-ny .ob-wrap{position:relative;z-index:1}
+@media (prefers-reduced-motion: reduce){.ob-snow,.ob-garland i{animation:none}}
+`;
+const GARLAND = [[4, 18, '#F2C46B'], [11, 30, '#FF6B8B'], [18, 14, '#8FE3FF'], [26, 26, '#F2C46B'], [34, 32, '#FF6B8B'], [42, 12, '#8FE3FF'], [50, 24, '#F2C46B'],
+  [58, 32, '#FF6B8B'], [66, 14, '#8FE3FF'], [74, 26, '#F2C46B'], [82, 32, '#FF6B8B'], [90, 14, '#8FE3FF'], [97, 22, '#F2C46B']];
+function ThemeDecor() {
+  return (
+    <>
+      <style>{THEME_CSS}</style>
+      <div className="ob-snow" aria-hidden="true" /><div className="ob-snow s2" aria-hidden="true" />
+      <div className="ob-garland" aria-hidden="true">
+        <svg viewBox="0 0 100 46" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
+          <path d="M0 8 Q12 40 25 14 T50 14 T75 14 T100 8" fill="none" stroke="#3A4580" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+        </svg>
+        {GARLAND.map(([x, y, c], i) => (
+          <i key={i} style={{ position: 'absolute', left: `${x}%`, top: y - 4, width: 8, height: 8, borderRadius: '50%', background: c, color: c, animationDelay: `${(i % 5) * 0.35}s` }} />
+        ))}
+      </div>
+    </>
+  );
+}
 const DISPLAY = "'Yeseva One', Georgia, serif";
 const TEXT = "'Onest', system-ui, sans-serif";
 
@@ -460,7 +497,7 @@ export default function OccasionBuilder() {
 
   if (result) {
     return (
-      <Shell>
+      <Shell ny={isNy}>
         <p style={labelStyle}>{t.done}</p>
         <h1 style={{ fontFamily: DISPLAY, fontSize: 34, margin: '6px 0 12px' }}>{result.edited ? t.savedEdit : t.linkReady}</h1>
         <p style={{ color: C.muted, margin: '0 0 16px' }}>{t.linkHint}</p>
@@ -479,7 +516,7 @@ export default function OccasionBuilder() {
 
   if (stage === 'auth') {
     return (
-      <Shell>
+      <Shell ny={isNy}>
         <AuthGate
           context="checkout"
           title={t.loginTitle}
@@ -496,7 +533,7 @@ export default function OccasionBuilder() {
       <button type="button" onClick={() => startPublish(method)} style={{ ...yesStyle, width: '100%', marginBottom: 10, ...style }}>{label}</button>
     );
     return (
-      <Shell>
+      <Shell ny={isNy}>
         <div style={{ ...cardStyle, maxWidth: 380, margin: '0 auto', textAlign: 'center' }}>
           <h1 style={{ fontFamily: DISPLAY, fontSize: 26, margin: '0 0 6px' }}>{promoFree ? t.free : t.payTitle}</h1>
           <p style={{ margin: '0 0 18px', fontSize: 16 }}>
@@ -510,7 +547,7 @@ export default function OccasionBuilder() {
           {promoFree ? btn(t.publishPromo, 'invoice') : (
             <>
               {btn(t.payClick, 'invoice')}
-              {btn(t.payCard, 'card', { background: '#fff', color: C.ink, border: `1.5px solid ${C.line}`, boxShadow: 'none' })}
+              {btn(t.payCard, 'card', { background: C.surface, color: C.ink, border: `1.5px solid ${C.line}`, boxShadow: 'none' })}
               {PAYME_ENABLED && btn(t.payPayme, 'payme', { background: '#33CCCC', boxShadow: 'none' })}
             </>
           )}
@@ -546,7 +583,7 @@ export default function OccasionBuilder() {
 
   if (editLoad === 'loading' || editLoad === 'error') {
     return (
-      <Shell>
+      <Shell ny={isNy}>
         <p style={{ color: C.muted }}>{editLoad === 'loading' ? t.saving : t.editMissing}</p>
         <Link to="/dashboard" style={linkStyle}>{t.myInv}</Link>
       </Shell>
@@ -554,9 +591,10 @@ export default function OccasionBuilder() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: C.ground, color: C.ink, fontFamily: TEXT }}>
+    <div className={isNy ? 'ob-ny' : undefined} style={{ minHeight: '100vh', background: C.ground, color: C.ink, fontFamily: TEXT }}>
       <FontLink />
-      <div style={{ maxWidth: 1080, margin: '0 auto', padding: '24px 16px 48px' }}>
+      <ThemeDecor />
+      <div className="ob-wrap" style={{ maxWidth: 1080, margin: '0 auto', padding: '24px 16px 48px' }}>
         <Link to="/dashboard" style={{ color: C.muted, fontSize: 14, textDecoration: 'none' }}>{t.back}</Link>
         <h1 style={{ fontFamily: DISPLAY, fontSize: 36, margin: '10px 0 4px' }}>{isAdmin ? t.adminTitle : isNy ? t.titleNy : t.title}</h1>
         <p style={{ color: C.muted, margin: '0 0 22px', fontSize: 14 }}>{isAdmin ? t.adminSub : t.sub}</p>
@@ -851,11 +889,12 @@ function FontLink() {
   return <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yeseva+One&family=Onest:wght@400;500;600;700&display=swap" />;
 }
 
-function Shell({ children }) {
+function Shell({ children, ny }) {
   return (
-    <div style={{ minHeight: '100vh', background: C.ground, color: C.ink, fontFamily: TEXT }}>
+    <div className={ny ? 'ob-ny' : undefined} style={{ minHeight: '100vh', background: C.ground, color: C.ink, fontFamily: TEXT }}>
       <FontLink />
-      <div style={{ maxWidth: 640, margin: '0 auto', padding: '40px 16px' }}>{children}</div>
+      <ThemeDecor />
+      <div className="ob-wrap" style={{ maxWidth: 640, margin: '0 auto', padding: '40px 16px' }}>{children}</div>
     </div>
   );
 }
@@ -877,7 +916,7 @@ function Chip({ on, onClick, children }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
       style={{ border: 0, borderRadius: 999, padding: '9px 16px', fontFamily: TEXT, fontSize: 14, fontWeight: 600, cursor: 'pointer',
-        background: on ? C.cherry : C.blush, color: on ? '#fff' : C.ink }}>
+        background: on ? C.cherry : C.blush, color: on ? C.on : C.ink }}>
       {children}
     </button>
   );
@@ -901,7 +940,7 @@ const labelStyle = { fontSize: 11, fontWeight: 700, letterSpacing: '.14em', text
 const cardStyle = { background: C.surface, borderRadius: 24, padding: 20, boxShadow: '0 24px 40px -28px rgba(42,15,32,.35)' };
 const inputStyle = { width: '100%', boxSizing: 'border-box', fontFamily: TEXT, fontSize: 16, color: C.ink, background: C.ground,
   border: `1.5px solid ${C.line}`, borderRadius: 12, padding: '11px 14px', outline: 'none' };
-const yesStyle = { border: 0, borderRadius: 999, background: C.cherry, color: '#fff', fontFamily: TEXT, fontSize: 16, fontWeight: 600,
+const yesStyle = { border: 0, borderRadius: 999, background: C.cherry, color: C.on, fontFamily: TEXT, fontSize: 16, fontWeight: 600,
   padding: '14px 26px', cursor: 'pointer', boxShadow: '0 12px 24px -10px rgba(184,32,79,.55)' };
 const linkStyle = { color: C.cherry, fontWeight: 600, fontSize: 15, textDecoration: 'underline', textUnderlineOffset: 3, fontFamily: TEXT };
 const ghostLink = { background: 'none', border: 0, padding: 0, color: C.muted, fontFamily: TEXT, fontSize: 13, textDecoration: 'underline', cursor: 'pointer' };
