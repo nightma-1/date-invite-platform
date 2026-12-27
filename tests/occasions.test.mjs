@@ -101,3 +101,21 @@ test('фоновая музыка: только https-аудио у дня ро�
   assert.equal(cleanOccasion({ scn: 'bday', to: 'A', from: 'B', song: { url: 'https://x/s.mp4', type: 'video/mp4' } }).song, undefined);
   assert.equal(cleanOccasion({ scn: 'sorry', to: 'A', from: 'B', song: { url: 'https://x/s.mp3', type: 'audio/mpeg' } }).song, undefined);
 });
+
+test('шкатулка в Telegram: картинка и ссылка в чат, чужой ключ не подходит', async () => {
+  const { storyMessage, sendStory, myBox } = await import('../api/_lib/newyearBox.js');
+  const box = { slug: 'abcd1234', owner_key: 'a'.repeat(24), letters: 3, open_at: '2099-01-01T00:00:00Z' };
+  const m = storyMessage(box, 'uz');
+  assert.match(m.photo, /box=abcd1234&story=1&lang=uz&n=3$/);
+  assert.match(m.caption, /<code>https:\/\/[^<]+\/b\/abcd1234<\/code>/);
+  assert.ok(!m.caption.includes(box.owner_key) && !m.photo.includes(box.owner_key));
+  const admin = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: box }) }) }) }) };
+  assert.equal((await sendStory(admin, 5, { slug: box.slug, key: 'b'.repeat(24) })).status, 404);
+  assert.equal((await sendStory(admin, 5, { slug: 'x', key: '' })).status, 400);
+  // Привязка: только по верному ключу и только пока шкатулка ничья
+  const calls = [];
+  const q = { update(v) { calls.push(['update', v]); return q; }, select() { return q; }, order() { return q; }, eq(...a) { calls.push(['eq', ...a]); return q; }, is(...a) { calls.push(['is', ...a]); return Promise.resolve({ error: null }); }, limit: async () => ({ data: [box] }) };
+  assert.deepEqual(await myBox({ from: () => q }, 7, [{ slug: 'abcd1234', key: box.owner_key }, { slug: "x'", key: '1' }]), { slug: box.slug, key: box.owner_key });
+  assert.equal(calls.filter((c) => c[0] === 'update').length, 1);
+  assert.ok(calls.some((c) => c[0] === 'eq' && c[1] === 'owner_key') && calls.some((c) => c[0] === 'is' && c[1] === 'chat_id'));
+});

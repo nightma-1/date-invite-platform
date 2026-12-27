@@ -11,6 +11,7 @@
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { createLinkCode } from '../_lib/telegramLink.js';
+import { myBox, sendStory } from '../_lib/newyearBox.js';
 import { rateLimit, clientIp } from '../_lib/rateLimit.js';
 
 let cachedUsername = null;
@@ -27,6 +28,8 @@ export default async function handler(req, res) {
   // Вход внутри Mini App (отдельный эндпоинт не заводим: на Vercel Hobby
   // предел 12 функций, и он уже выбран).
   if (req.body?.action === 'miniapp_login') return miniAppLogin(req, res);
+
+  if (['box_mine', 'box_story'].includes(req.body?.action)) return boxAction(req, res);
 
   const authHeader = req.headers.authorization || '';
   const accessToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
@@ -95,6 +98,26 @@ function verifyInitData(initData, botToken) {
     return Number.isSafeInteger(user?.id) && user.id > 0 ? user : null;
   } catch {
     return null;
+  }
+}
+
+// Новогодняя шкатулка внутри Mini App: найти свою и прислать картинку в чат
+async function boxAction(req, res) {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (!botToken) return res.status(500).json({ error: 'telegram bot is not configured' });
+  const tgUser = verifyInitData(req.body?.initData, botToken);
+  if (!tgUser) return res.status(401).json({ error: 'bad initData' });
+  const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+  try {
+    if (req.body.action === 'box_mine') {
+      return res.status(200).json({ box: await myBox(admin, tgUser.id, req.body.boxes), name: String(tgUser.first_name || '').slice(0, 30) });
+    }
+    if (!rateLimit(`box-story:${tgUser.id}`, { max: 5, windowMs: 60_000 })) return res.status(429).json({ error: 'too many requests' });
+    const r = await sendStory(admin, tgUser.id, req.body);
+    return res.status(r.status).json({ ok: r.ok });
+  } catch (e) {
+    console.error('box action failed', req.body.action, e?.message || e);
+    return res.status(500).json({ error: 'box action failed' });
   }
 }
 

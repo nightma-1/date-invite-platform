@@ -8,6 +8,7 @@
 
 import { supabase } from './supabaseClient.js';
 import { getVisitorId } from './analytics.js';
+import { getInitData } from './telegramMiniApp.js';
 
 export { isBoxSeason } from './newyearSeason.js';
 
@@ -56,6 +57,44 @@ export function captureBoxKey() {
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
   } catch { /* обычный заход */ }
 }
+
+/** Шкатулки больше нет в базе — не предлагаем её снова */
+export function forgetBox(slug) {
+  delete memory[slug];
+  try {
+    const keys = readKeys();
+    delete keys[slug];
+    window.localStorage.setItem(STORE, JSON.stringify(keys));
+    if (window.localStorage.getItem(LAST) === slug) window.localStorage.removeItem(LAST);
+  } catch { /* нечего чистить */ }
+}
+
+async function boxApi(body) {
+  const res = await fetch('/api/telegram/connect', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, initData: getInitData() }),
+  });
+  if (!res.ok) throw new Error(`box api ${res.status}`);
+  return res.json();
+}
+
+/**
+ * Внутри Telegram: привязать шкатулки этого окна к человеку и узнать его
+ * главную — одну на телефон и компьютер. Вне Telegram — null.
+ */
+export async function syncTelegramBox() {
+  if (!getInitData()) return null;
+  try {
+    const boxes = Object.entries(readKeys()).slice(-5).map(([slug, key]) => ({ slug, key }));
+    const r = await boxApi({ action: 'box_mine', boxes });
+    if (r.box) saveBoxKey(r.box.slug, r.box.key);
+    return r;
+  } catch (e) {
+    console.error('box: telegram sync failed', e);
+    return null;
+  }
+}
+export const sendStoryToChat = (slug, key, lang) => boxApi({ action: 'box_story', slug, key, lang });
+export const storyImageUrl = (slug, lang, letters, opened) => `${window.location.origin}/api/og/image?box=${slug}&story=1&lang=${lang}&n=${letters}${opened ? '&o=1' : ''}`;
 
 export const boxUrl = (slug) => `${typeof window !== 'undefined' ? window.location.origin : 'https://senti.uz'}/b/${slug}`;
 export const boxBotUrl = (slug, key) => `https://t.me/sentiuz_bot?start=box-${slug}-${key}`;

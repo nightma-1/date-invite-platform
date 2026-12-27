@@ -51,3 +51,51 @@ export async function boxNotification(admin, { slug, kind } = {}) {
   const message = box?.chat_id ? boxMessage(kind, box) : null;
   return message ? { chatId: box.chat_id, ...message } : null;
 }
+
+// ── Внутри Mini App ───────────────────────────────────────────────────────
+// Человека узнаём по подписи Telegram, поэтому шкатулка одна на всех его
+// устройствах, а сохранять её в бота отдельно не нужно.
+
+const validBox = (b) => /^[a-z0-9]{8}$/.test(b?.slug || '') && /^[a-z0-9]{24}$/.test(b?.key || '');
+
+/** Привязать шкатулки из этого окна к Telegram и вернуть главную (больше писем, потом новее) */
+export async function myBox(admin, tgId, local) {
+  for (const b of (Array.isArray(local) ? local : []).filter(validBox).slice(0, 5)) {
+    // Чужую привязку не перехватываем: только пока шкатулка ничья
+    const { error } = await admin.from('ny_boxes').update({ chat_id: tgId }).eq('slug', b.slug).eq('owner_key', b.key).is('chat_id', null);
+    if (error) throw error;
+  }
+  const { data, error } = await admin.from('ny_boxes').select('slug, owner_key').eq('chat_id', tgId)
+    .order('letters', { ascending: false }).order('created_at', { ascending: false }).limit(1);
+  if (error) throw error;
+  return data?.[0] ? { slug: data[0].slug, key: data[0].owner_key } : null;
+}
+
+export function storyMessage(box, langInput) {
+  const uz = langInput === 'uz';
+  const link = `${origin()}/b/${box.slug}`;
+  const opened = Date.now() >= Date.parse(box.open_at);
+  const photo = `${origin()}/api/og/image?box=${box.slug}&story=1&lang=${uz ? 'uz' : 'ru'}&n=${box.letters}${opened ? '&o=1' : ''}`;
+  if (opened) return { photo, caption: uz ? 'Rasmni saqlab, storisga qo‘ying.' : 'Сохрани картинку и добавь в сторис.' };
+  return {
+    photo,
+    caption: uz
+      ? `1. Rasmni saqlang\n2. Uni Instagram storisga qo‘shing\n3. «Havola» stikerini bosib, shu havolani joylang (nusxalash uchun bosing):\n<code>${link}</code>`
+      : `1. Сохрани картинку\n2. Добавь её в сторис Instagram\n3. Стикер «Ссылка» → вставь эту ссылку (нажми, чтобы скопировать):\n<code>${link}</code>`,
+  };
+}
+
+/** Прислать картинку для сторис в чат: из чата её можно сохранить на любом телефоне */
+export async function sendStory(admin, tgId, { slug, key, lang } = {}) {
+  if (!validBox({ slug, key })) return { ok: false, status: 400 };
+  const { data: box } = await admin.from('ny_boxes').select('slug, owner_key, letters, open_at').eq('slug', slug).maybeSingle();
+  if (!box || !safeEqual(key, box.owner_key)) return { ok: false, status: 404 };
+  const m = storyMessage(box, lang);
+  const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendPhoto`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: tgId, photo: m.photo, caption: m.caption, parse_mode: 'HTML' }),
+  });
+  if (res.ok) return { ok: true, status: 200 };
+  console.error('box: sendPhoto failed', res.status, (await res.text()).slice(0, 300));
+  return { ok: false, status: 502 };
+}
