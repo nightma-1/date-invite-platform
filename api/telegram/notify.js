@@ -12,6 +12,7 @@ import { createClient } from '@supabase/supabase-js';
 import { safeEqual } from '../_lib/telegramLink.js';
 import { sendDailyReport, sendAdminAlert, broadcast } from '../_lib/adminReport.js';
 import { syncMetaSpend } from '../_lib/metaSync.js';
+import { boxNotification } from '../_lib/newyearBox.js';
 import { feedbackTexts, ratingKeyboard } from '../_lib/dateFeedback.js';
 
 const supabaseAdmin = createClient(
@@ -258,6 +259,13 @@ export default async function handler(req, res) {
   }
 
   const { invitation_id: invitationId, event, extra } = req.body || {};
+
+  // Новогодняя шкатулка: новое письмо или полночь (см. миграцию newyear_box)
+  if (event === 'ny_box') {
+    const m = await boxNotification(supabaseAdmin, extra);
+    if (!m) return res.status(200).json({ ok: false, reason: 'no box chat' });
+    return res.status(200).json(await sendMessage(m.chatId, m.text, m.button));
+  }
 
   // Сообщения владельцу сервиса, не привязанные к приглашению:
   // утренняя сводка (pg_cron → send_daily_report) и тревоги о сбоях

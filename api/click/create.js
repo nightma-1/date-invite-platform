@@ -172,11 +172,26 @@ export default async function handler(req, res) {
   // Поводы: клиентам открыт только день рождения, у него своя цена.
   // Повод читаем из базы, а не из запроса, — подменить его клиент не может.
   const occasionAmount = invitation.kind === 'occasion' ? occasionPrice(invitation.occasion?.scn) : null;
-  if (invitation.kind === 'occasion' && !occasionAmount) {
+  if (invitation.kind === 'occasion' && occasionAmount === null) {
     return res.status(403).json({ error: 'этот повод пока недоступен' });
   }
 
-  let amount = occasionAmount || INVITATION_PRICE;
+  // Новый год бесплатный: публикуем сразу, без строки в payments. Лимит — от спама.
+  if (occasionAmount === 0) {
+    const { count } = await admin.from('invitations').select('id', { count: 'exact', head: true })
+      .eq('user_id', userId).eq('kind', 'occasion').eq('occasion->>scn', 'newyear').not('published_at', 'is', null)
+      .gte('published_at', new Date(Date.now() - 86400000).toISOString());
+    if ((count ?? 0) >= 30) return res.status(429).json({ error: 'сегодня уже много поздравлений, продолжи завтра' });
+    const { data: published, error: publishError } = await admin
+      .from('invitations').update({ status: 'published' }).eq('id', invitationId).select('slug').single();
+    if (publishError) {
+      console.error('click/create: new year free publish failed', publishError);
+      return res.status(500).json({ error: 'не удалось опубликовать' });
+    }
+    return res.status(200).json({ published: true, free: true, slug: published.slug });
+  }
+
+  let amount = occasionAmount ?? INVITATION_PRICE;
   let termDays = null;
   let features = null;
   if (invitation.kind === 'museum') {
