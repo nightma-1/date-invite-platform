@@ -1,0 +1,373 @@
+/**
+ * © 2026 Senti. Все права защищены.
+ *
+ * Новогодняя шкатулка: /box — завести, /b/:slug — написать письмо другу,
+ * а для хозяина (ключ в браузере) — его шкатулка с подсказками и отсчётом.
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { track } from '../lib/analytics.js';
+import { shareToTelegram } from '../lib/telegramMiniApp.js';
+import { boxBotUrl, boxUrl, createBox, getBox, getBoxKey, getOwnerBox, hideLetter, isBoxSeason, myLastBox, writeLetter } from '../lib/newyearBox.js';
+import { BOX_TEXTS } from './boxTexts.js';
+import { SEALS, chestSvg, storyBlob } from './boxArt.js';
+import './box.css';
+
+const FONTS = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Yeseva+One&display=swap';
+
+function Page({ lang, setLang, children }) {
+  return (
+    <div className="bx" lang={lang}>
+      <link rel="stylesheet" href={FONTS} />
+      <div className="bx-snow" aria-hidden="true" /><div className="bx-snow bx-snow2" aria-hidden="true" />
+      <header className="bx-top">
+        <Link to="/" className="bx-logo" aria-label="Senti"><img src="/logo.png" alt="Senti" /></Link>
+        <div className="bx-lang" role="group" aria-label="Til / Язык">
+          {['ru', 'uz'].map((l) => <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)}>{l.toUpperCase()}</button>)}
+        </div>
+      </header>
+      <main className="bx-main">{children}</main>
+    </div>
+  );
+}
+
+function Chest({ count, locked = true, drop }) {
+  const svg = useMemo(() => chestSvg(count, { locked }), [count, locked]);
+  return (
+    <div className="bx-chest">
+      <div aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />
+      {drop && <div className="bx-drop" aria-hidden="true"><span>{SEALS[drop]}</span></div>}
+    </div>
+  );
+}
+
+function Countdown({ openAt, offset, t, onDone }) {
+  const [left, setLeft] = useState(() => openAt - (Date.now() + offset));
+  const done = useRef(onDone);
+  useEffect(() => { done.current = onDone; });
+  useEffect(() => {
+    let fired = false;
+    const id = setInterval(() => {
+      const next = openAt - (Date.now() + offset);
+      setLeft(next);
+      if (next <= 0 && !fired) { fired = true; done.current?.(); }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [openAt, offset]);
+  const s = Math.max(0, Math.ceil(left / 1000));
+  const cells = [[Math.floor(s / 86400), t.days], [Math.floor(s / 3600) % 24, t.hours], [Math.floor(s / 60) % 60, t.mins], [s % 60, t.secs]];
+  return (
+    <div className="bx-count">
+      <p>{t.until}</p>
+      <div role="timer">{cells.map(([v, l]) => <span key={l}><b>{String(v).padStart(2, '0')}</b>{l}</span>)}</div>
+    </div>
+  );
+}
+
+/** Салют при открытии: короткий, без библиотек */
+function Fireworks() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const x = c.getContext('2d');
+    c.width = c.clientWidth; c.height = c.clientHeight;
+    const colors = ['#F2C46B', '#FFFFFF', '#FF8DAD', '#8FE3FF', '#FFE7A8'];
+    let sparks = []; let raf; let last = 0; let shots = 0;
+    const loop = (now) => {
+      if (shots < 9 && now - last > 420) {
+        last = now; shots += 1;
+        const cx = c.width * (0.15 + Math.random() * 0.7); const cy = c.height * (0.1 + Math.random() * 0.35); const col = colors[shots % 5];
+        for (let i = 0; i < 60; i += 1) { const a = Math.random() * 6.283; const v = 1 + Math.random() * 4.5; sparks.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, c: col }); }
+      }
+      x.clearRect(0, 0, c.width, c.height);
+      sparks = sparks.filter((p) => p.l > 0);
+      sparks.forEach((p) => { p.x += p.vx; p.y += p.vy; p.vx *= 0.975; p.vy = p.vy * 0.975 + 0.04; p.l -= 0.013; x.globalAlpha = Math.max(0, p.l); x.fillStyle = p.c; x.fillRect(p.x, p.y, 3, 3); });
+      if (shots < 9 || sparks.length) raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} className="bx-fire" aria-hidden="true" />;
+}
+
+function Share({ slug, t, count, opened }) {
+  const [note, setNote] = useState('');
+  const url = boxUrl(slug);
+  const blob = useRef(null);
+  useEffect(() => {
+    // Готовим картинку заранее: окно «Поделиться» браузер разрешает только сразу после нажатия
+    let live = true;
+    blob.current = null;
+    storyBlob(opened
+      ? { title: t.storyDone(count), sub: t.storyDoneSub, hint: '', count, opened }
+      : { title: t.storyTitle, sub: t.storySub, hint: t.storyHint, count })
+      .then((b) => { if (live) blob.current = b; }).catch((e) => console.error('box: story image failed', e));
+    return () => { live = false; };
+  }, [t, count, opened]);
+
+  async function copy() {
+    try { await navigator.clipboard.writeText(url); return true; } catch { return false; }
+  }
+  async function story() {
+    track('box_share', { to: 'story', opened: Boolean(opened) });
+    const b = blob.current;
+    const copied = copy();
+    if (!b) { setNote((await copied) ? t.copied : url); return; }
+    const file = new File([b], 'senti-box.png', { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) {
+      setNote(t.storyHow);
+      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = 'senti-box.png'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    setNote(t.storySaved);
+  }
+  if (opened) return <button type="button" className="bx-btn" onClick={story}>{t.showStory}</button>;
+  return (
+    <div className="bx-share">
+      <button type="button" className="bx-btn" onClick={() => { track('box_share', { to: 'telegram' }); shareToTelegram(url, t.shareText); }}>{t.shareTg}</button>
+      <div className="bx-row">
+        <button type="button" className="bx-btn2" onClick={story}>{t.story}</button>
+        <button type="button" className="bx-btn2" onClick={async () => { track('box_share', { to: 'copy' }); setNote((await copy()) ? t.copied : url); }}>{t.copy}</button>
+      </div>
+      <p className="bx-note" role="status">{note}</p>
+    </div>
+  );
+}
+
+function CreateForm({ t, lang, from }) {
+  const navigate = useNavigate();
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(e) {
+    e.preventDefault();
+    if (!name.trim()) { setError(t.err.empty_name); return; }
+    setBusy(true); setError('');
+    try {
+      const box = await createBox({ name, lang, from });
+      track('box_created', { lang, from: from ? 'letter' : 'direct' });
+      navigate(`/b/${box.slug}`);
+    } catch (err) { setError(t.err[err.message] || t.err.network); setBusy(false); }
+  }
+  return (
+    <form onSubmit={submit} className="bx-card">
+      <label className="bx-label" htmlFor="bx-name">{t.yourName}</label>
+      <input id="bx-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder={t.namePh} autoComplete="given-name" />
+      {error && <p className="bx-err" role="alert">{error}</p>}
+      <button className="bx-btn" disabled={busy}>{busy ? t.creating : t.create}</button>
+      <p className="bx-small">{t.freeNote}</p>
+    </form>
+  );
+}
+
+function useBoxLang(initial) {
+  const { i18n } = useTranslation();
+  const [chosen, setChosen] = useState(null);
+  const lang = chosen || initial || ((i18n.resolvedLanguage || 'ru').startsWith('uz') ? 'uz' : 'ru');
+  return [lang, setChosen];
+}
+
+function SeasonOver({ t }) {
+  return (
+    <>
+      <h1>{t.seasonOver}</h1><p className="bx-sub">{t.seasonOverSub}</p><Chest count={0} />
+      <Link className="bx-btn" to="/builder/occasion">Senti</Link>
+    </>
+  );
+}
+
+export function BoxCreatePage() {
+  const [params] = useSearchParams();
+  const [lang, setLang] = useBoxLang(['ru', 'uz'].includes(params.get('lang')) ? params.get('lang') : null);
+  const t = BOX_TEXTS[lang];
+  const mine = myLastBox();
+  if (!isBoxSeason()) return <Page lang={lang} setLang={setLang}><SeasonOver t={t} />{mine && <Link className="bx-btn2" to={`/b/${mine}`}>{t.myBox}</Link>}</Page>;
+  return (
+    <Page lang={lang} setLang={setLang}>
+      <h1>{t.newTitle}</h1>
+      <p className="bx-sub">{t.newSub}</p>
+      <Chest count={3} />
+      <CreateForm t={t} lang={lang} from={params.get('from')} />
+      {mine && <Link className="bx-btn2" to={`/b/${mine}`}>{t.myBox}</Link>}
+      <ol className="bx-steps">{t.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+    </Page>
+  );
+}
+
+function LetterDialog({ item, t, onClose, onHide }) {
+  const [ask, setAsk] = useState(null);
+  const ref = useRef(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return (
+    <dialog ref={ref} className="bx-letter" onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}>
+      <div>
+        <span className="bx-wax" aria-hidden="true">{SEALS[item.seal]}</span>
+        <p className="bx-body">{item.body}</p>
+        <p className="bx-author">{item.author}</p>
+        {ask ? (
+          <div className="bx-ask"><p>{t.hideAsk}</p>
+            <button type="button" onClick={() => onHide(item.id, ask === 'report')}>{t.yes}</button><button type="button" onClick={() => setAsk(null)}>{t.no}</button></div>
+        ) : (
+          <div className="bx-ask">
+            <button type="button" onClick={() => ref.current.close()}>{t.close}</button>
+            <button type="button" onClick={() => setAsk('hide')}>{t.hide}</button>
+            <button type="button" onClick={() => setAsk('report')}>{t.report}</button></div>
+        )}
+      </div>
+    </dialog>
+  );
+}
+
+function OwnerView({ slug, boxKey, box, reload, t }) {
+  const offset = useMemo(() => Date.parse(box.now) - Date.now(), [box.now]);
+  const [reading, setReading] = useState(null);
+  const [read, setRead] = useState(() => new Set());
+  useEffect(() => {
+    const id = setInterval(() => { if (!document.hidden && !box.opened) reload(); }, 25000);
+    const onShow = () => { if (!document.hidden) reload(); };
+    document.addEventListener('visibilitychange', onShow);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onShow); };
+  }, [reload, box.opened]);
+  const item = box.items.find((l) => l.id === reading);
+
+  if (box.opened) {
+    return (
+      <>
+        <Fireworks />
+        <h1>{t.openedTitle}</h1>
+        <p className="bx-sub">{t.openedSub(box.items.length)}</p>
+        <Chest count={box.letters} locked={false} />
+        <ul className="bx-list">
+          {box.items.map((l) => (
+            <li key={l.id}><button type="button" className={read.has(l.id) ? 'is-read' : ''} onClick={() => { setReading(l.id); setRead(new Set(read).add(l.id)); track('box_letter_read', {}); }}>
+              <span aria-hidden="true">{SEALS[l.seal]}</span><b>{l.author}</b></button></li>
+          ))}
+        </ul>
+        {box.items.length > 0 && <Share slug={slug} t={t} count={box.letters} opened />}
+        <Link className="bx-btn2" to="/builder/occasion?scn=newyear">{t.greet}</Link>
+        {item && <LetterDialog item={item} t={t} onClose={() => setReading(null)} onHide={async (id, report) => { await hideLetter(slug, boxKey, id, report).catch(() => null); setReading(null); reload(); }} />}
+      </>
+    );
+  }
+  return (
+    <>
+      <h1>{t.ownerTitle(box.name)}</h1>
+      <p className="bx-sub" aria-live="polite">{box.letters ? t.ownerCount(box.letters) : t.ownerEmpty}</p>
+      <Chest count={box.letters} />
+      <Countdown openAt={Date.parse(box.open_at)} offset={offset} t={t} onDone={() => setTimeout(reload, 600)} />
+      <Share slug={slug} t={t} count={box.letters} />
+      {box.telegram ? <p className="bx-small">{t.tgOn}</p> : (
+        <section className="bx-card">
+          <h2>{t.tgTitle}</h2><p>{t.tgText}</p>
+          <a className="bx-btn2" href={boxBotUrl(slug, boxKey)} target="_blank" rel="noreferrer" onClick={() => track('box_telegram_click', {})}>{t.tgBtn}</a>
+        </section>
+      )}
+      {box.items.length > 0 && (
+        <section className="bx-hints">
+          <h2>{t.hints}</h2>
+          <ul>{box.items.map((l) => <li key={l.id}><span aria-hidden="true">{SEALS[l.seal]}</span>{t.hint(l.initial, l.words)}</li>)}</ul>
+          <p className="bx-small">{t.hintsNote}</p>
+        </section>
+      )}
+    </>
+  );
+}
+
+function GuestView({ slug, box, t, lang }) {
+  const [body, setBody] = useState('');
+  const [author, setAuthor] = useState('');
+  const [seal, setSeal] = useState('heart');
+  const [state, setState] = useState('write');
+  const [error, setError] = useState('');
+  const area = useRef(null);
+  const top = useRef(null);
+
+  if (box.opened) {
+    return <><h1>{t.guestClosed}</h1><p className="bx-sub">{t.guestClosedSub}</p><Chest count={box.letters} locked={false} /><Link className="bx-btn" to="/builder/occasion">Senti</Link></>;
+  }
+  async function submit(e) {
+    e.preventDefault();
+    if (!body.trim()) { setError(t.err.empty_body); area.current?.focus(); return; }
+    if (!author.trim()) { setError(t.err.empty_name); return; }
+    setState('busy'); setError('');
+    try {
+      await writeLetter(slug, { author, body, seal });
+      track('box_letter_sent', { lang, seal, length: body.length });
+      setState('sent');
+      top.current?.scrollIntoView({ behavior: 'smooth' });
+    } catch (err) { setError(t.err[err.message] || t.err.network); setState('write'); }
+  }
+  const makeOwn = `/box?from=${slug}&lang=${lang}`;
+  if (state === 'sent') {
+    return (
+      <div ref={top}>
+        <h1>{t.sentTitle}</h1><p className="bx-sub">{t.sentSub(box.name)}</p>
+        <Chest count={box.letters + 1} drop={seal} />
+        <section className="bx-card bx-center">
+          <h2>{t.wantOwn}</h2>
+          <Link className="bx-btn" to={makeOwn} onClick={() => track('box_make_own_click', { place: 'sent' })}>{t.makeOwn}</Link>
+          <p className="bx-small">{t.freeNote}</p>
+        </section>
+        <button type="button" className="bx-btn2" onClick={() => { setBody(''); setState('write'); }}>{t.another}</button>
+        <Link className="bx-link" to="/builder/occasion?scn=newyear" onClick={() => track('box_greeting_click', {})}>{t.greet}</Link>
+      </div>
+    );
+  }
+  return (
+    <div ref={top}>
+      <h1>{t.guestTitle(box.name)}</h1><p className="bx-sub">{t.guestSub(box.name)}</p>
+      <Chest count={box.letters} />
+      <form onSubmit={submit} className="bx-paper">
+        <div className="bx-ideas">{t.ideas.map(([label, start]) => (
+          <button key={label} type="button" onClick={() => { setBody((v) => (v.trim() ? `${v.trimEnd()}\n${start}` : start).slice(0, 500)); area.current?.focus(); }}>{label}</button>))}</div>
+        <textarea ref={area} value={body} onChange={(e) => setBody(e.target.value)} maxLength={500} rows={6} placeholder={t.bodyPh} aria-label={t.bodyPh} />
+        <span className="bx-len">{body.length}/500</span>
+        <label className="bx-label" htmlFor="bx-from">{t.from}</label>
+        <input id="bx-from" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={30} placeholder={t.fromPh} autoComplete="given-name" />
+        <fieldset><legend className="bx-label">{t.chooseSeal}</legend>
+          <div className="bx-seals">{Object.entries(SEALS).map(([id, e]) => <button key={id} type="button" aria-pressed={seal === id} aria-label={id} onClick={() => setSeal(id)}>{e}</button>)}</div></fieldset>
+        {error && <p className="bx-err" role="alert">{error}</p>}
+        <button className="bx-btn" disabled={state === 'busy'}>{state === 'busy' ? t.sealing : t.seal}</button>
+        <p className="bx-small">{t.cantEdit}</p>
+      </form>
+      <Link className="bx-btn2" to={makeOwn} onClick={() => track('box_make_own_click', { place: 'write' })}>{t.makeOwn}</Link>
+    </div>
+  );
+}
+
+export function BoxPage() {
+  const { slug } = useParams();
+  const boxKey = getBoxKey(slug);
+  const [data, setData] = useState({ status: 'loading' });
+  const [lang, setLang] = useBoxLang(data.box?.lang);
+  const t = BOX_TEXTS[lang];
+
+  const reload = useCallback(async () => {
+    try {
+      const own = boxKey ? await getOwnerBox(slug, boxKey) : null;
+      const box = own || await getBox(slug);
+      setData(box ? { status: 'ok', box, owner: Boolean(own) } : { status: 'missing' });
+    } catch (e) {
+      console.error('box: load failed', e);
+      setData((d) => (d.status === 'ok' ? d : { status: 'error' }));
+    }
+  }, [slug, boxKey]);
+  useEffect(() => { setData({ status: 'loading' }); reload(); }, [reload]);
+  useEffect(() => { if (data.status === 'ok') track('box_view', { owner: data.owner, opened: data.box.opened }); }, [data.status, data.owner, data.box?.opened]);
+
+  return (
+    <Page lang={lang} setLang={setLang}>
+      {data.status === 'loading' && <p className="bx-sub" role="status">{t.loading}</p>}
+      {data.status === 'error' && <><p className="bx-sub" role="alert">{t.err.network}</p><button type="button" className="bx-btn" onClick={reload}>{t.retry}</button></>}
+      {data.status === 'missing' && <><h1>{t.notFound}</h1><p className="bx-sub">{t.err.not_found}</p><Chest count={0} /><Link className="bx-btn" to="/box">{t.makeOwn}</Link></>}
+      {data.status === 'ok' && (data.owner
+        ? <OwnerView slug={slug} boxKey={boxKey} box={data.box} reload={reload} t={t} />
+        : <GuestView key={slug} slug={slug} box={data.box} t={t} lang={lang} />)}
+    </Page>
+  );
+}

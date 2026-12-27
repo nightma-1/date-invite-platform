@@ -1,4 +1,4 @@
-// Поводы: клиентам открыты день рождения (25 000 сум) и Новый год (15 000 сум)
+// Поводы: клиентам открыты день рождения (25 000 сум) и Новый год (бесплатно, только в сезон)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { occasionPrice, isPublicOccasion, BIRTHDAY_PRICE } from '../src/lib/occasions.js';
@@ -9,9 +9,28 @@ test('день рождения стоит 25 000 и открыт всем', () 
   assert.equal(isPublicOccasion('bday'), true);
 });
 
-test('Новый год стоит 15 000 и открыт всем', () => {
-  assert.equal(occasionPrice('newyear'), 15000);
-  assert.equal(isPublicOccasion('newyear'), true);
+test('Новый год бесплатный, пока идёт сезон, и сам закрывается 8 января', async () => {
+  const { isNewYearSeason, isBoxSeason } = await import('../src/lib/newyearSeason.js');
+  const { NEWYEAR_PRICE } = await import('../src/lib/occasions.js');
+  assert.equal(NEWYEAR_PRICE, 0);
+  assert.equal(isNewYearSeason(Date.parse('2026-12-28T12:00:00+05:00')), true);
+  assert.equal(isNewYearSeason(Date.parse('2027-01-07T23:59:00+05:00')), true);
+  assert.equal(isNewYearSeason(Date.parse('2027-01-08T00:01:00+05:00')), false);
+  assert.equal(isPublicOccasion('newyear'), isNewYearSeason());
+  assert.equal(occasionPrice('newyear'), isNewYearSeason() ? 0 : null);
+  assert.equal(isBoxSeason(Date.parse('2026-12-31T23:59:59+05:00')), true);
+  assert.equal(isBoxSeason(Date.parse('2027-01-01T00:00:00+05:00')), false);
+});
+
+test('бот: ссылка шкатулки разбирается, чужие — нет', async () => {
+  const { parseBoxStart, boxMessage } = await import('../api/_lib/newyearBox.js');
+  const key = 'a'.repeat(24);
+  assert.deepEqual(parseBoxStart(`box-abcd1234-${key}`), { slug: 'abcd1234', key });
+  assert.equal(parseBoxStart(`box-abcd1234-${key}x`), null);
+  assert.equal(`box-abcd1234-${key}`.length <= 64, true);
+  const m = boxMessage('letter', { slug: 'abcd1234', owner_key: key, name: '<b>', lang: 'ru', letters: 2 });
+  assert.match(m.text, /<b>2<\/b>/);
+  assert.match(boxMessage('opened', { slug: 'a', owner_key: key, name: '<i>x', lang: 'uz', letters: 1 }).text, /&lt;i&gt;x/);
 });
 
 test('ближайшее 1 января считается по Ташкенту', async () => {

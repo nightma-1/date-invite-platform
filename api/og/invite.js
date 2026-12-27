@@ -10,8 +10,8 @@
  * Поэтому в ней имя и интрига, но ни слова о содержимом: сюрприз — внутри.
  */
 
-import { fetchPublicInvitation } from '../_lib/publicInvitation.js';
-import { cleanName, previewVersion, occasionText } from '../_lib/ogCards.js';
+import { fetchPublicInvitation, fetchBox } from '../_lib/publicInvitation.js';
+import { boxText, cleanName, previewVersion, occasionText } from '../_lib/ogCards.js';
 
 export const config = { runtime: 'edge' };
 
@@ -49,6 +49,20 @@ function page({ title, description, image, url }) {
 export default async function handler(request) {
   const reqUrl = new URL(request.url);
   const origin = reqUrl.origin;
+  const boxSlug = reqUrl.searchParams.get('box');
+  if (boxSlug) {
+    const box = await fetchBox(boxSlug);
+    const t = box ? boxText(box) : { title: 'Senti', sub: 'Новогодняя шкатулка писем' };
+    return new Response(page({
+      title: t.title,
+      description: `${t.sub}.`,
+      image: box ? `${origin}/api/og/image?box=${boxSlug}` : `${origin}/og-default.png`,
+      url: `${origin}/b/${encodeURIComponent(boxSlug)}`,
+    }), {
+      status: 200,
+      headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, s-maxage=300, stale-while-revalidate=600', 'x-robots-tag': 'noindex, nofollow' },
+    });
+  }
   const slug = reqUrl.searchParams.get('slug') || '';
   const inv = await fetchPublicInvitation(slug);
   const occ = inv?.kind === 'occasion' ? occasionText(inv.occasion) : null;

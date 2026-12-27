@@ -174,8 +174,8 @@ export default function OccasionBuilder() {
   // День рождения и Новый год: язык ru/uz, роли, голосовое, музыка, открытие в 00:00
   const rich = isRichOccasion(scenario);
   const presets = isNy ? WISHES_NY : WISHES;
-  const free = isAdmin === true;
-  const price = occasionPrice(scenario) || occasionPrice('bday');
+  const price = occasionPrice(scenario) ?? occasionPrice('bday');
+  const free = isAdmin === true || price === 0;
   // Новогоднее «в полночь» имеет смысл только в декабре (по Ташкенту)
   const nyDate = nextNewYearDate();
   const nyMidnightOk = new Date(Date.now() + 5 * 3600e3).getUTCMonth() === 11;
@@ -606,7 +606,7 @@ export default function OccasionBuilder() {
               <Field label={t.occasion}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   <Chip on={isBday} onClick={() => pickScenario('bday')}>{t.occBday} · {fmt(occasionPrice('bday'))}</Chip>
-                  <Chip on={isNy} onClick={() => pickScenario('newyear')}>{t.occNy} · {fmt(occasionPrice('newyear'))}</Chip>
+                  {isPublicOccasion('newyear') && <Chip on={isNy} onClick={() => pickScenario('newyear')}>{t.occNy} · {t.free}</Chip>}
                 </div>
               </Field>
             )}

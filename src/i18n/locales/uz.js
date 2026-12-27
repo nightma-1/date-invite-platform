@@ -18,6 +18,8 @@ export default {
   landing: {
     bdayLink: 'Yoki tug‘ilgan kun bilan tabriklang',
     bdayPrice: '🎂 Tug‘ilgan kun tabrigi — 25 000 so‘m',
+    box: { title: 'Yangi yil xatlari qutichasi', text: 'Havolani do‘stlaringizga yuboring, ular sizga xat yozadi. Hammasi 1-yanvar soat 00:00 da ochiladi. Bepul.', btn: 'Quticha ochish' },
+    newsPillBox: '🎁 Bepul: Yangi yil xatlari qutichasi',
     newsPill: '🎂 Yangilik: tug‘ilgan kun tabrigi',
     giftQuestion: 'O‘zingizga emasmi? Anchadan beri cho‘zib yurgan do‘stingizga sovg‘a qiling',
     giftButton: '🎁 Sovg‘a sifatida sotib olish',

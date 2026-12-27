@@ -11,8 +11,8 @@
  */
 
 import { ImageResponse } from '@vercel/og';
-import { fetchPublicInvitation } from '../_lib/publicInvitation.js';
-import { inviteCard, museumCard, storyCard, loadOgFonts, hasPalette, occasionText } from '../_lib/ogCards.js';
+import { fetchPublicInvitation, fetchBox } from '../_lib/publicInvitation.js';
+import { boxCard, inviteCard, museumCard, storyCard, loadOgFonts, hasPalette, occasionText } from '../_lib/ogCards.js';
 
 // Node-рантайм, а не edge: в edge-функциях этого (не Next.js) проекта
 // запрещена компиляция WebAssembly, а отрисовка PNG на нём держится.
@@ -33,6 +33,15 @@ export async function GET(request) {
       const a = Math.max(0, Math.min(999, parseInt(params.get('a') || '0', 10) || 0));
       return new ImageResponse(storyCard({ templateKey, attempts: a }), {
         width: 1080, height: 1920, fonts,
+        headers: { 'cache-control': LONG_CACHE, 'x-robots-tag': 'noindex' },
+      });
+    }
+
+    if (params.get('box')) {
+      const box = await fetchBox(params.get('box'));
+      if (!box) return Response.redirect(`${origin}/og-default.png`, 302);
+      return new ImageResponse(boxCard(box), {
+        width: 1200, height: 630, fonts,
         headers: { 'cache-control': LONG_CACHE, 'x-robots-tag': 'noindex' },
       });
     }

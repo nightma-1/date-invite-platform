@@ -20,6 +20,17 @@
       "destination": "/api/og/invite?slug=:slug"
     },
     {
+      "source": "/b/:box",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(telegrambot|whatsapp|facebookexternalhit|facebot|twitterbot|slackbot|discordbot|linkedinbot|vkshare|viber|skypeuripreview|pinterest|redditbot|embedly|bitlybot|yandex).*"
+        }
+      ],
+      "destination": "/api/og/invite?box=:box"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

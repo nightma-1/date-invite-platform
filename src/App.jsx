@@ -23,6 +23,7 @@ import ResponseView from './app-dashboard/ResponseView.jsx';
 import Landing from './app-marketing/Landing.jsx';
 import NotFound from './components/ui/NotFound.jsx';
 import PaymentStatus from './app-builder/PaymentStatus.jsx';
+import { captureBoxKey } from './lib/newyearBox.js';
 import OccasionBuilder from './app-builder/OccasionBuilder.jsx';
 
 // «Наш музей»: пока MUSEUM_PUBLIC = false, страницы видит только владелец (MuseumGate).
@@ -34,6 +35,11 @@ const PartnerPanel = lazy(() => import('./app-referral/PartnerPanel.jsx'));
 const MuseumDemo = lazy(() => import('./app-museum/MuseumDemo.jsx'));
 const MuseumAbout = lazy(() => import('./app-museum/MuseumAbout.jsx'));
 const MuseumGate = lazy(() => import('./app-museum/MuseumGate.jsx'));
+
+// Новогодняя шкатулка писем. Ключ хозяина убираем из адреса до первой отправки аналитики.
+const BoxPage = lazy(() => import('./app-box/BoxPage.jsx').then((m) => ({ default: m.BoxPage })));
+const BoxCreatePage = lazy(() => import('./app-box/BoxPage.jsx').then((m) => ({ default: m.BoxCreatePage })));
+captureBoxKey();
 
 function Lazy({ children }) {
   return <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#2b1320' }} />}>{children}</Suspense>;
@@ -148,6 +154,8 @@ export default function App() {
         <Route path="/payment/:invitationId" element={<PaymentStatus />} />
         <Route path="/i/:slug" element={<InvitationRuntime />} />
         {/* Реферальные ссылки блогеров: senti.uz/r/<код>, кабинет — /partner */}
+        <Route path="/box" element={<Lazy><BoxCreatePage /></Lazy>} />
+        <Route path="/b/:slug" element={<Lazy><BoxPage /></Lazy>} />
         <Route path="/r/:code" element={<ReferralRedirect />} />
         <Route path="/partner" element={<Lazy><PartnerPanel /></Lazy>} />
         <Route path="/dashboard" element={<InvitationList />} />

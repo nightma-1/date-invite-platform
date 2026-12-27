@@ -6,6 +6,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { verifyLinkCode, webhookSecret, safeEqual } from '../_lib/telegramLink.js';
 import { feedbackTexts, parseFeedbackCallback, consentKeyboard, adminCopy } from '../_lib/dateFeedback.js';
+import { linkBox, parseBoxStart } from '../_lib/newyearBox.js';
+import { isBoxSeason } from '../../src/lib/newyearSeason.js';
 import { broadcast } from '../_lib/adminReport.js';
 
 // Service-role клиент — только на сервере, никогда не попадает на клиент
@@ -20,6 +22,7 @@ function miniAppKeyboard() {
   const origin = (process.env.PUBLIC_APP_URL || 'https://senti.uz').replace(/\/+$/, '');
   return {
     inline_keyboard: [
+      ...(isBoxSeason() ? [[{ text: '🎁 Шкатулка новогодних писем', web_app: { url: `${origin}/box?utm_source=telegram&utm_medium=miniapp` } }]] : []),
       [{ text: '💌 Создать приглашение', web_app: { url: `${origin}/?utm_source=telegram&utm_medium=miniapp` } }],
       [{ text: '📋 Мои приглашения', web_app: { url: `${origin}/dashboard?utm_source=telegram&utm_medium=miniapp` } }],
     ],
@@ -170,6 +173,20 @@ export default async function handler(req, res) {
   const chatId = message.chat.id;
   const parts = message.text.split(' ');
   const code = parts[1]; // deep-link: t.me/bot?start={подписанный код из /api/telegram/connect}
+  const boxStart = parseBoxStart(code);
+  if (boxStart) {
+    try {
+      const m = await linkBox(supabaseAdmin, boxStart, chatId);
+      // web_app-кнопки Telegram разрешает только в личном чате
+      const button = m && (chatId > 0 ? { text: m.button.text, web_app: { url: m.button.url } } : null);
+      await sendMessage(chatId, m ? m.text : 'Такой шкатулки нет. Открой её на senti.uz и нажми «Сохранить в Telegram» ещё раз.',
+        button ? { inline_keyboard: [[button]] } : undefined);
+    } catch (err) {
+      console.error('telegram webhook: box link failed', err?.message || err);
+      await sendMessage(chatId, 'Не получилось сохранить шкатулку. Попробуй ещё раз через минуту.');
+    }
+    return res.status(200).json({ ok: true });
+  }
   const userId = code ? verifyLinkCode(code) : null;
 
   if (!userId) {

@@ -196,6 +196,35 @@ export function inviteCard({ name, templateKey, headline = 'это тебе', su
   );
 }
 
+/** Новогодняя шкатулка: тексты превью */
+export function boxText(box) {
+  const n = cleanName(box?.name);
+  return box?.lang === 'uz'
+    ? { title: `${n} xatingizni kutmoqda`, sub: '1-yanvar soat 00:00 da ochiladi', cta: 'Xat yozish' }
+    : { title: `${n} ждёт твоё письмо`, sub: 'Откроется 1 января в 00:00', cta: 'Написать письмо' };
+}
+
+export function boxCard(box) {
+  const t = boxText(box);
+  const p = { card: '#FFF3EC', accent: '#F2C46B', tint: '#FFDCE5' };
+  return h('div', {
+    width: 1200, height: 630, position: 'relative', overflow: 'hidden', alignItems: 'center',
+    background: 'linear-gradient(150deg, #2B3A84 0%, #0E1430 55%, #3A1640 100%)', fontFamily: FONT, padding: '56px 72px',
+  },
+    ...Array.from({ length: 34 }, (_, i) => h('div', {
+      position: 'absolute', left: (i * i * 173 + i * 59) % 1190, top: (i * i * 47 + i * 131) % 620, width: 4 + (i % 4) * 2, height: 4 + (i % 4) * 2, borderRadius: 20,
+      background: i % 6 ? '#FFFFFF' : '#F2C46B', opacity: 0.25 + (i % 5) * 0.12,
+    })),
+    h('div', { position: 'absolute', top: 48, left: 72 }, wordmark('#FFFFFF', 38)),
+    h('div', { flexDirection: 'column', flex: 1, paddingRight: 40, alignItems: 'flex-start' },
+      h('div', { fontSize: t.title.length > 26 ? 60 : 74, fontWeight: 700, color: '#FFF6F3', lineHeight: 1.14 }, t.title),
+      h('div', { fontSize: 32, color: '#B9BFE0', marginTop: 22 }, t.sub),
+      h('div', { marginTop: 34, background: '#F2C46B', color: '#2A1030', fontSize: 32, fontWeight: 700, padding: '16px 40px', borderRadius: 100 }, t.cta),
+    ),
+    h('div', { width: 370, justifyContent: 'center', alignItems: 'center', transform: 'rotate(-6deg)' }, envelope(p, 340)),
+  );
+}
+
 // Карточка музея в чате: только имя, ни одного личного фото
 export function museumCard({ name }) {
   const n = cleanName(name);

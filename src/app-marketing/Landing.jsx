@@ -18,11 +18,13 @@ import LanguageSwitcher from '../components/ui/LanguageSwitcher.jsx';
 import { SupportTrigger } from '../components/ui/SupportDialog.jsx';
 import { listDefaultGifs, getCachedDefaultGifs, preloadMedia } from '../lib/mediaLibrary.js';
 import { LANDING_DEMO_KEY, getCachedSiteContent, loadSiteContent } from '../lib/siteContent.js';
+import { chestSvg } from '../app-box/boxArt.js';
+import { isBoxSeason } from '../lib/newyearSeason.js';
 import { track } from '../lib/analytics.js';
 import { supabase } from '../lib/supabaseClient.js';
 
 // Куда ведёт плашка «Новое» над заголовком (текст — landing.newsPill)
-const NEWS_LINK = '/builder/occasion';
+const NEWS_LINK = isBoxSeason() ? '/box' : '/builder/occasion';
 
 // Живое превью в шапке — не статичная картинка, а настоящий проход по
 // всему сценарию (вопрос → реакция → дата → выбор → финал) на примерных
@@ -340,7 +342,7 @@ export default function Landing() {
                   boxShadow: `0 8px 20px -12px ${T.pink}80`,
                 }}
               >
-                {t('landing.newsPill')} <span style={{ color: T.pink }}>→</span>
+                {t(isBoxSeason() ? 'landing.newsPillBox' : 'landing.newsPill')} <span style={{ color: T.pink }}>→</span>
               </Link>
               <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: T.pink, marginBottom: 14 }}>
                 {t('landing.heroTag')}
@@ -382,6 +384,26 @@ export default function Landing() {
           </div>
         </div>
       </section>
+
+      {/* Новогодняя шкатулка писем: исчезает сама 1 января (newyearSeason.js) */}
+      {isBoxSeason() && (
+        <section className="mx-auto max-w-[1040px] px-5 pt-10">
+          <Link
+            to="/box"
+            onClick={() => track('landing_box_click', { place: 'banner' })}
+            className="flex flex-col items-center gap-2 text-center sm:flex-row sm:gap-8 sm:text-left"
+            style={{ padding: '24px 28px', borderRadius: 26, textDecoration: 'none', color: '#FFF6F3', fontFamily: T.font, background: 'radial-gradient(90% 90% at 20% 0%, #2B3A84, transparent 70%), linear-gradient(140deg, #0E1430, #3A1640)' }}
+          >
+            <span aria-hidden="true" className="landing-box-art" dangerouslySetInnerHTML={{ __html: chestSvg(4) }} />
+            <span style={{ flex: 1 }}>
+              <b style={{ display: 'block', fontSize: 26, lineHeight: 1.2, marginBottom: 8 }}>{t('landing.box.title')}</b>
+              <span style={{ display: 'block', fontSize: 16, lineHeight: 1.5, color: '#B9BFE0', maxWidth: 460 }}>{t('landing.box.text')}</span>
+            </span>
+            <span style={{ background: '#F2C46B', color: '#2A1030', fontWeight: 700, fontSize: 16, borderRadius: 100, padding: '15px 26px', marginTop: 8 }}>{t('landing.box.btn')}</span>
+          </Link>
+          <style>{'.landing-box-art{display:block;width:190px;flex:none}.landing-box-art svg{display:block;width:100%;height:auto}'}</style>
+        </section>
+      )}
 
       {/* Баннер музея на главной — только после запуска. До этого владелец
           заходит в музей из кабинета (карточка рядом с «Новыми поводами»). */}

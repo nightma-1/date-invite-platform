@@ -8,10 +8,12 @@
 
 // Поводы, которые может оплатить и опубликовать любой. Остальные
 // (извинение, 8 марта, годовщина, «горжусь») пока видит только владелец.
+import { isNewYearSeason } from './newyearSeason.js';
+
 export const PUBLIC_OCCASIONS = ['bday', 'newyear'];
 
 export const BIRTHDAY_PRICE = 25000; // сум
-export const NEWYEAR_PRICE = 15000; // сум, сезонная цена
+export const NEWYEAR_PRICE = 0; // бесплатно: акция, чтобы люди узнали о Senti
 
 // Поводы с полным набором: язык ru/uz, роли, голосовое, музыка, открытие в 00:00
 export const RICH_OCCASIONS = ['bday', 'newyear'];
@@ -25,13 +27,14 @@ export function nextNewYearDate(now = new Date()) {
 }
 
 export function isPublicOccasion(scn) {
+  if (scn === 'newyear') return isNewYearSeason();
   return PUBLIC_OCCASIONS.includes(scn);
 }
 
-/** Цена публикации повода в сумах. null — повод клиентам недоступен. */
+/** Цена публикации повода в сумах. 0 — бесплатно, null — повод клиентам недоступен. */
 export function occasionPrice(scn) {
   if (scn === 'bday') return BIRTHDAY_PRICE;
-  if (scn === 'newyear') return NEWYEAR_PRICE;
+  if (scn === 'newyear') return isNewYearSeason() ? NEWYEAR_PRICE : null;
   return null;
 }
 
