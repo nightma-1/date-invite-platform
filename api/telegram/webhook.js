@@ -6,7 +6,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { verifyLinkCode, webhookSecret, safeEqual } from '../_lib/telegramLink.js';
 import { feedbackTexts, parseFeedbackCallback, consentKeyboard, adminCopy } from '../_lib/dateFeedback.js';
-import { linkBox, parseBoxStart } from '../_lib/newyearBox.js';
+import { inviteReply, linkBox, parseBoxInvite, parseBoxStart } from '../_lib/newyearBox.js';
 import { isBoxSeason } from '../../src/lib/newyearSeason.js';
 import { broadcast } from '../_lib/adminReport.js';
 
@@ -18,15 +18,28 @@ const supabaseAdmin = createClient(
 
 const TELEGRAM_API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 
-function miniAppKeyboard() {
+/** Ответ на обычный /start. До Нового года — про шкатулку, потом сам возвращается к свиданиям. */
+export function startMessage(lang, now = Date.now()) {
+  const uz = lang === 'uz';
   const origin = (process.env.PUBLIC_APP_URL || 'https://senti.uz').replace(/\/+$/, '');
-  return {
-    inline_keyboard: [
-      ...(isBoxSeason() ? [[{ text: '🎁 Шкатулка новогодних писем', web_app: { url: `${origin}/box?utm_source=telegram&utm_medium=miniapp` } }]] : []),
-      [{ text: '💌 Создать приглашение', web_app: { url: `${origin}/?utm_source=telegram&utm_medium=miniapp` } }],
-      [{ text: '📋 Мои приглашения', web_app: { url: `${origin}/dashboard?utm_source=telegram&utm_medium=miniapp` } }],
-    ],
-  };
+  const app = (text, path) => [{ text, web_app: { url: `${origin}${path}${path.includes('?') ? '&' : '?'}utm_source=telegram&utm_medium=miniapp` } }];
+  const season = isBoxSeason(now);
+  const text = season
+    ? (uz
+      ? '🎁 <b>Yangi yil qutichangizni oching</b>\n\nHavolani do‘stlaringizga yuboring, ular sizga xat yozadi. Hammasi 1-yanvar soat 00:00 da ochiladi. Yangi xatlar haqida shu yerda aytaman.\n\nBepul va ro‘yxatdan o‘tmasdan.'
+      : '🎁 <b>Заведи новогоднюю шкатулку</b>\n\nОтправь ссылку друзьям, и они напишут тебе письма. Все откроются 1 января в 00:00. О новых письмах я скажу здесь.\n\nБесплатно и без регистрации.')
+    : (uz
+      ? '💌 Uchrashuvga taklifnomani shu yerda tayyorlang: 3 daqiqa va bitta havola.\n\nTaklifingizga javoblar shu yerga kelishi uchun «Mening taklifnomalarim» bo‘limida Telegramni ulang.'
+      : '💌 Собери приглашение на свидание прямо здесь — за 3 минуты, одной ссылкой.\n\nЧтобы я присылал сюда ответы на твои приглашения, зайди в «Мои приглашения» и нажми «Получать ответы в Telegram».');
+  const keyboard = [
+    ...(season ? [
+      app(uz ? '🎁 Quticha ochish' : '🎁 Завести шкатулку', uz ? '/box?lang=uz' : '/box'),
+      app(uz ? '🎆 Yangi yil tabrigi — bepul' : '🎆 Новогоднее поздравление — бесплатно', '/builder/occasion?scn=newyear'),
+    ] : []),
+    app(uz ? '💌 Uchrashuvga taklif' : '💌 Пригласить на свидание', '/'),
+    app(uz ? '📋 Mening taklifnomalarim' : '📋 Мои приглашения', '/dashboard'),
+  ];
+  return { text, reply_markup: { inline_keyboard: keyboard } };
 }
 
 async function tg(method, body) {
@@ -173,6 +186,17 @@ export default async function handler(req, res) {
   const chatId = message.chat.id;
   const parts = message.text.split(' ');
   const code = parts[1]; // deep-link: t.me/bot?start={подписанный код из /api/telegram/connect}
+  const invite = parseBoxInvite(code);
+  if (invite) {
+    try {
+      const m = await inviteReply(supabaseAdmin, invite, message.from?.language_code === 'uz');
+      const rows = m.buttons.map((b) => [chatId > 0 ? { text: b.text, web_app: { url: b.url } } : { text: b.text, url: b.url }]);
+      await sendMessage(chatId, m.text, { inline_keyboard: rows });
+    } catch (err) {
+      console.error('telegram webhook: box invite failed', err?.message || err);
+    }
+    return res.status(200).json({ ok: true });
+  }
   const boxStart = parseBoxStart(code);
   if (boxStart) {
     try {
@@ -190,12 +214,8 @@ export default async function handler(req, res) {
   const userId = code ? verifyLinkCode(code) : null;
 
   if (!userId) {
-    // Обычный /start: открыть Senti прямо в Telegram (Mini App) + как подключить уведомления
-    await sendMessage(
-      chatId,
-      '💌 Собери приглашение на свидание прямо здесь — за 3 минуты, одной ссылкой.\n\nЧтобы я присылал сюда ответы на твои приглашения, зайди в «Мои приглашения» и нажми «Получать ответы в Telegram».',
-      miniAppKeyboard()
-    );
+    const m = startMessage(message.from?.language_code);
+    await sendMessage(chatId, m.text, m.reply_markup);
     return res.status(200).json({ ok: true });
   }
 

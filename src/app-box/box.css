@@ -88,3 +88,4 @@
 .bx-story .bx-steps{margin:14px 0 16px;gap:8px}.bx-story .bx-steps li{color:var(--ink);font-size:15px;line-height:1.35}
 .bx-story .bx-steps li::before{width:28px;height:28px;font-size:13px}
 @media(prefers-reduced-motion:reduce){.bx-story>div{animation:none}}
+.bx-back{display:inline-flex;align-items:center;min-height:44px;margin:-8px 0 0 -4px;padding:0 4px;border:0;background:none;color:var(--gold);font:600 15px Onest,sans-serif;text-decoration:none;cursor:pointer}
