@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { track } from '../lib/analytics.js';
-import { shareToTelegram } from '../lib/telegramMiniApp.js';
+import { isMiniApp, shareToTelegram } from '../lib/telegramMiniApp.js';
 import { boxBotUrl, boxUrl, createBox, getBox, getBoxKey, getOwnerBox, hideLetter, isBoxSeason, myLastBox, writeLetter } from '../lib/newyearBox.js';
 import { BOX_TEXTS } from './boxTexts.js';
 import { SEALS, chestSvg, storyBlob } from './boxArt.js';
@@ -93,48 +93,104 @@ function Fireworks() {
   return <canvas ref={ref} className="bx-fire" aria-hidden="true" />;
 }
 
-function Share({ slug, t, count, opened }) {
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}
+
+// Внутри Telegram и Instagram скачать файл нельзя: там картинку сохраняют долгим нажатием
+const inAppBrowser = () => isMiniApp() || /Instagram|FBAN|FBAV/.test(navigator.userAgent);
+
+/** Окно «В сторис»: картинка, скопированная ссылка и три шага. */
+function StoryDialog({ slug, boxKey, name, t, count, opened, copied, onClose }) {
+  const ref = useRef(null);
+  const [art, setArt] = useState({ status: 'busy' });
+  const [linkOk, setLinkOk] = useState(copied);
   const [note, setNote] = useState('');
   const url = boxUrl(slug);
-  const blob = useRef(null);
+  const inApp = inAppBrowser();
+  useEffect(() => { ref.current?.showModal(); }, []);
+  useEffect(() => { setLinkOk(copied); }, [copied]);
   useEffect(() => {
-    // Готовим картинку заранее: окно «Поделиться» браузер разрешает только сразу после нажатия
     let live = true;
-    blob.current = null;
+    setArt({ status: 'busy' });
     storyBlob(opened
-      ? { title: t.storyDone(count), sub: t.storyDoneSub, hint: '', count, opened }
-      : { title: t.storyTitle, sub: t.storySub, hint: t.storyHint, count })
-      .then((b) => { if (live) blob.current = b; }).catch((e) => console.error('box: story image failed', e));
+      ? { name, title: t.storyDone(count), sub: t.storyDoneSub, count, opened }
+      : { name, title: t.storyTitle, sub: t.storySub, note: t.storyNote(count), hint: t.storyHint, count })
+      .then((blob) => new Promise((resolve, reject) => {
+        // data: вместо blob: — иначе долгое нажатие в Telegram не предлагает сохранить
+        const r = new FileReader();
+        r.onload = () => resolve({ status: 'ok', src: r.result, file: new File([blob], 'senti-box.png', { type: 'image/png' }) });
+        r.onerror = reject;
+        r.readAsDataURL(blob);
+      }))
+      .then((a) => { if (live) setArt(a); })
+      .catch((e) => { console.error('box: story image failed', e); if (live) setArt({ status: 'fail' }); });
     return () => { live = false; };
-  }, [t, count, opened]);
+  }, [t, name, count, opened]);
 
-  async function copy() {
-    try { await navigator.clipboard.writeText(url); return true; } catch { return false; }
+  const canShare = Boolean(art.file && navigator.canShare?.({ files: [art.file] }));
+  async function share() {
+    track('box_story', { how: 'share' });
+    try { await navigator.share({ files: [art.file] }); } catch (e) { if (e?.name !== 'AbortError') save(); }
   }
-  async function story() {
-    track('box_share', { to: 'story', opened: Boolean(opened) });
-    const b = blob.current;
-    const copied = copy();
-    if (!b) { setNote((await copied) ? t.copied : url); return; }
-    const file = new File([b], 'senti-box.png', { type: 'image/png' });
-    if (navigator.canShare?.({ files: [file] })) {
-      setNote(t.storyHow);
-      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e?.name === 'AbortError') return; }
-    }
+  function save() {
+    track('box_story', { how: 'save' });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(b); a.download = 'senti-box.png'; a.click();
+    a.href = URL.createObjectURL(art.file); a.download = 'senti-box.png'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    setNote(t.storySaved);
+    setNote(t.saved);
   }
-  if (opened) return <button type="button" className="bx-btn" onClick={story}>{t.showStory}</button>;
+  function openBrowser(e) {
+    track('box_story', { how: 'browser' });
+    const link = `${url}?k=${boxKey}`;
+    if (window.Telegram?.WebApp?.openLink) { e.preventDefault(); window.Telegram.WebApp.openLink(link); }
+  }
+  return (
+    <dialog ref={ref} className="bx-story" aria-labelledby="bx-story-h" onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}>
+      <div>
+        <header><h2 id="bx-story-h">{t.storyHead}</h2><button type="button" aria-label={t.close} onClick={() => ref.current.close()}>×</button></header>
+        <div className="bx-shot">
+          {art.status === 'ok' ? <img src={art.src} alt={`${name}. ${opened ? t.storyDone(count) : t.storyTitle}`} /> : <p role="status">{art.status === 'busy' ? t.preparing : t.storyFail}</p>}
+        </div>
+        {inApp && art.status === 'ok' && <p className="bx-hold">{t.storyHold}</p>}
+        {!opened && (
+          <div className="bx-copied">
+            <span>{linkOk ? `✓ ${t.linkCopied}` : url.replace(/^https?:\/\//, '')}</span>
+            <button type="button" onClick={async () => setLinkOk(await copyText(url))}>{t.copyAgain}</button>
+          </div>
+        )}
+        <ol className="bx-steps">{(opened ? t.storyStepsOpened : t.storySteps).map((s) => <li key={s}>{s}</li>)}</ol>
+        {canShare && <button type="button" className="bx-btn" onClick={share}>{t.storyShare}</button>}
+        {art.status === 'ok' && !inApp && <button type="button" className={canShare ? 'bx-btn2' : 'bx-btn'} onClick={save}>{t.storySave}</button>}
+        {inApp && <a className="bx-btn2" href={`${url}?k=${boxKey}`} target="_blank" rel="noreferrer" onClick={openBrowser}>{t.storyBrowser}</a>}
+        <p className="bx-note" role="status">{note}</p>
+      </div>
+    </dialog>
+  );
+}
+
+function Share({ slug, boxKey, name, t, count, opened }) {
+  const [note, setNote] = useState('');
+  const [story, setStory] = useState(null);
+  const url = boxUrl(slug);
+  async function openStory() {
+    track('box_share', { to: 'story', opened: Boolean(opened) });
+    const copying = opened ? Promise.resolve(false) : copyText(url); // в самом нажатии: позже браузер копировать не даст
+    setStory({ copied: false });
+    const copied = await copying;
+    setStory((v) => (v ? { copied } : v));
+  }
+  const dialog = story && <StoryDialog slug={slug} boxKey={boxKey} name={name} t={t} count={count} opened={opened} copied={story.copied} onClose={() => setStory(null)} />;
+  if (opened) return <><button type="button" className="bx-btn" onClick={openStory}>{t.showStory}</button>{dialog}</>;
   return (
     <div className="bx-share">
       <button type="button" className="bx-btn" onClick={() => { track('box_share', { to: 'telegram' }); shareToTelegram(url, t.shareText); }}>{t.shareTg}</button>
       <div className="bx-row">
-        <button type="button" className="bx-btn2" onClick={story}>{t.story}</button>
-        <button type="button" className="bx-btn2" onClick={async () => { track('box_share', { to: 'copy' }); setNote((await copy()) ? t.copied : url); }}>{t.copy}</button>
+        <button type="button" className="bx-btn2" onClick={openStory}>{t.story}</button>
+        <button type="button" className="bx-btn2" onClick={async () => { track('box_share', { to: 'copy' }); setNote((await copyText(url)) ? t.copied : url); }}>{t.copy}</button>
       </div>
       <p className="bx-note" role="status">{note}</p>
+      {dialog}
     </div>
   );
 }
@@ -248,7 +304,7 @@ function OwnerView({ slug, boxKey, box, reload, t }) {
               <span aria-hidden="true">{SEALS[l.seal]}</span><b>{l.author}</b></button></li>
           ))}
         </ul>
-        {box.items.length > 0 && <Share slug={slug} t={t} count={box.letters} opened />}
+        {box.items.length > 0 && <Share slug={slug} boxKey={boxKey} name={box.name} t={t} count={box.letters} opened />}
         <Link className="bx-btn2" to="/builder/occasion?scn=newyear">{t.greet}</Link>
         {item && <LetterDialog item={item} t={t} onClose={() => setReading(null)} onHide={async (id, report) => { await hideLetter(slug, boxKey, id, report).catch(() => null); setReading(null); reload(); }} />}
       </>
@@ -260,7 +316,7 @@ function OwnerView({ slug, boxKey, box, reload, t }) {
       <p className="bx-sub" aria-live="polite">{box.letters ? t.ownerCount(box.letters) : t.ownerEmpty}</p>
       <Chest count={box.letters} />
       <Countdown openAt={Date.parse(box.open_at)} offset={offset} t={t} onDone={() => setTimeout(reload, 600)} />
-      <Share slug={slug} t={t} count={box.letters} />
+      <Share slug={slug} boxKey={boxKey} name={box.name} t={t} count={box.letters} />
       {box.telegram ? <p className="bx-small">{t.tgOn}</p> : (
         <section className="bx-card">
           <h2>{t.tgTitle}</h2><p>{t.tgText}</p>
