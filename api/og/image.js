@@ -19,6 +19,12 @@ import { boxCard, boxStoryCard, inviteCard, museumCard, storyCard, loadOgFonts, 
 
 const LONG_CACHE = 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800';
 
+// Итог полуночи «угадано-догадок-слов»: только небольшие целые числа
+function guessStats(params) {
+  const m = /^(\d{1,3})-(\d{1,3})-(\d{1,6})$/.exec(params.get('g') || '');
+  return m && Number(m[1]) <= Number(m[2]) ? { right: Number(m[1]), tried: Number(m[2]), words: Number(m[3]) } : null;
+}
+
 export async function GET(request) {
   const reqUrl = new URL(request.url);
   const params = reqUrl.searchParams;
@@ -42,7 +48,7 @@ export async function GET(request) {
       if (!box) return Response.redirect(`${origin}/og-default.png`, 302);
       if (params.get('story')) {
         // Содержимое меняется с каждым письмом, поэтому кэш короткий, а в ссылке есть n
-        return new ImageResponse(boxStoryCard(box, params.get('lang') || box.lang), {
+        return new ImageResponse(boxStoryCard(box, params.get('lang') || box.lang, guessStats(params)), {
           width: 1080, height: 1920, fonts,
           headers: {
             'cache-control': 'public, max-age=60, s-maxage=60', 'x-robots-tag': 'noindex',
