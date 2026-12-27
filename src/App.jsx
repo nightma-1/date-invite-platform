@@ -23,7 +23,7 @@ import ResponseView from './app-dashboard/ResponseView.jsx';
 import Landing from './app-marketing/Landing.jsx';
 import NotFound from './components/ui/NotFound.jsx';
 import PaymentStatus from './app-builder/PaymentStatus.jsx';
-import { captureBoxKey } from './lib/newyearBox.js';
+import { captureBoxKey, captureStartParam } from './lib/newyearBox.js';
 import OccasionBuilder from './app-builder/OccasionBuilder.jsx';
 
 // «Наш музей»: пока MUSEUM_PUBLIC = false, страницы видит только владелец (MuseumGate).
@@ -39,6 +39,7 @@ const MuseumGate = lazy(() => import('./app-museum/MuseumGate.jsx'));
 // Новогодняя шкатулка писем. Ключ хозяина убираем из адреса до первой отправки аналитики.
 const BoxPage = lazy(() => import('./app-box/BoxPage.jsx').then((m) => ({ default: m.BoxPage })));
 const BoxCreatePage = lazy(() => import('./app-box/BoxPage.jsx').then((m) => ({ default: m.BoxCreatePage })));
+captureStartParam();
 captureBoxKey();
 
 function Lazy({ children }) {

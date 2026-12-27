@@ -11,7 +11,7 @@
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { createLinkCode } from '../_lib/telegramLink.js';
-import { myBox, sendStory } from '../_lib/newyearBox.js';
+import { myBox, prepareShare, sendStory } from '../_lib/newyearBox.js';
 import { rateLimit, clientIp } from '../_lib/rateLimit.js';
 
 let cachedUsername = null;
@@ -29,7 +29,7 @@ export default async function handler(req, res) {
   // предел 12 функций, и он уже выбран).
   if (req.body?.action === 'miniapp_login') return miniAppLogin(req, res);
 
-  if (['box_mine', 'box_story'].includes(req.body?.action)) return boxAction(req, res);
+  if (['box_mine', 'box_story', 'box_share'].includes(req.body?.action)) return boxAction(req, res);
 
   const authHeader = req.headers.authorization || '';
   const accessToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
@@ -111,6 +111,10 @@ async function boxAction(req, res) {
   try {
     if (req.body.action === 'box_mine') {
       return res.status(200).json({ box: await myBox(admin, tgUser.id, req.body.boxes), name: String(tgUser.first_name || '').slice(0, 30) });
+    }
+    if (req.body.action === 'box_share') {
+      const id = await prepareShare(admin, tgUser.id, req.body);
+      return id ? res.status(200).json({ id }) : res.status(404).json({ error: 'no box' });
     }
     if (!rateLimit(`box-story:${tgUser.id}`, { max: 5, windowMs: 60_000 })) return res.status(429).json({ error: 'too many requests' });
     const r = await sendStory(admin, tgUser.id, req.body);

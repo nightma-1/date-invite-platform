@@ -94,6 +94,23 @@ export function miniAppDownload(url, fileName) {
   if (!webApp?.isVersionAtLeast?.('8.0') || !webApp.downloadFile) return false;
   try { webApp.downloadFile({ url, file_name: fileName }); return true; } catch { return false; }
 }
+/** Имя из Telegram — только чтобы подставить в поле, для прав доступа не годится */
+export function telegramFirstName() {
+  try { return String(JSON.parse(new URLSearchParams(getInitData()).get('user') || 'null')?.first_name || '').slice(0, 30); } catch { return ''; }
+}
+
+/** Окно выбора чата с готовой карточкой (Telegram 8.0+) */
+export const canShareMessage = () => Boolean(webApp?.isVersionAtLeast?.('8.0') && webApp.shareMessage);
+export const shareMessage = (id) => webApp.shareMessage(id);
+
+/** Кнопка «Назад» в шапке Telegram. Возвращает функцию, которая её убирает. */
+export function showBackButton(onClick) {
+  const b = window.Telegram?.WebApp?.BackButton;
+  if (!b || !isMiniApp()) return () => {};
+  b.onClick(onClick); b.show();
+  return () => { b.offClick(onClick); b.hide(); };
+}
+
 export const closeMiniApp = () => webApp?.close?.();
 
 export function initMiniApp() {

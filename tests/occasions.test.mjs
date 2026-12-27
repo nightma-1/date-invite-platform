@@ -119,3 +119,26 @@ test('шкатулка в Telegram: картинка и ссылка в чат, 
   assert.equal(calls.filter((c) => c[0] === 'update').length, 1);
   assert.ok(calls.some((c) => c[0] === 'eq' && c[1] === 'owner_key') && calls.some((c) => c[0] === 'is' && c[1] === 'chat_id'));
 });
+
+test('шкатулка: приглашение и карточка ведут внутрь Telegram', async () => {
+  const { parseBoxInvite, shareCard } = await import('../api/_lib/newyearBox.js');
+  assert.deepEqual(parseBoxInvite('w-abcd1234'), { slug: 'abcd1234' });
+  assert.deepEqual(parseBoxInvite('newbox'), { slug: null });
+  for (const x of ['w-ABCD1234', 'w-abcd12345', 'box-abcd1234', '', undefined]) assert.equal(parseBoxInvite(x), null);
+  const box = { slug: 'abcd1234', owner_key: 'k'.repeat(24), name: '<b>A' };
+  const start = shareCard(box, { username: 'bot' }, 'ru');
+  assert.equal(start.reply_markup.inline_keyboard[0][0].url, 'https://t.me/bot?start=w-abcd1234');
+  assert.match(shareCard(box, { username: 'bot', has_main_web_app: true }, 'uz').reply_markup.inline_keyboard[1][0].url, /startapp=newbox$/);
+  assert.ok(start.input_message_content.message_text.includes('&lt;b&gt;A') && !JSON.stringify(start).includes(box.owner_key));
+});
+
+test('бот: приветствие про шкатулку до Нового года, потом снова про свидания', async () => {
+  process.env.SUPABASE_URL ||= 'http://x'; process.env.SUPABASE_SERVICE_ROLE_KEY ||= 'x';
+  const { startMessage } = await import('../api/telegram/webhook.js');
+  const before = Date.parse('2026-12-28T12:00:00+05:00'); const after = Date.parse('2027-01-01T00:00:01+05:00');
+  assert.match(startMessage('ru', before).text, /шкатулку/); assert.doesNotMatch(startMessage('ru', before).text, /свидани/);
+  assert.match(startMessage('uz', before).text, /qutichangizni/);
+  assert.match(startMessage('ru', after).text, /свидание/);
+  assert.equal(startMessage('ru', after).reply_markup.inline_keyboard.length, 2);
+  assert.match(startMessage('uz', before).reply_markup.inline_keyboard[0][0].web_app.url, /\/box\?lang=uz&utm_source/);
+});

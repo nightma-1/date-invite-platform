@@ -99,3 +99,67 @@ export async function sendStory(admin, tgId, { slug, key, lang } = {}) {
   console.error('box: sendPhoto failed', res.status, (await res.text()).slice(0, 300));
   return { ok: false, status: 502 };
 }
+
+// ── Ссылки, которые открываются внутри Telegram ───────────────────────────
+
+/** ?start=w-<slug> — написать письмо, ?start=newbox — завести свою */
+export function parseBoxInvite(payload) {
+  if (payload === 'newbox') return { slug: null };
+  const m = /^w-([a-z0-9]{8})$/.exec(payload || '');
+  return m ? { slug: m[1] } : null;
+}
+
+export async function inviteReply(admin, { slug }, uzUser) {
+  const own = { text: uzUser ? '🎁 O‘z qutichamni ochish' : '🎁 Завести свою шкатулку', url: `${origin()}/box${uzUser ? '?lang=uz' : ''}` };
+  if (!slug) return { text: uzUser ? 'Do‘stlaringiz sizga Yangi yil xatlarini yozsin. Hammasi 1-yanvar soat 00:00 da ochiladi.' : 'Пусть друзья напишут тебе новогодние письма. Все откроются 1 января в 00:00.', buttons: [own] };
+  const { data: box } = await admin.from('ny_boxes').select('slug, name, lang').eq('slug', slug).maybeSingle();
+  if (!box) return { text: uzUser ? 'Bunday quticha yo‘q. Havolani tekshiring.' : 'Такой шкатулки нет. Проверь ссылку.', buttons: [own] };
+  const uz = box.lang === 'uz';
+  return {
+    text: uz ? `💌 <b>${esc(box.name)}</b> xatingizni kutmoqda.\n\nXat 1-yanvar soat 00:00 da ochiladi.` : `💌 <b>${esc(box.name)}</b> ждёт твоё письмо.\n\nОно откроется 1 января в 00:00.`,
+    buttons: [{ text: uz ? '✍️ Xat yozish' : '✍️ Написать письмо', url: `${origin()}/b/${box.slug}` }, own],
+  };
+}
+
+let me = null;
+async function tgCall(method, body) {
+  const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!data.ok) throw new Error(`${method}: ${data.description || res.status}`);
+  return data.result;
+}
+
+export function shareCard(box, bot, langInput) {
+  const uz = langInput === 'uz';
+  // startapp открывает Mini App сразу, но работает, только если он включён у бота в BotFather
+  const deep = (p) => `https://t.me/${bot.username}?${bot.has_main_web_app ? 'startapp' : 'start'}=${p}`;
+  return {
+    type: 'article', id: `box-${box.slug}`,
+    title: uz ? 'Yangi yil qutichasi' : 'Новогодняя шкатулка',
+    input_message_content: {
+      message_text: uz
+        ? `💌 <b>${esc(box.name)}</b>: menga Yangi yil xati yozing!\nUni 1-yanvar soat 00:00 da o‘qiyman.`
+        : `💌 <b>${esc(box.name)}</b>: напиши мне новогоднее письмо!\nПрочитаю его 1 января в 00:00.`,
+      parse_mode: 'HTML',
+      link_preview_options: { url: `${origin()}/b/${box.slug}`, prefer_large_media: true, show_above_text: true },
+    },
+    reply_markup: { inline_keyboard: [
+      [{ text: uz ? '✍️ Xat yozish' : '✍️ Написать письмо', url: deep(`w-${box.slug}`) }],
+      [{ text: uz ? '🎁 Menga ham quticha' : '🎁 Хочу такую шкатулку', url: deep('newbox') }],
+    ] },
+  };
+}
+
+/** Готовая карточка с кнопками для окна «Поделиться» в Telegram */
+export async function prepareShare(admin, tgId, { slug, key, lang } = {}) {
+  if (!validBox({ slug, key })) return null;
+  const { data: box } = await admin.from('ny_boxes').select('slug, owner_key, name').eq('slug', slug).maybeSingle();
+  if (!box || !safeEqual(key, box.owner_key)) return null;
+  if (!me) me = await tgCall('getMe');
+  const r = await tgCall('savePreparedInlineMessage', {
+    user_id: tgId, result: shareCard(box, me, lang), allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true,
+  });
+  return r.id;
+}

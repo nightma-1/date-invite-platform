@@ -96,6 +96,37 @@ export async function syncTelegramBox() {
 export const sendStoryToChat = (slug, key, lang) => boxApi({ action: 'box_story', slug, key, lang });
 export const storyImageUrl = (slug, lang, letters, opened) => `${window.location.origin}/api/og/image?box=${slug}&story=1&lang=${lang}&n=${letters}${opened ? '&o=1' : ''}`;
 
+export const prepareShareCard = (slug, key, lang) => boxApi({ action: 'box_share', slug, key, lang });
+
+// Черновик письма: ушёл завести свою шкатулку или закрыл вкладку — текст на месте
+const DRAFTS = 'senti_ny_drafts';
+const AUTHOR = 'senti_ny_author';
+const SENT = 'senti_ny_sent';
+const readStore = (store, key) => { try { return JSON.parse(window[store].getItem(key) || '{}'); } catch { return {}; } };
+const writeStore = (store, key, value) => { try { window[store].setItem(key, JSON.stringify(value)); } catch { /* без хранилища черновика не будет */ } };
+export const readDraft = (slug) => readStore('localStorage', DRAFTS)[slug] || null;
+export function saveDraft(slug, draft) {
+  const all = readStore('localStorage', DRAFTS);
+  if (draft?.body?.trim()) all[slug] = draft; else delete all[slug];
+  writeStore('localStorage', DRAFTS, all);
+}
+export const readAuthor = () => readStore('localStorage', AUTHOR).name || '';
+export const saveAuthor = (name) => writeStore('localStorage', AUTHOR, { name: name.trim().slice(0, 30) });
+export const wasSent = (slug) => Boolean(readStore('sessionStorage', SENT)[slug]);
+export const markSent = (slug) => writeStore('sessionStorage', SENT, { ...readStore('sessionStorage', SENT), [slug]: 1 });
+
+/** Mini App открыт кнопкой ?startapp=w-<slug> или newbox — ведём сразу туда */
+export function captureStartParam() {
+  try {
+    const { pathname, search, hash } = window.location;
+    const p = new URLSearchParams(search).get('tgWebAppStartParam') || new URLSearchParams(hash.slice(1)).get('tgWebAppStartParam');
+    const m = /^w-([a-z0-9]{8})$/.exec(p || '');
+    if (pathname !== '/' || !(m || p === 'newbox') || window.sessionStorage.getItem('senti_start') === p) return;
+    window.sessionStorage.setItem('senti_start', p); // один раз: с шкатулки можно уйти на главную
+    window.history.replaceState(null, '', `${m ? `/b/${m[1]}` : '/box'}${hash}`);
+  } catch { /* обычный заход */ }
+}
+
 export const boxUrl = (slug) => `${typeof window !== 'undefined' ? window.location.origin : 'https://senti.uz'}/b/${slug}`;
 export const boxBotUrl = (slug, key) => `https://t.me/sentiuz_bot?start=box-${slug}-${key}`;
 

@@ -9,15 +9,26 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { track } from '../lib/analytics.js';
-import { closeMiniApp, getInitData, miniAppDownload, setMiniAppColors, shareToTelegram } from '../lib/telegramMiniApp.js';
-import { boxBotUrl, boxUrl, createBox, forgetBox, getBox, getBoxKey, getOwnerBox, hideLetter, isBoxSeason, myLastBox, sendStoryToChat, storyImageUrl, syncTelegramBox, writeLetter } from '../lib/newyearBox.js';
+import { canShareMessage, closeMiniApp, getInitData, shareMessage, showBackButton, telegramFirstName, miniAppDownload, setMiniAppColors, shareToTelegram } from '../lib/telegramMiniApp.js';
+import { boxBotUrl, boxUrl, createBox, forgetBox, getBox, getBoxKey, getOwnerBox, hideLetter, isBoxSeason, markSent, myLastBox, prepareShareCard, readAuthor, readDraft, saveAuthor, saveDraft, sendStoryToChat, storyImageUrl, syncTelegramBox, wasSent, writeLetter } from '../lib/newyearBox.js';
 import { BOX_TEXTS } from './boxTexts.js';
 import { SEALS, chestSvg, storyBlob } from './boxArt.js';
 import './box.css';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Yeseva+One&display=swap';
 
-function Page({ lang, setLang, children }) {
+/** Назад к письму друга: ?from=<slug> ведём через все экраны */
+const FROM_RE = /^[a-z0-9]{8}$/;
+function useBack(slug) {
+  const [params] = useSearchParams();
+  const from = params.get('from');
+  return FROM_RE.test(from || '') && from !== slug ? from : null;
+}
+
+function Page({ lang, setLang, back, children }) {
+  const navigate = useNavigate();
+  const t = BOX_TEXTS[lang];
+  useEffect(() => (back ? showBackButton(() => navigate(`/b/${back}`)) : undefined), [back, navigate]);
   useEffect(() => { setMiniAppColors('#1B2558', '#0E1430'); return () => setMiniAppColors(); }, []);
   return (
     <div className="bx" lang={lang}>
@@ -29,7 +40,7 @@ function Page({ lang, setLang, children }) {
           {['ru', 'uz'].map((l) => <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)}>{l.toUpperCase()}</button>)}
         </div>
       </header>
-      <main className="bx-main">{children}</main>
+      <main className="bx-main">{back && <Link className="bx-back" to={`/b/${back}`}>← {t.backToLetter}</Link>}{children}</main>
     </div>
   );
 }
@@ -184,6 +195,7 @@ function StoryDialog({ slug, boxKey, name, t, lang, count, opened, copied, onClo
 
 function Share({ slug, boxKey, name, t, lang, count, opened }) {
   const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
   const [story, setStory] = useState(null);
   const url = boxUrl(slug);
   async function openStory() {
@@ -193,11 +205,20 @@ function Share({ slug, boxKey, name, t, lang, count, opened }) {
     const copied = await copying;
     setStory((v) => (v ? { copied } : v));
   }
+  async function shareChat() {
+    track('box_share', { to: 'telegram', card: canShareMessage() });
+    // Внутри Telegram — карточка с кнопками, которые открывают письмо тут же, без браузера
+    if (getInitData() && canShareMessage()) {
+      setBusy(true);
+      try { shareMessage((await prepareShareCard(slug, boxKey, lang)).id); return; } catch (e) { console.error('box: share card failed', e); } finally { setBusy(false); }
+    }
+    shareToTelegram(url, t.shareText);
+  }
   const dialog = story && <StoryDialog slug={slug} boxKey={boxKey} name={name} t={t} lang={lang} count={count} opened={opened} copied={story.copied} onClose={() => setStory(null)} />;
   if (opened) return <><button type="button" className="bx-btn" onClick={openStory}>{t.showStory}</button>{dialog}</>;
   return (
     <div className="bx-share">
-      <button type="button" className="bx-btn" onClick={() => { track('box_share', { to: 'telegram' }); shareToTelegram(url, t.shareText); }}>{t.shareTg}</button>
+      <button type="button" className="bx-btn" disabled={busy} onClick={shareChat}>{busy ? t.shareBusy : t.shareTg}</button>
       <div className="bx-row">
         <button type="button" className="bx-btn2" onClick={openStory}>{t.story}</button>
         <button type="button" className="bx-btn2" onClick={async () => { track('box_share', { to: 'copy' }); setNote((await copyText(url)) ? t.copied : url); }}>{t.copy}</button>
@@ -220,7 +241,7 @@ function CreateForm({ t, lang, from, defaultName }) {
     try {
       const box = await createBox({ name, lang, from });
       track('box_created', { lang, from: from ? 'letter' : 'direct' });
-      navigate(`/b/${box.slug}`);
+      navigate(`/b/${box.slug}${from ? `?from=${from}` : ''}`);
     } catch (err) { setError(t.err[err.message] || t.err.network); setBusy(false); }
   }
   return (
@@ -255,6 +276,7 @@ export function BoxCreatePage() {
   const [lang, setLang] = useBoxLang(['ru', 'uz'].includes(params.get('lang')) ? params.get('lang') : null);
   const t = BOX_TEXTS[lang];
   const wantNew = params.has('new');
+  const back = useBack(null);
   const [found, setFound] = useState(() => ({ ready: !getInitData(), slug: myLastBox(), name: '' }));
   useEffect(() => {
     if (found.ready) return;
@@ -262,15 +284,15 @@ export function BoxCreatePage() {
   }, [found.ready]);
   const mine = found.slug;
   // Шкатулка уже есть — открываем её, а не спрашиваем имя заново
-  if (mine && found.ready && !wantNew) return <Navigate to={`/b/${mine}`} replace />;
-  if (!found.ready) return <Page lang={lang} setLang={setLang}><p className="bx-sub" role="status">{t.loading}</p></Page>;
-  if (!isBoxSeason()) return <Page lang={lang} setLang={setLang}><SeasonOver t={t} />{mine && <Link className="bx-btn2" to={`/b/${mine}`}>{t.myBox}</Link>}</Page>;
+  if (mine && found.ready && !wantNew) return <Navigate to={`/b/${mine}${back ? `?from=${back}` : ''}`} replace />;
+  if (!found.ready) return <Page lang={lang} setLang={setLang} back={back}><p className="bx-sub" role="status">{t.loading}</p></Page>;
+  if (!isBoxSeason()) return <Page lang={lang} setLang={setLang} back={back}><SeasonOver t={t} />{mine && <Link className="bx-btn2" to={`/b/${mine}`}>{t.myBox}</Link>}</Page>;
   return (
-    <Page lang={lang} setLang={setLang}>
+    <Page lang={lang} setLang={setLang} back={back}>
       <h1>{t.newTitle}</h1>
       <p className="bx-sub">{t.newSub}</p>
       <Chest count={3} />
-      <CreateForm t={t} lang={lang} from={params.get('from')} defaultName={wantNew ? '' : found.name} />
+      <CreateForm t={t} lang={lang} from={back} defaultName={wantNew ? '' : readAuthor() || found.name} />
       {mine && <Link className="bx-btn2" to={`/b/${mine}`}>{t.myBox}</Link>}
       <ol className="bx-steps">{t.steps.map((s) => <li key={s}>{s}</li>)}</ol>
     </Page>
@@ -358,10 +380,18 @@ function OwnerView({ slug, boxKey, box, reload, t, lang }) {
 }
 
 function GuestView({ slug, box, t, lang }) {
-  const [body, setBody] = useState('');
-  const [author, setAuthor] = useState('');
-  const [seal, setSeal] = useState('heart');
-  const [state, setState] = useState('write');
+  const [draft] = useState(() => readDraft(slug));
+  const [body, setBody] = useState(draft?.body || '');
+  const [author, setAuthor] = useState(() => draft?.author || readAuthor() || telegramFirstName());
+  const [seal, setSeal] = useState(draft?.seal || 'heart');
+  // Уже отправил и вернулся (например, из своей шкатулки) — показываем, что письмо внутри
+  const [state, setState] = useState(() => (wasSent(slug) && !draft ? 'sent' : 'write'));
+  const [justSent, setJustSent] = useState(0);
+  const [hasOwn] = useState(() => Boolean(myLastBox()));
+  useEffect(() => { if (state === 'write') saveDraft(slug, { body, author, seal }); }, [slug, state, body, author, seal]);
+  const toSent = useCallback(() => setState('sent'), []);
+  const canGoBack = state === 'write' && wasSent(slug);
+  useEffect(() => (canGoBack ? showBackButton(toSent) : undefined), [canGoBack, toSent]);
   const [error, setError] = useState('');
   const area = useRef(null);
   const top = useRef(null);
@@ -377,6 +407,8 @@ function GuestView({ slug, box, t, lang }) {
     try {
       await writeLetter(slug, { author, body, seal });
       track('box_letter_sent', { lang, seal, length: body.length });
+      saveDraft(slug, null); saveAuthor(author); markSent(slug);
+      setJustSent((n) => n + 1); setBody('');
       setState('sent');
       top.current?.scrollIntoView({ behavior: 'smooth' });
     } catch (err) { setError(t.err[err.message] || t.err.network); setState('write'); }
@@ -386,26 +418,27 @@ function GuestView({ slug, box, t, lang }) {
     return (
       <div ref={top}>
         <h1>{t.sentTitle}</h1><p className="bx-sub">{t.sentSub(box.name)}</p>
-        <Chest count={box.letters + 1} drop={seal} />
+        <Chest count={box.letters + justSent} drop={justSent ? seal : null} />
         <section className="bx-card bx-center">
           <h2>{t.wantOwn}</h2>
-          <Link className="bx-btn" to={makeOwn} onClick={() => track('box_make_own_click', { place: 'sent' })}>{t.makeOwn}</Link>
-          <p className="bx-small">{t.freeNote}</p>
+          <Link className="bx-btn" to={makeOwn} onClick={() => track('box_make_own_click', { place: 'sent' })}>{hasOwn ? t.myBox : t.makeOwn}</Link>
+          {!hasOwn && <p className="bx-small">{t.freeNote}</p>}
         </section>
-        <button type="button" className="bx-btn2" onClick={() => { setBody(''); setState('write'); }}>{t.another}</button>
+        <button type="button" className="bx-btn2" onClick={() => { setState('write'); top.current?.scrollIntoView(); }}>{t.another}</button>
         <Link className="bx-link" to="/builder/occasion?scn=newyear" onClick={() => track('box_greeting_click', {})}>{t.greet}</Link>
       </div>
     );
   }
   return (
     <div ref={top}>
+      {canGoBack && <button type="button" className="bx-back" onClick={toSent}>← {t.back}</button>}
       <h1>{t.guestTitle(box.name)}</h1><p className="bx-sub">{t.guestSub(box.name)}</p>
       <Chest count={box.letters} />
       <form onSubmit={submit} className="bx-paper">
         <div className="bx-ideas">{t.ideas.map(([label, start]) => (
           <button key={label} type="button" onClick={() => { setBody((v) => (v.trim() ? `${v.trimEnd()}\n${start}` : start).slice(0, 500)); area.current?.focus(); }}>{label}</button>))}</div>
         <textarea ref={area} value={body} onChange={(e) => setBody(e.target.value)} maxLength={500} rows={6} placeholder={t.bodyPh} aria-label={t.bodyPh} />
-        <span className="bx-len">{body.length}/500</span>
+        <span className="bx-len">{body.trim() && `${t.draftSaved} · `}{body.length}/500</span>
         <label className="bx-label" htmlFor="bx-from">{t.from}</label>
         <input id="bx-from" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={30} placeholder={t.fromPh} autoComplete="given-name" />
         <fieldset><legend className="bx-label">{t.chooseSeal}</legend>
@@ -414,7 +447,7 @@ function GuestView({ slug, box, t, lang }) {
         <button className="bx-btn" disabled={state === 'busy'}>{state === 'busy' ? t.sealing : t.seal}</button>
         <p className="bx-small">{t.cantEdit}</p>
       </form>
-      <Link className="bx-btn2" to={makeOwn} onClick={() => track('box_make_own_click', { place: 'write' })}>{t.makeOwn}</Link>
+      <Link className="bx-btn2" to={makeOwn} onClick={() => track('box_make_own_click', { place: 'write' })}>{hasOwn ? t.myBox : t.makeOwn}</Link>
     </div>
   );
 }
@@ -426,6 +459,7 @@ export function BoxPage() {
   const [lang, setLang] = useBoxLang(data.box?.lang);
   const t = BOX_TEXTS[lang];
   const synced = useRef(false);
+  const back = useBack(slug);
 
   const reload = useCallback(async () => {
     try {
@@ -447,7 +481,7 @@ export function BoxPage() {
   useEffect(() => { if (data.status === 'ok') track('box_view', { owner: data.owner, opened: data.box.opened }); }, [data.status, data.owner, data.box?.opened]);
 
   return (
-    <Page lang={lang} setLang={setLang}>
+    <Page lang={lang} setLang={setLang} back={back}>
       {data.status === 'loading' && <p className="bx-sub" role="status">{t.loading}</p>}
       {data.status === 'error' && <><p className="bx-sub" role="alert">{t.err.network}</p><button type="button" className="bx-btn" onClick={reload}>{t.retry}</button></>}
       {data.status === 'missing' && <><h1>{t.notFound}</h1><p className="bx-sub">{t.err.not_found}</p><Chest count={0} /><Link className="bx-btn" to="/box">{t.makeOwn}</Link></>}

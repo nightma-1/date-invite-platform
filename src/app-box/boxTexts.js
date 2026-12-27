@@ -47,6 +47,7 @@ export const BOX_TEXTS = {
     showStory: 'Поделиться в сторис', close: 'Закрыть', hide: 'Убрать письмо', report: 'Пожаловаться',
     hideAsk: 'Убрать это письмо? Вернуть его не получится.', yes: 'Да, убрать', no: 'Оставить',
     err: { empty_name: 'Напиши имя.', empty_body: 'Напиши хотя бы пару слов.', closed: 'Полночь наступила, письма больше не принимаются.', too_many: 'Слишком много подряд. Попробуй чуть позже.', not_found: 'Такой шкатулки нет. Проверь ссылку.', network: 'Нет связи. Текст на месте, попробуй ещё раз.' },
+    back: 'Назад', backToLetter: 'Назад к письму', draftSaved: 'Черновик сохранён', shareBusy: 'Готовим…',
     notFound: 'Шкатулка не нашлась', loading: 'Открываем…', retry: 'Попробовать ещё раз',
   },
   uz: {
@@ -90,6 +91,7 @@ export const BOX_TEXTS = {
     showStory: 'Storisda ulashish', close: 'Yopish', hide: 'Xatni olib tashlash', report: 'Shikoyat qilish',
     hideAsk: 'Bu xat olib tashlansinmi? Uni qaytarib bo‘lmaydi.', yes: 'Ha, olib tashlansin', no: 'Qolsin',
     err: { empty_name: 'Ismingizni yozing.', empty_body: 'Hech bo‘lmasa bir-ikki so‘z yozing.', closed: 'Yarim tun bo‘ldi, xatlar endi qabul qilinmaydi.', too_many: 'Ketma-ket juda ko‘p. Birozdan keyin urinib ko‘ring.', not_found: 'Bunday quticha yo‘q. Havolani tekshiring.', network: 'Aloqa yo‘q. Matn joyida, yana urinib ko‘ring.' },
+    back: 'Orqaga', backToLetter: 'Xatga qaytish', draftSaved: 'Qoralama saqlandi', shareBusy: 'Tayyorlanmoqda…',
     notFound: 'Quticha topilmadi', loading: 'Ochilmoqda…', retry: 'Yana urinib ko‘rish',
   },
 };
