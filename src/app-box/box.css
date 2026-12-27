@@ -73,3 +73,18 @@
 .bx-ask button{border:0;background:none;min-height:44px;padding:0 10px;color:#7A4A62;font:600 14px Onest,sans-serif;cursor:pointer}
 .bx-fire{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 @media(prefers-reduced-motion:reduce){.bx-snow,.bx-env,.bx-drop,.bx-letter>div{animation:none}.bx-drop{display:none}}
+/* окно «В сторис» */
+.bx-story{border:0;padding:0;background:none;color:var(--ink);width:min(440px,100vw);max-width:none;max-height:100dvh;margin:auto}
+.bx-story::backdrop{background:#060A1ed9}
+.bx-story>div{background:#121A3C;border:1px solid var(--line);border-radius:26px;padding:14px 20px 12px;margin:8px;animation:bx-in .3s ease-out}
+.bx-story header{display:flex;justify-content:space-between;align-items:center}.bx-story h2{margin:0}
+.bx-story header button{width:44px;height:44px;margin-right:-10px;border:0;background:none;color:var(--ink);font-size:30px;line-height:1;cursor:pointer}
+.bx-shot{height:min(42dvh,400px);aspect-ratio:9/16;margin:4px auto 12px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#0E1430;display:grid;place-items:center;text-align:center;color:var(--muted);font-size:14px}
+.bx-shot img{display:block;width:100%;height:100%;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+.bx-hold{text-align:center;color:var(--gold);font-weight:600;font-size:14.5px;margin:0 0 12px}
+.bx-copied{display:flex;align-items:center;gap:8px;background:#1F4A3E;border-radius:14px;padding:4px 4px 4px 14px;font-weight:600;font-size:15px}
+.bx-copied span{flex:1;min-width:0;overflow-wrap:anywhere}
+.bx-copied button{min-height:44px;border:0;border-radius:11px;padding:0 14px;background:#2E6655;color:#fff;font:600 14px Onest,sans-serif;cursor:pointer}
+.bx-story .bx-steps{margin:14px 0 16px;gap:8px}.bx-story .bx-steps li{color:var(--ink);font-size:15px;line-height:1.35}
+.bx-story .bx-steps li::before{width:28px;height:28px;font-size:13px}
+@media(prefers-reduced-motion:reduce){.bx-story>div{animation:none}}

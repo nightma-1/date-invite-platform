@@ -64,9 +64,10 @@ function wrap(ctx, text, maxWidth) {
   return [...lines, line];
 }
 
-/** Картинка 1080×1920. Верх и низ пустые: там интерфейс сторис. */
-export async function storyBlob({ title, sub, hint, count, opened }) {
-  await Promise.all(['400 90px "Yeseva One"', '700 44px Onest'].map((f) => document.fonts.load(f, title + sub + hint).catch(() => null)));
+/** Картинка 1080×1920. Верхние 250 и нижние 300 px пустые: там интерфейс сторис. */
+export async function storyBlob({ name, title, sub, note, hint, count, opened }) {
+  const all = [name, title, sub, note, hint, 'senti.uz'].join(' ');
+  await Promise.all(['400 90px "Yeseva One"', '700 44px Onest'].map((f) => document.fonts.load(f, all).catch(() => null)));
   const c = document.createElement('canvas');
   c.width = 1080; c.height = 1920;
   const x = c.getContext('2d');
@@ -79,23 +80,30 @@ export async function storyBlob({ title, sub, hint, count, opened }) {
     x.beginPath(); x.arc((i * 397) % 1080, (i * 761) % 1920, 1.5 + (i % 5) * 1.1, 0, 7); x.fill();
   }
   x.globalAlpha = 1; x.textAlign = 'center';
+  // Подбираем размер, чтобы текст влез в заданное число строк
+  const fit = (text, family, from, maxLines) => {
+    let size = from + 4; let lines;
+    do { size -= 4; x.font = `${family === 'Onest' ? 700 : 400} ${size}px "${family}", Georgia, serif`; lines = wrap(x, text, 920); }
+    while (size > 40 && (lines.length > maxLines || lines.some((l) => x.measureText(l).width > 930)));
+    return { size, lines };
+  };
+  x.fillStyle = '#F2C46B';
+  let f = fit(name, 'Onest', 60, 1);
+  x.fillText(f.lines[0], 540, 320);
   x.fillStyle = '#FFF6F3';
-  let size = 96;
-  let lines;
-  do { x.font = `400 ${size}px "Yeseva One", Georgia, serif`; lines = wrap(x, title, 900); size -= 6; }
-  while ((lines.length > 3 || lines.some((l) => x.measureText(l).width > 920)) && size > 48);
-  const step = size * 1.24;
-  let y = 330 + size;
-  lines.forEach((l) => { x.fillText(l, 540, y); y += step; });
-  x.drawImage(await loadSvg(chestSvg(Math.max(3, count), { locked: !opened })), 130, 660, 820, 683);
-  x.font = '700 46px Onest, sans-serif'; x.fillStyle = '#F2C46B';
-  y = 1430; wrap(x, sub, 860).forEach((l) => { x.fillText(l, 540, y); y += 62; });
+  f = fit(title, 'Yeseva One', 96, 2);
+  let y = 340 + f.size;
+  f.lines.forEach((l) => { x.fillText(l, 540, y); y += f.size * 1.2; });
+  x.drawImage(await loadSvg(chestSvg(Math.max(3, count), { locked: !opened })), 170, 610, 740, 617);
+  x.font = '700 46px Onest, sans-serif'; x.fillStyle = '#FFF6F3';
+  x.fillText(sub, 540, 1300, 940);
+  if (note) { x.font = '700 42px Onest, sans-serif'; x.fillStyle = '#F2C46B'; x.fillText(note, 540, 1366, 940); }
   if (hint) {
-    x.font = '700 40px Onest, sans-serif';
-    const w = x.measureText(hint).width + 100;
-    x.strokeStyle = 'rgba(255,246,243,.7)'; x.lineWidth = 3; x.setLineDash([14, 12]);
-    x.beginPath(); x.roundRect(540 - w / 2, y + 10, w, 96, 48); x.stroke(); x.setLineDash([]);
-    x.fillStyle = '#FFF6F3'; x.fillText(hint, 540, y + 72);
+    // Рамка под стикер «Ссылка»
+    x.strokeStyle = 'rgba(255,246,243,.75)'; x.lineWidth = 4; x.setLineDash([16, 13]);
+    x.beginPath(); x.roundRect(290, 1410, 500, 110, 55); x.stroke(); x.setLineDash([]);
+    x.font = '700 40px Onest, sans-serif'; x.fillStyle = '#FFF6F3'; x.fillText(hint, 540, 1479, 440);
   }
+  x.font = '700 44px Onest, sans-serif'; x.fillStyle = '#FFF6F3'; x.fillText('senti.uz', 540, 1592);
   return new Promise((resolve, reject) => { c.toBlob((b) => (b ? resolve(b) : reject(new Error('canvas'))), 'image/png'); });
 }
