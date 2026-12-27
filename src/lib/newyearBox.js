@@ -93,8 +93,8 @@ export async function syncTelegramBox() {
     return null;
   }
 }
-export const sendStoryToChat = (slug, key, lang) => boxApi({ action: 'box_story', slug, key, lang });
-export const storyImageUrl = (slug, lang, letters, opened) => `${window.location.origin}/api/og/image?box=${slug}&story=1&lang=${lang}&n=${letters}${opened ? '&o=1' : ''}`;
+export const sendStoryToChat = (slug, key, lang, guess) => boxApi({ action: 'box_story', slug, key, lang, guess });
+export const storyImageUrl = (slug, lang, letters, opened, guess) => `${window.location.origin}/api/og/image?box=${slug}&story=1&lang=${lang}&n=${letters}${opened ? '&o=1' : ''}${opened && guess ? `&g=${guess}` : ''}`;
 
 export const prepareShareCard = (slug, key, lang) => boxApi({ action: 'box_share', slug, key, lang });
 
@@ -114,6 +114,11 @@ export const readAuthor = () => readStore('localStorage', AUTHOR).name || '';
 export const saveAuthor = (name) => writeStore('localStorage', AUTHOR, { name: name.trim().slice(0, 30) });
 export const wasSent = (slug) => Boolean(readStore('sessionStorage', SENT)[slug]);
 export const markSent = (slug) => writeStore('sessionStorage', SENT, { ...readStore('sessionStorage', SENT), [slug]: 1 });
+
+// Что хозяин уже видел: последнее письмо и показанная полночь
+const SEEN = 'senti_ny_seen';
+export const readSeen = (slug) => readStore('localStorage', SEEN)[slug] || {};
+export const saveSeen = (slug, seen) => writeStore('localStorage', SEEN, { ...readStore('localStorage', SEEN), [slug]: { ...readSeen(slug), ...seen } });
 
 /** Mini App открыт кнопкой ?startapp=w-<slug> или newbox — ведём сразу туда */
 export function captureStartParam() {
@@ -147,4 +152,7 @@ export async function createBox({ name, lang, from }) {
 export const getBox = (slug) => call('ny_box_get', { p_slug: slug });
 export const getOwnerBox = (slug, key) => call('ny_box_owner', { p_slug: slug, p_key: key });
 export const writeLetter = (slug, { author, body, seal }) => call('ny_box_write', { p_slug: slug, p_author: author, p_body: body, p_seal: seal, p_visitor: getVisitorId() });
+export const guessAuthor = (slug, key, id, guess) => call('ny_box_guess', { p_slug: slug, p_key: key, p_id: id, p_guess: guess });
+/** Настоящее число писем на всём сайте; null, пока их меньше тысячи */
+export const getLettersTotal = () => call('ny_box_total', {}).catch(() => null);
 export const hideLetter = (slug, key, id, report) => call('ny_box_hide', { p_slug: slug, p_key: key, p_id: id, p_report: report });

@@ -71,11 +71,11 @@ export async function myBox(admin, tgId, local) {
   return data?.[0] ? { slug: data[0].slug, key: data[0].owner_key } : null;
 }
 
-export function storyMessage(box, langInput) {
+export function storyMessage(box, langInput, guess) {
   const uz = langInput === 'uz';
   const link = `${origin()}/b/${box.slug}`;
   const opened = Date.now() >= Date.parse(box.open_at);
-  const photo = `${origin()}/api/og/image?box=${box.slug}&story=1&lang=${uz ? 'uz' : 'ru'}&n=${box.letters}${opened ? '&o=1' : ''}`;
+  const photo = `${origin()}/api/og/image?box=${box.slug}&story=1&lang=${uz ? 'uz' : 'ru'}&n=${box.letters}${opened ? '&o=1' : ''}${opened && /^\d{1,3}-\d{1,3}-\d{1,6}$/.test(guess || '') ? `&g=${guess}` : ''}`;
   if (opened) return { photo, caption: uz ? 'Rasmni saqlab, storisga qo‘ying.' : 'Сохрани картинку и добавь в сторис.' };
   return {
     photo,
@@ -86,11 +86,11 @@ export function storyMessage(box, langInput) {
 }
 
 /** Прислать картинку для сторис в чат: из чата её можно сохранить на любом телефоне */
-export async function sendStory(admin, tgId, { slug, key, lang } = {}) {
+export async function sendStory(admin, tgId, { slug, key, lang, guess } = {}) {
   if (!validBox({ slug, key })) return { ok: false, status: 400 };
   const { data: box } = await admin.from('ny_boxes').select('slug, owner_key, letters, open_at').eq('slug', slug).maybeSingle();
   if (!box || !safeEqual(key, box.owner_key)) return { ok: false, status: 404 };
-  const m = storyMessage(box, lang);
+  const m = storyMessage(box, lang, guess);
   const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendPhoto`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ chat_id: tgId, photo: m.photo, caption: m.caption, parse_mode: 'HTML' }),

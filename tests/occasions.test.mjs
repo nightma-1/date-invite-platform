@@ -142,3 +142,21 @@ test('бот: приветствие про шкатулку до Нового �
   assert.equal(startMessage('ru', after).reply_markup.inline_keyboard.length, 2);
   assert.match(startMessage('uz', before).reply_markup.inline_keyboard[0][0].web_app.url, /\/box\?lang=uz&utm_source/);
 });
+
+test('шкатулка: рост и догадки', async () => {
+  const { levelOf, lettersToNext, isRightGuess, boxStats } = await import('../src/lib/boxLevels.js');
+  assert.deepEqual([0, 1, 2, 3, 5, 10, 19, 20, 500].map(levelOf), [0, 1, 1, 2, 3, 4, 4, 5, 5]);
+  assert.deepEqual([0, 1, 5, 20].map(lettersToNext), [1, 2, 5, 0]);
+  assert.ok(isRightGuess('аня', 'Аня Ли') && isRightGuess('Timur', 'Тимур') && isRightGuess('Семён ', 'семен') && isRightGuess('O‘tkir', 'Otkir'));
+  assert.ok(!isRightGuess('А', 'Аня') && !isRightGuess('', 'Аня') && !isRightGuess('Рустам', 'Тимур') && !isRightGuess('!!!', '❤️'));
+  assert.deepEqual(boxStats([{ words: 3, guess: 'Аня', author: 'Аня' }, { words: 2, guess: 'Q', author: 'W' }, { words: 1, author: 'E' }]), { letters: 3, words: 6, tried: 2, right: 1 });
+});
+
+test('шкатулка: рисунок каждого уровня и итог на картинке', async () => {
+  const { chestSvg } = await import('../src/app-box/boxArt.js');
+  const { storyMessage } = await import('../api/_lib/newyearBox.js');
+  assert.ok(!chestSvg(1).includes('bx-bulb') && chestSvg(3).includes('bx-bulb') && chestSvg(5).includes('bx-flake'));
+  assert.ok(!chestSvg(2, { level: 0 }).includes('undefined') && !chestSvg(25).includes('NaN'));
+  const box = { slug: 'abcd1234', letters: 4, open_at: '2020-01-01T00:00:00Z' };
+  assert.match(storyMessage(box, 'ru', '2-3-40').photo, /&o=1&g=2-3-40$/); assert.doesNotMatch(storyMessage(box, 'ru', '2-3-4&x=1').photo, /&g=/);
+});

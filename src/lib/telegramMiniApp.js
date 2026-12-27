@@ -111,6 +111,13 @@ export function showBackButton(onClick) {
   return () => { b.offClick(onClick); b.hide(); };
 }
 
+/** Вибрация: в Telegram — своя, в Android-браузере — обычная, иначе тишина */
+export function haptic(kind = 'light') {
+  try {
+    const h = webApp?.HapticFeedback;
+    if (h) { if (kind === 'success') h.notificationOccurred('success'); else h.impactOccurred(kind); } else navigator.vibrate?.(kind === 'heavy' ? 40 : 15);
+  } catch { /* без вибрации */ }
+}
 export const closeMiniApp = () => webApp?.close?.();
 
 export function initMiniApp() {

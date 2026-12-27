@@ -18,7 +18,7 @@ export default {
   landing: {
     bdayLink: 'Or wish someone a happy birthday',
     bdayPrice: '🎂 Birthday greeting — 25,000 sum',
-    box: { title: 'New Year letter box', text: 'Send your link to friends and they write you letters. All of them open on January 1 at 00:00. Free.', btn: 'Get my box' },
+    box: { title: 'New Year letter box', text: 'Send your link to friends and they write you letters. All of them open on January 1 at 00:00. Free.', btn: 'Get my box', total: '{{n}} letters written so far' },
     newsPillBox: '🎁 Free: New Year letter box',
     newsPill: '🎂 New: birthday greetings',
     giftQuestion: 'Not for you? Gift it to a friend who keeps putting it off',

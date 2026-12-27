@@ -20,6 +20,8 @@
 // шрифта, поэтому у каждого подмножества своё имя, а в fontFamily — список.
 // Латиница первой: в ней цифры и пунктуация, которых нет в кириллице.
 import { chestSvg } from '../../src/app-box/boxArt.js';
+import { BOX_TEXTS } from '../../src/app-box/boxTexts.js';
+import { levelOf } from '../../src/lib/boxLevels.js';
 
 export const OG_FONT_FILES = [
   ['comfortaa-latin-700-normal.woff', 700, 'ComfortaaLat'],
@@ -228,13 +230,14 @@ export function boxCard(box) {
 }
 
 /** Картинка шкатулки для сторис 1080×1920 (та же, что рисует сайт в boxArt.js). */
-export function boxStoryCard(box, langInput) {
+export function boxStoryCard(box, langInput, stats = null) {
   const uz = langInput === 'uz';
   const n = Number(box.letters) || 0;
   const m10 = n % 10; const m100 = n % 100;
   const word = m10 === 1 && m100 !== 11 ? 'письмо' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'письма' : 'писем';
   const t = box.opened
-    ? { title: uz ? `Menga ${n} ta xat yozishdi` : `Мне написали ${n} ${word}`, sub: uz ? 'Yangi 2027-yil muborak!' : 'С Новым 2027 годом!' }
+    ? { title: uz ? `Menga ${n} ta xat yozishdi` : `Мне написали ${n} ${word}`, sub: uz ? 'Yangi 2027-yil muborak!' : 'С Новым 2027 годом!',
+      note: stats ? BOX_TEXTS[uz ? 'uz' : 'ru'].storyGuess(stats) : null }
     : {
       title: uz ? 'Menga Yangi yil xati yozing' : 'Напиши мне новогоднее письмо',
       sub: uz ? '1-yanvar soat 00:00 da o‘qiyman' : 'Прочитаю ровно в 00:00 1 января',
@@ -242,7 +245,7 @@ export function boxStoryCard(box, langInput) {
       hint: uz ? 'havola shu yerda' : 'ссылка здесь',
     };
   const name = cleanName(box.name);
-  const svg = `data:image/svg+xml;base64,${Buffer.from(chestSvg(Math.max(3, n), { locked: !box.opened })).toString('base64')}`;
+  const svg = `data:image/svg+xml;base64,${Buffer.from(chestSvg(Math.max(3, n), { locked: !box.opened, level: levelOf(n) })).toString('base64')}`;
   const row = (style, text) => h('div', { justifyContent: 'center', textAlign: 'center', ...style }, text);
   const stars = [];
   for (let i = 0; i < 150; i += 1) {

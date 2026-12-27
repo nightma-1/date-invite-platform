@@ -20,6 +20,7 @@ import { listDefaultGifs, getCachedDefaultGifs, preloadMedia } from '../lib/medi
 import { LANDING_DEMO_KEY, getCachedSiteContent, loadSiteContent } from '../lib/siteContent.js';
 import { chestSvg } from '../app-box/boxArt.js';
 import { isBoxSeason } from '../lib/newyearSeason.js';
+import { getLettersTotal } from '../lib/newyearBox.js';
 import { track } from '../lib/analytics.js';
 import { supabase } from '../lib/supabaseClient.js';
 
@@ -257,6 +258,14 @@ function LandingStats() {
   );
 }
 
+/** Настоящий счётчик писем: база отдаёт число только от тысячи */
+function LettersTotal() {
+  const { t } = useTranslation();
+  const [n, setN] = useState(null);
+  useEffect(() => { getLettersTotal().then(setN); }, []);
+  return n ? <span style={{ display: 'block', marginTop: 10, color: '#F2C46B', fontWeight: 700 }}>{t('landing.box.total', { n: n.toLocaleString('ru-RU') })}</span> : null;
+}
+
 export default function Landing() {
   const { t } = useTranslation();
   const [openFaq, setOpenFaq] = useState(null);
@@ -398,6 +407,7 @@ export default function Landing() {
             <span style={{ flex: 1 }}>
               <b style={{ display: 'block', fontSize: 26, lineHeight: 1.2, marginBottom: 8 }}>{t('landing.box.title')}</b>
               <span style={{ display: 'block', fontSize: 16, lineHeight: 1.5, color: '#B9BFE0', maxWidth: 460 }}>{t('landing.box.text')}</span>
+              <LettersTotal />
             </span>
             <span style={{ background: '#F2C46B', color: '#2A1030', fontWeight: 700, fontSize: 16, borderRadius: 100, padding: '15px 26px', marginTop: 8 }}>{t('landing.box.btn')}</span>
           </Link>
