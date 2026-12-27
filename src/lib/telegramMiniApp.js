@@ -105,10 +105,14 @@ export const shareMessage = (id) => webApp.shareMessage(id);
 
 /** Кнопка «Назад» в шапке Telegram. Возвращает функцию, которая её убирает. */
 export function showBackButton(onClick) {
-  const b = window.Telegram?.WebApp?.BackButton;
-  if (!b || !isMiniApp()) return () => {};
-  b.onClick(onClick); b.show();
-  return () => { b.offClick(onClick); b.hide(); };
+  if (!isMiniApp()) return () => {};
+  let b = null; let tries = 0; let timer = null;
+  const attach = () => {
+    b = window.Telegram?.WebApp?.BackButton || null;
+    if (b) { b.onClick(onClick); b.show(); } else if (tries < 25) { tries += 1; timer = setTimeout(attach, 200); } // скрипт Telegram ещё грузится
+  };
+  attach();
+  return () => { clearTimeout(timer); if (b) { b.offClick(onClick); b.hide(); } };
 }
 
 /** Вибрация: в Telegram — своя, в Android-браузере — обычная, иначе тишина */

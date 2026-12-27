@@ -120,6 +120,21 @@ const SEEN = 'senti_ny_seen';
 export const readSeen = (slug) => readStore('localStorage', SEEN)[slug] || {};
 export const saveSeen = (slug, seen) => writeStore('localStorage', SEEN, { ...readStore('localStorage', SEEN), [slug]: { ...readSeen(slug), ...seen } });
 
+// Язык, который человек сам выбрал на странице шкатулки
+const LANG = 'senti_ny_lang';
+export const readBoxLang = () => readStore('localStorage', LANG).lang || null;
+export const saveBoxLang = (lang) => writeStore('localStorage', LANG, { lang });
+
+/** Шкатулка этого человека для главной: сначала из Telegram, иначе из браузера. null — ещё не завёл. */
+export async function getMyBox() {
+  await syncTelegramBox();
+  const slug = myLastBox();
+  if (!slug) return null;
+  const box = await getOwnerBox(slug, getBoxKey(slug));
+  if (!box) { forgetBox(slug); return null; }
+  return { slug, name: box.name, count: box.items.length, opened: box.opened };
+}
+
 /** Mini App открыт кнопкой ?startapp=w-<slug> или newbox — ведём сразу туда */
 export function captureStartParam() {
   try {

@@ -10,7 +10,7 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { useTranslation } from 'react-i18next';
 import { track } from '../lib/analytics.js';
 import { canShareMessage, closeMiniApp, getInitData, haptic, shareMessage, showBackButton, telegramFirstName, miniAppDownload, setMiniAppColors, shareToTelegram } from '../lib/telegramMiniApp.js';
-import { boxBotUrl, boxUrl, createBox, forgetBox, getBox, getBoxKey, getOwnerBox, getLettersTotal, guessAuthor, hideLetter, isBoxSeason, markSent, myLastBox, prepareShareCard, readAuthor, readDraft, readSeen, saveAuthor, saveDraft, saveSeen, sendStoryToChat, storyImageUrl, syncTelegramBox, wasSent, writeLetter } from '../lib/newyearBox.js';
+import { boxBotUrl, boxUrl, createBox, forgetBox, getBox, getBoxKey, getOwnerBox, getLettersTotal, guessAuthor, hideLetter, isBoxSeason, markSent, myLastBox, prepareShareCard, readAuthor, readBoxLang, saveBoxLang, readDraft, readSeen, saveAuthor, saveDraft, saveSeen, sendStoryToChat, storyImageUrl, syncTelegramBox, wasSent, writeLetter } from '../lib/newyearBox.js';
 import { BOX_TEXTS } from './boxTexts.js';
 import { boxStats, isRightGuess, LEVELS, levelOf, lettersToNext } from '../lib/boxLevels.js';
 import { demoBox } from './boxDemo.js';
@@ -27,10 +27,12 @@ function useBack(slug) {
   return FROM_RE.test(from || '') && from !== slug ? from : null;
 }
 
-function Page({ lang, setLang, back, children }) {
+/** back — письмо друга, из которого пришли; home — есть путь на главную Senti */
+function Page({ lang, setLang, back, home = true, children }) {
   const navigate = useNavigate();
   const t = BOX_TEXTS[lang];
-  useEffect(() => (back ? showBackButton(() => navigate(`/b/${back}`)) : undefined), [back, navigate]);
+  const to = back ? `/b/${back}` : home ? '/' : null;
+  useEffect(() => (to ? showBackButton(() => navigate(to)) : undefined), [to, navigate]);
   useEffect(() => { setMiniAppColors('#1B2558', '#0E1430'); return () => setMiniAppColors(); }, []);
   return (
     <div className="bx" lang={lang}>
@@ -42,7 +44,7 @@ function Page({ lang, setLang, back, children }) {
           {['ru', 'uz'].map((l) => <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)}>{l.toUpperCase()}</button>)}
         </div>
       </header>
-      <main className="bx-main">{back && <Link className="bx-back" to={`/b/${back}`}>← {t.backToLetter}</Link>}{children}</main>
+      <main className="bx-main">{to && <Link className="bx-back" to={to}>← {back ? t.backToLetter : t.home}</Link>}{children}</main>
     </div>
   );
 }
@@ -264,9 +266,11 @@ function CreateForm({ t, lang, from, defaultName }) {
 
 function useBoxLang(initial) {
   const { i18n } = useTranslation();
+  const [params] = useSearchParams();
   const [chosen, setChosen] = useState(null);
-  const lang = chosen || initial || ((i18n.resolvedLanguage || 'ru').startsWith('uz') ? 'uz' : 'ru');
-  return [lang, setChosen];
+  const fromUrl = ['ru', 'uz'].includes(params.get('lang')) ? params.get('lang') : null;
+  const lang = chosen || fromUrl || readBoxLang() || initial || ((i18n.resolvedLanguage || 'ru').startsWith('uz') ? 'uz' : 'ru');
+  return [lang, (l) => { saveBoxLang(l); setChosen(l); }];
 }
 
 function SeasonOver({ t }) {
@@ -286,7 +290,7 @@ export function BoxCreatePage() {
 function CreatePage({ params }) {
   const [total, setTotal] = useState(null);
   useEffect(() => { getLettersTotal().then(setTotal); }, []);
-  const [lang, setLang] = useBoxLang(['ru', 'uz'].includes(params.get('lang')) ? params.get('lang') : null);
+  const [lang, setLang] = useBoxLang(null);
   const t = BOX_TEXTS[lang];
   const wantNew = params.has('new');
   const back = useBack(null);
@@ -631,7 +635,7 @@ export function BoxPage() {
   useEffect(() => { if (data.status === 'ok') track('box_view', { owner: data.owner, opened: data.box.opened }); }, [data.status, data.owner, data.box?.opened]);
 
   return (
-    <Page lang={lang} setLang={setLang} back={back}>
+    <Page lang={lang} setLang={setLang} back={back} home={data.status === 'missing' || Boolean(data.owner)}>
       {data.status === 'loading' && <p className="bx-sub" role="status">{t.loading}</p>}
       {data.status === 'error' && <><p className="bx-sub" role="alert">{t.err.network}</p><button type="button" className="bx-btn" onClick={reload}>{t.retry}</button></>}
       {data.status === 'missing' && <><h1>{t.notFound}</h1><p className="bx-sub">{t.err.not_found}</p><Chest count={0} /><Link className="bx-btn" to="/box">{t.makeOwn}</Link></>}
