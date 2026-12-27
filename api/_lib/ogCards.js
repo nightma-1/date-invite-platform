@@ -19,6 +19,8 @@
 // satori не ищет недостающие символы в других файлах с тем же именем
 // шрифта, поэтому у каждого подмножества своё имя, а в fontFamily — список.
 // Латиница первой: в ней цифры и пунктуация, которых нет в кириллице.
+import { chestSvg } from '../../src/app-box/boxArt.js';
+
 export const OG_FONT_FILES = [
   ['comfortaa-latin-700-normal.woff', 700, 'ComfortaaLat'],
   ['comfortaa-cyrillic-700-normal.woff', 700, 'ComfortaaCyr'],
@@ -222,6 +224,44 @@ export function boxCard(box) {
       h('div', { marginTop: 34, background: '#F2C46B', color: '#2A1030', fontSize: 32, fontWeight: 700, padding: '16px 40px', borderRadius: 100 }, t.cta),
     ),
     h('div', { width: 370, justifyContent: 'center', alignItems: 'center', transform: 'rotate(-6deg)' }, envelope(p, 340)),
+  );
+}
+
+/** Картинка шкатулки для сторис 1080×1920 (та же, что рисует сайт в boxArt.js). */
+export function boxStoryCard(box, langInput) {
+  const uz = langInput === 'uz';
+  const n = Number(box.letters) || 0;
+  const m10 = n % 10; const m100 = n % 100;
+  const word = m10 === 1 && m100 !== 11 ? 'письмо' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'письма' : 'писем';
+  const t = box.opened
+    ? { title: uz ? `Menga ${n} ta xat yozishdi` : `Мне написали ${n} ${word}`, sub: uz ? 'Yangi 2027-yil muborak!' : 'С Новым 2027 годом!' }
+    : {
+      title: uz ? 'Menga Yangi yil xati yozing' : 'Напиши мне новогоднее письмо',
+      sub: uz ? '1-yanvar soat 00:00 da o‘qiyman' : 'Прочитаю ровно в 00:00 1 января',
+      note: uz ? (n ? `Ichida ${n} ta xat bor` : 'Birinchi xatni siz yozing') : (n ? `Уже ${n} ${word} внутри` : 'Напиши первое'),
+      hint: uz ? 'havola shu yerda' : 'ссылка здесь',
+    };
+  const name = cleanName(box.name);
+  const svg = `data:image/svg+xml;base64,${Buffer.from(chestSvg(Math.max(3, n), { locked: !box.opened })).toString('base64')}`;
+  const row = (style, text) => h('div', { justifyContent: 'center', textAlign: 'center', ...style }, text);
+  const stars = [];
+  for (let i = 0; i < 150; i += 1) {
+    const left = (i * 397) % 1080; const top = (i * 761) % 1920; const size = 3 + (i % 5) * 2.2;
+    if (left > 70 && left < 1010 && ((top > 240 && top < 610) || (top > 1240 && top < 1620))) continue; // под текстом пусто
+    stars.push(h('div', { position: 'absolute', left, top, width: size, height: size, borderRadius: 20, background: i % 9 ? '#FFFFFF' : '#F2C46B', opacity: 0.25 + ((i * 37) % 60) / 100 }));
+  }
+  return h('div', {
+    width: 1080, height: 1920, position: 'relative', overflow: 'hidden', flexDirection: 'column', alignItems: 'center', fontFamily: FONT, fontWeight: 700,
+    background: 'linear-gradient(180deg, #2B3A84 0%, #0E1430 45%, #3A1640 100%)', color: '#FFF6F3', padding: '255px 60px 0',
+  },
+    ...stars,
+    row({ fontSize: name.length > 18 ? 46 : 60, color: '#F2C46B' }, name),
+    row({ fontSize: 80, lineHeight: 1.18, marginTop: 14, width: 940, height: 230, alignItems: 'center' }, t.title),
+    { type: 'img', props: { src: svg, width: 740, height: 617, style: { marginTop: 10 } } },
+    row({ fontSize: 44, marginTop: 34 }, t.sub),
+    t.note ? row({ fontSize: 40, color: '#F2C46B', marginTop: 10 }, t.note) : null,
+    t.hint ? row({ fontSize: 38, marginTop: 26, width: 500, height: 110, alignItems: 'center', border: '4px dashed rgba(255,246,243,.75)', borderRadius: 60 }, t.hint) : null,
+    row({ fontSize: 42, marginTop: 34 }, 'senti.uz'),
   );
 }
 

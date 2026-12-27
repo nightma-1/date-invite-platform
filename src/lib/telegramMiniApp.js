@@ -17,6 +17,8 @@ import { supabase } from './supabaseClient.js';
 
 const FLAG = 'senti_miniapp';
 let webApp = null;
+let initDataRaw = '';
+let colors = { header: '#ffffff', bg: '#ffffff' };
 
 export function isMiniApp() {
   try {
@@ -71,9 +73,33 @@ export function miniAppLogin() {
   return loginPromise;
 }
 
+/** Подпись Telegram: по ней сервер узнаёт человека. Вне Mini App — пустая строка. */
+export const getInitData = () => initDataRaw || (isMiniApp() ? window.Telegram?.WebApp?.initData || '' : '');
+
+function paint() {
+  try {
+    webApp?.setHeaderColor?.(colors.header);
+    webApp?.setBackgroundColor?.(colors.bg);
+    webApp?.setBottomBarColor?.(colors.bg);
+  } catch { /* старый Telegram */ }
+}
+/** Цвет шапки и фона окна под страницу; без аргументов — обычный белый */
+export function setMiniAppColors(header = '#ffffff', bg = '#ffffff') {
+  colors = { header, bg };
+  paint();
+}
+
+/** Штатное сохранение файла в Telegram 8.0+. false — здесь не поддерживается. */
+export function miniAppDownload(url, fileName) {
+  if (!webApp?.isVersionAtLeast?.('8.0') || !webApp.downloadFile) return false;
+  try { webApp.downloadFile({ url, file_name: fileName }); return true; } catch { return false; }
+}
+export const closeMiniApp = () => webApp?.close?.();
+
 export function initMiniApp() {
   if (!isMiniApp()) return;
-  loginPromise = autoLogin(readInitData());
+  initDataRaw = readInitData();
+  loginPromise = autoLogin(initDataRaw);
   const script = document.createElement('script');
   script.src = 'https://telegram.org/js/telegram-web-app.js';
   script.async = true;
@@ -83,8 +109,7 @@ export function initMiniApp() {
       if (!webApp) return;
       webApp.ready();
       webApp.expand();
-      webApp.setHeaderColor?.('#ffffff');
-      webApp.setBackgroundColor?.('#ffffff');
+      paint();
       webApp.disableVerticalSwipes?.(); // свайп вниз в конструкторе не должен закрывать приложение
       track('miniapp_open', { platform: webApp.platform || null });
     } catch { /* без Telegram-обвязки сайт работает как обычно */ }

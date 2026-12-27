@@ -6,11 +6,11 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { track } from '../lib/analytics.js';
-import { isMiniApp, shareToTelegram } from '../lib/telegramMiniApp.js';
-import { boxBotUrl, boxUrl, createBox, getBox, getBoxKey, getOwnerBox, hideLetter, isBoxSeason, myLastBox, writeLetter } from '../lib/newyearBox.js';
+import { closeMiniApp, getInitData, miniAppDownload, setMiniAppColors, shareToTelegram } from '../lib/telegramMiniApp.js';
+import { boxBotUrl, boxUrl, createBox, forgetBox, getBox, getBoxKey, getOwnerBox, hideLetter, isBoxSeason, myLastBox, sendStoryToChat, storyImageUrl, syncTelegramBox, writeLetter } from '../lib/newyearBox.js';
 import { BOX_TEXTS } from './boxTexts.js';
 import { SEALS, chestSvg, storyBlob } from './boxArt.js';
 import './box.css';
@@ -18,6 +18,7 @@ import './box.css';
 const FONTS = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Yeseva+One&display=swap';
 
 function Page({ lang, setLang, children }) {
+  useEffect(() => { setMiniAppColors('#1B2558', '#0E1430'); return () => setMiniAppColors(); }, []);
   return (
     <div className="bx" lang={lang}>
       <link rel="stylesheet" href={FONTS} />
@@ -97,20 +98,24 @@ async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
-// Внутри Telegram и Instagram скачать файл нельзя: там картинку сохраняют долгим нажатием
-const inAppBrowser = () => isMiniApp() || /Instagram|FBAN|FBAV/.test(navigator.userAgent);
+// Внутри Telegram и Instagram обычное скачивание открывает картинку на весь
+// экран без пути назад, поэтому там свои способы: чат с ботом и ссылка на файл.
+const inApp = () => (getInitData() ? 'telegram' : /Instagram|FBAN|FBAV/.test(navigator.userAgent) ? 'instagram' : null);
 
 /** Окно «В сторис»: картинка, скопированная ссылка и три шага. */
-function StoryDialog({ slug, boxKey, name, t, count, opened, copied, onClose }) {
+function StoryDialog({ slug, boxKey, name, t, lang, count, opened, copied, onClose }) {
   const ref = useRef(null);
   const [art, setArt] = useState({ status: 'busy' });
   const [linkOk, setLinkOk] = useState(copied);
   const [note, setNote] = useState('');
   const url = boxUrl(slug);
-  const inApp = inAppBrowser();
+  const [app] = useState(inApp);
+  const [chat, setChat] = useState('');
+  const remote = storyImageUrl(slug, lang, count, opened);
   useEffect(() => { ref.current?.showModal(); }, []);
   useEffect(() => { setLinkOk(copied); }, [copied]);
   useEffect(() => {
+    if (app) { setArt({ status: 'ok', src: remote }); return undefined; }
     let live = true;
     setArt({ status: 'busy' });
     storyBlob(opened
@@ -126,9 +131,9 @@ function StoryDialog({ slug, boxKey, name, t, count, opened, copied, onClose }) 
       .then((a) => { if (live) setArt(a); })
       .catch((e) => { console.error('box: story image failed', e); if (live) setArt({ status: 'fail' }); });
     return () => { live = false; };
-  }, [t, name, count, opened]);
+  }, [t, name, count, opened, app, remote]);
 
-  const canShare = Boolean(art.file && navigator.canShare?.({ files: [art.file] }));
+  const canShare = Boolean(!app && art.file && navigator.canShare?.({ files: [art.file] }));
   async function share() {
     track('box_story', { how: 'share' });
     try { await navigator.share({ files: [art.file] }); } catch (e) { if (e?.name !== 'AbortError') save(); }
@@ -140,36 +145,44 @@ function StoryDialog({ slug, boxKey, name, t, count, opened, copied, onClose }) 
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     setNote(t.saved);
   }
-  function openBrowser(e) {
-    track('box_story', { how: 'browser' });
-    const link = `${url}?k=${boxKey}`;
-    if (window.Telegram?.WebApp?.openLink) { e.preventDefault(); window.Telegram.WebApp.openLink(link); }
+  async function toChat() {
+    track('box_story', { how: 'chat' });
+    setChat('busy');
+    try { await sendStoryToChat(slug, boxKey, lang); setChat('done'); } catch (e) { console.error('box: story to chat failed', e); setChat('fail'); }
+  }
+  function saveInTelegram() {
+    track('box_story', { how: 'tg_download' });
+    if (!miniAppDownload(`${remote}&dl=1`, 'senti-box.png')) toChat();
   }
   return (
     <dialog ref={ref} className="bx-story" aria-labelledby="bx-story-h" onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}>
       <div>
         <header><h2 id="bx-story-h">{t.storyHead}</h2><button type="button" aria-label={t.close} onClick={() => ref.current.close()}>×</button></header>
         <div className="bx-shot">
-          {art.status === 'ok' ? <img src={art.src} alt={`${name}. ${opened ? t.storyDone(count) : t.storyTitle}`} /> : <p role="status">{art.status === 'busy' ? t.preparing : t.storyFail}</p>}
+          {art.status === 'ok' ? <img src={art.src} onError={() => setArt({ status: 'fail' })} alt={`${name}. ${opened ? t.storyDone(count) : t.storyTitle}`} /> : <p role="status">{art.status === 'busy' ? t.preparing : t.storyFail}</p>}
         </div>
-        {inApp && art.status === 'ok' && <p className="bx-hold">{t.storyHold}</p>}
+        {app === 'instagram' && art.status === 'ok' && <p className="bx-hold">{t.storyHold}</p>}
         {!opened && (
           <div className="bx-copied">
             <span>{linkOk ? `✓ ${t.linkCopied}` : url.replace(/^https?:\/\//, '')}</span>
             <button type="button" onClick={async () => setLinkOk(await copyText(url))}>{t.copyAgain}</button>
           </div>
         )}
-        <ol className="bx-steps">{(opened ? t.storyStepsOpened : t.storySteps).map((s) => <li key={s}>{s}</li>)}</ol>
+        <ol className="bx-steps">{(opened ? t.storyStepsOpened : app === 'telegram' ? t.storyStepsChat : t.storySteps).map((s) => <li key={s}>{s}</li>)}</ol>
         {canShare && <button type="button" className="bx-btn" onClick={share}>{t.storyShare}</button>}
-        {art.status === 'ok' && !inApp && <button type="button" className={canShare ? 'bx-btn2' : 'bx-btn'} onClick={save}>{t.storySave}</button>}
-        {inApp && <a className="bx-btn2" href={`${url}?k=${boxKey}`} target="_blank" rel="noreferrer" onClick={openBrowser}>{t.storyBrowser}</a>}
-        <p className="bx-note" role="status">{note}</p>
+        {art.status === 'ok' && !app && <button type="button" className={canShare ? 'bx-btn2' : 'bx-btn'} onClick={save}>{t.storySave}</button>}
+        {app === 'telegram' && (chat === 'done'
+          ? <button type="button" className="bx-btn" onClick={closeMiniApp}>{t.storyChatOpen}</button>
+          : <button type="button" className="bx-btn" disabled={chat === 'busy'} onClick={toChat}>{chat === 'busy' ? t.storyChatBusy : t.storyChat}</button>)}
+        {app === 'telegram' && <button type="button" className="bx-btn2" onClick={saveInTelegram}>{t.storySave}</button>}
+        {app === 'instagram' && <a className="bx-btn" href={remote} target="_blank" rel="noreferrer">{t.storyOpen}</a>}
+        <p className="bx-note" role="status">{chat === 'done' ? t.storyChatDone : chat === 'fail' ? t.storyChatFail : note}</p>
       </div>
     </dialog>
   );
 }
 
-function Share({ slug, boxKey, name, t, count, opened }) {
+function Share({ slug, boxKey, name, t, lang, count, opened }) {
   const [note, setNote] = useState('');
   const [story, setStory] = useState(null);
   const url = boxUrl(slug);
@@ -180,7 +193,7 @@ function Share({ slug, boxKey, name, t, count, opened }) {
     const copied = await copying;
     setStory((v) => (v ? { copied } : v));
   }
-  const dialog = story && <StoryDialog slug={slug} boxKey={boxKey} name={name} t={t} count={count} opened={opened} copied={story.copied} onClose={() => setStory(null)} />;
+  const dialog = story && <StoryDialog slug={slug} boxKey={boxKey} name={name} t={t} lang={lang} count={count} opened={opened} copied={story.copied} onClose={() => setStory(null)} />;
   if (opened) return <><button type="button" className="bx-btn" onClick={openStory}>{t.showStory}</button>{dialog}</>;
   return (
     <div className="bx-share">
@@ -195,9 +208,9 @@ function Share({ slug, boxKey, name, t, count, opened }) {
   );
 }
 
-function CreateForm({ t, lang, from }) {
+function CreateForm({ t, lang, from, defaultName }) {
   const navigate = useNavigate();
-  const [name, setName] = useState('');
+  const [name, setName] = useState(defaultName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit(e) {
@@ -241,14 +254,23 @@ export function BoxCreatePage() {
   const [params] = useSearchParams();
   const [lang, setLang] = useBoxLang(['ru', 'uz'].includes(params.get('lang')) ? params.get('lang') : null);
   const t = BOX_TEXTS[lang];
-  const mine = myLastBox();
+  const wantNew = params.has('new');
+  const [found, setFound] = useState(() => ({ ready: !getInitData(), slug: myLastBox(), name: '' }));
+  useEffect(() => {
+    if (found.ready) return;
+    syncTelegramBox().then((r) => setFound({ ready: true, slug: r?.box?.slug || myLastBox(), name: r?.name || '' }));
+  }, [found.ready]);
+  const mine = found.slug;
+  // Шкатулка уже есть — открываем её, а не спрашиваем имя заново
+  if (mine && found.ready && !wantNew) return <Navigate to={`/b/${mine}`} replace />;
+  if (!found.ready) return <Page lang={lang} setLang={setLang}><p className="bx-sub" role="status">{t.loading}</p></Page>;
   if (!isBoxSeason()) return <Page lang={lang} setLang={setLang}><SeasonOver t={t} />{mine && <Link className="bx-btn2" to={`/b/${mine}`}>{t.myBox}</Link>}</Page>;
   return (
     <Page lang={lang} setLang={setLang}>
       <h1>{t.newTitle}</h1>
       <p className="bx-sub">{t.newSub}</p>
       <Chest count={3} />
-      <CreateForm t={t} lang={lang} from={params.get('from')} />
+      <CreateForm t={t} lang={lang} from={params.get('from')} defaultName={wantNew ? '' : found.name} />
       {mine && <Link className="bx-btn2" to={`/b/${mine}`}>{t.myBox}</Link>}
       <ol className="bx-steps">{t.steps.map((s) => <li key={s}>{s}</li>)}</ol>
     </Page>
@@ -279,7 +301,7 @@ function LetterDialog({ item, t, onClose, onHide }) {
   );
 }
 
-function OwnerView({ slug, boxKey, box, reload, t }) {
+function OwnerView({ slug, boxKey, box, reload, t, lang }) {
   const offset = useMemo(() => Date.parse(box.now) - Date.now(), [box.now]);
   const [reading, setReading] = useState(null);
   const [read, setRead] = useState(() => new Set());
@@ -304,7 +326,7 @@ function OwnerView({ slug, boxKey, box, reload, t }) {
               <span aria-hidden="true">{SEALS[l.seal]}</span><b>{l.author}</b></button></li>
           ))}
         </ul>
-        {box.items.length > 0 && <Share slug={slug} boxKey={boxKey} name={box.name} t={t} count={box.letters} opened />}
+        {box.items.length > 0 && <Share slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={box.letters} opened />}
         <Link className="bx-btn2" to="/builder/occasion?scn=newyear">{t.greet}</Link>
         {item && <LetterDialog item={item} t={t} onClose={() => setReading(null)} onHide={async (id, report) => { await hideLetter(slug, boxKey, id, report).catch(() => null); setReading(null); reload(); }} />}
       </>
@@ -316,7 +338,7 @@ function OwnerView({ slug, boxKey, box, reload, t }) {
       <p className="bx-sub" aria-live="polite">{box.letters ? t.ownerCount(box.letters) : t.ownerEmpty}</p>
       <Chest count={box.letters} />
       <Countdown openAt={Date.parse(box.open_at)} offset={offset} t={t} onDone={() => setTimeout(reload, 600)} />
-      <Share slug={slug} boxKey={boxKey} name={box.name} t={t} count={box.letters} />
+      <Share slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={box.letters} />
       {box.telegram ? <p className="bx-small">{t.tgOn}</p> : (
         <section className="bx-card">
           <h2>{t.tgTitle}</h2><p>{t.tgText}</p>
@@ -330,6 +352,7 @@ function OwnerView({ slug, boxKey, box, reload, t }) {
           <p className="bx-small">{t.hintsNote}</p>
         </section>
       )}
+      <Link className="bx-link" to="/box?new=1">{t.more}</Link>
     </>
   );
 }
@@ -402,12 +425,19 @@ export function BoxPage() {
   const [data, setData] = useState({ status: 'loading' });
   const [lang, setLang] = useBoxLang(data.box?.lang);
   const t = BOX_TEXTS[lang];
+  const synced = useRef(false);
 
   const reload = useCallback(async () => {
     try {
       const own = boxKey ? await getOwnerBox(slug, boxKey) : null;
       const box = own || await getBox(slug);
+      if (!box) forgetBox(slug);
       setData(box ? { status: 'ok', box, owner: Boolean(own) } : { status: 'missing' });
+      // В Telegram шкатулка сохраняется сама, без кнопки
+      if (own && !own.telegram && !synced.current && getInitData()) {
+        synced.current = true;
+        if (await syncTelegramBox()) { const again = await getOwnerBox(slug, boxKey); if (again) setData({ status: 'ok', box: again, owner: true }); }
+      }
     } catch (e) {
       console.error('box: load failed', e);
       setData((d) => (d.status === 'ok' ? d : { status: 'error' }));
@@ -422,7 +452,7 @@ export function BoxPage() {
       {data.status === 'error' && <><p className="bx-sub" role="alert">{t.err.network}</p><button type="button" className="bx-btn" onClick={reload}>{t.retry}</button></>}
       {data.status === 'missing' && <><h1>{t.notFound}</h1><p className="bx-sub">{t.err.not_found}</p><Chest count={0} /><Link className="bx-btn" to="/box">{t.makeOwn}</Link></>}
       {data.status === 'ok' && (data.owner
-        ? <OwnerView slug={slug} boxKey={boxKey} box={data.box} reload={reload} t={t} />
+        ? <OwnerView slug={slug} boxKey={boxKey} box={data.box} reload={reload} t={t} lang={lang} />
         : <GuestView key={slug} slug={slug} box={data.box} t={t} lang={lang} />)}
     </Page>
   );

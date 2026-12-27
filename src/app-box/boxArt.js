@@ -75,9 +75,11 @@ export async function storyBlob({ name, title, sub, note, hint, count, opened })
   bg.addColorStop(0, '#2B3A84'); bg.addColorStop(0.45, '#0E1430'); bg.addColorStop(1, '#3A1640');
   x.fillStyle = bg; x.fillRect(0, 0, 1080, 1920);
   for (let i = 0; i < 150; i += 1) {
+    const sx = (i * 397) % 1080; const sy = (i * 761) % 1920;
+    if (sx > 70 && sx < 1010 && ((sy > 240 && sy < 610) || (sy > 1240 && sy < 1620))) continue; // под текстом пусто
     x.globalAlpha = 0.25 + ((i * 37) % 60) / 100;
     x.fillStyle = i % 9 ? '#fff' : '#F2C46B';
-    x.beginPath(); x.arc((i * 397) % 1080, (i * 761) % 1920, 1.5 + (i % 5) * 1.1, 0, 7); x.fill();
+    x.beginPath(); x.arc(sx, sy, 1.5 + (i % 5) * 1.1, 0, 7); x.fill();
   }
   x.globalAlpha = 1; x.textAlign = 'center';
   // Подбираем размер, чтобы текст влез в заданное число строк
