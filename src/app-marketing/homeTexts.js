@@ -2,7 +2,7 @@
 export const HOME_TEXTS = {
   ru: {
     mine: 'Моё', title: 'Что хочешь сделать?', sub: 'Скажи это близкому человеку так, чтобы запомнилось. Всё отправляется одной ссылкой.', free: 'Бесплатно', from: (p) => `${p} сум`,
-    date: ['Позвать на свидание', 'Твой вопрос, картинка и кнопка «Нет», которая убегает.'],
+    date: ['Позвать на свидание', 'Или на прогулку, в кино, на кофе. Кнопка «Нет» убегает.'],
     congrats: ['Поздравить', 'Торт со свечами, салют с именем или письма от всех друзей.'],
     letters: ['Собрать письма', 'Друзья напишут тебе, а откроется всё в праздник ровно в 00:00.'], lettersNow: 'Сейчас: новогодняя шкатулка',
     myBox: 'Моя шкатулка', myBoxN: (n) => `писем: ${n}`,
@@ -18,7 +18,7 @@ export const HOME_TEXTS = {
   },
   uz: {
     mine: 'Mening narsalarim', title: 'Nima qilmoqchisiz?', sub: 'Yaqin insoningizga esda qoladigan qilib ayting. Hammasi bitta havola bilan yuboriladi.', free: 'Bepul', from: (p) => `${p} so‘m`,
-    date: ['Uchrashuvga taklif qilish', 'Savolingiz, rasm va qochib ketadigan «Yo‘q» tugmasi.'],
+    date: ['Uchrashuvga taklif qilish', 'Yoki sayrga, kinoga, qahvaga. «Yo‘q» tugmasi qochib ketadi.'],
     congrats: ['Tabriklash', 'Shamli tort, ismli salyut yoki hamma do‘stlardan xatlar.'],
     letters: ['Xat yig‘ish', 'Do‘stlar sizga yozadi, hammasi bayramda aynan soat 00:00 da ochiladi.'], lettersNow: 'Hozir: Yangi yil qutichasi',
     myBox: 'Mening quticham', myBoxN: (n) => `${n} ta xat`,
@@ -34,7 +34,7 @@ export const HOME_TEXTS = {
   },
   en: {
     mine: 'My stuff', title: 'What would you like to do?', sub: 'Say it to someone close in a way they will remember. It all goes out as one link.', free: 'Free', from: (p) => `${p} sum`,
-    date: ['Ask someone on a date', 'Your question, a picture and a “No” button that runs away.'],
+    date: ['Ask someone on a date', 'Or for a walk, a movie, a coffee. The “No” button runs away.'],
     congrats: ['Congratulate', 'A cake with candles, fireworks with their name, or letters from every friend.'],
     letters: ['Collect letters', 'Friends write to you, and everything opens on the day at exactly 00:00.'], lettersNow: 'Now: the New Year box',
     myBox: 'My letter box', myBoxN: (n) => `letters: ${n}`,
