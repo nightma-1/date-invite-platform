@@ -7,6 +7,7 @@ import { createContext, useContext, useEffect, useMemo, useReducer } from 'react
 import { supabase } from '../lib/supabaseClient.js';
 import { isEditLocked } from '../lib/editWindow.js';
 import { listDefaultGifs } from '../lib/mediaLibrary.js';
+import { getToName } from '../lib/toName.js';
 import i18n from '../i18n/index.js';
 import { useTranslation } from 'react-i18next';
 import { buildDefaultConfigs, localizeSteps, normalizeLang, invitationLang, applyReplyTexts, REPLY_KINDS } from './defaultContent.js';
@@ -40,6 +41,8 @@ function currentUiLang() {
 function initialDraft(draftId, initialTemplateId, replyTo = null, replyKind = 'card') {
   const templateId = initialTemplateId || 'romantic';
   const steps = buildDefaultSteps(currentUiLang());
+  // Имя, вписанное на главной; у ответов имя приходит из исходного приглашения
+  if (!replyTo) steps[0].configuration_json = { ...steps[0].configuration_json, recipientName: getToName() };
   const kind = REPLY_KINDS.includes(replyKind) ? replyKind : 'card';
   return {
     draftId, templateId, mood: templateId, cardShape: 'polaroid', activeStepIndex: 0,

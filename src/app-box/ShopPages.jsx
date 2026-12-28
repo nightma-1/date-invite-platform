@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { takeToName } from '../lib/toName.js';
 import { track } from '../lib/analytics.js';
 import { supabase } from '../lib/supabaseClient.js';
 import { BOX_PRICES, isBoxDate } from '../lib/boxShop.js';
@@ -23,7 +24,7 @@ const readDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT) ||
 
 export function SurprisePage() {
   const [lang, setLang] = useBoxLang(null); const t = SHOP_TEXTS[lang];
-  const [form, setForm] = useState(() => ({ name: '', date: '', host: readAuthor(), ...readDraft() }));
+  const [form, setForm] = useState(() => { const d = readDraft(); return { date: '', host: readAuthor(), ...d, name: d.step === 'pay' ? d.name : takeToName('surprise', d.name || '') }; });
   const [error, setError] = useState('');
   // вход через Telegram уводит со страницы: заполненное возвращаем
   useEffect(() => { try { localStorage.setItem(DRAFT, JSON.stringify(form)); } catch { /* без черновика */ } }, [form]);

@@ -94,7 +94,7 @@ export default function PartnerPanel() {
   }
 
   if (!session) {
-    return wrap(<AuthGate onAuthenticated={() => {}} />);
+    return wrap(<div className="flex justify-center"><AuthGate onAuthenticated={() => {}} /></div>);
   }
 
   if (stats === undefined) {

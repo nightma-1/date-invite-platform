@@ -94,6 +94,19 @@ export default {
   },
 
   auth: {
+    why: 'So the reply reaches you and nothing gets lost. It takes a couple of seconds.',
+    byEmail: 'Sign in with email',
+    forgot: 'Forgot password',
+    resetNeedEmail: 'Enter your email and we will send a sign-in link.',
+    resetSent: 'Email sent. Open the link in it: you will be signed in and can set a new password.',
+    wrongPassword: 'The email or password is wrong.',
+    weakPassword: 'The password is too short. Use at least 6 characters.',
+    tooMany: 'Too many attempts. Wait a minute and try again.',
+    badEmail: 'Check the email address.',
+    offline: 'No connection to the server. Check your internet and try again.',
+    newPassTitle: 'New password',
+    newPassSave: 'Save',
+    newPassDone: 'Password saved.',
     signinTitle: 'Sign in to continue',
     signupTitle: 'Create an account',
     email: 'Email',
@@ -127,6 +140,7 @@ export default {
   },
 
   builder: {
+    moods: { romantic: 'Romantic', darkromance: 'Dark romance', cute: 'Cute', funny: 'Funny', luxury: 'Luxury' },
     occasionDate: 'Ask on a date',
     occasionBday: 'Wish a happy birthday',
     replyFree: 'A reply to an invitation is free',
@@ -137,13 +151,15 @@ export default {
     genderSubtitle: "Let's make a warm invitation in a couple of minutes — you'll pick your own picture, question, and date on the next steps",
     genderMale: 'A man',
     genderFemale: 'A woman',
+    backToInvite: 'Back to the invitation',
+    stepOf: 'Step {{n}} of {{total}}',
     stepTitles: {
-      question: 'set up the\ninvitation screen',
-      reaction: 'set up the\nconfirmation screen',
-      date: 'set up the\ndate & time screen',
-      choice_place: 'set up the\nplace & food screen',
-      style: 'customize\nthe look',
-      final: 'final\nscreen',
+      question: 'Who are we inviting?',
+      reaction: 'When they say “Yes”',
+      date: 'When do we meet?',
+      choice_place: 'Where to go and\nwhat to eat?',
+      style: 'How should it look?',
+      final: 'The last screen',
     },
     stepEditingComingSoon: 'Step — editing coming soon',
     continue: 'Continue',
@@ -286,6 +302,7 @@ export default {
   },
 
   invite: {
+    letterFor: 'there is a letter for you', letterForYou: 'A letter for you', openLetter: 'Open',
     opening: 'Opening the invitation…',
     museumExpired: '🖼 This museum has expired. Whoever made it can extend it.',
     notFound: 'Looks like this link no longer works.',

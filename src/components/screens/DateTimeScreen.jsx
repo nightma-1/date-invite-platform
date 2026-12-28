@@ -11,9 +11,10 @@ import { motion } from 'framer-motion';
 import SmartMedia from '../ui/SmartMedia.jsx';
 import { QuestionCardFrame } from './questionCardShapes.jsx';
 import { useTranslation } from 'react-i18next';
+import { humanDate } from '../../lib/humanDate.js';
 
 export default function DateTimeScreen({ title, buttonText, mode = 'recipient_picks', fixedDate, fixedTime, mediaUrl, tokens, onContinue, cardShape = 'classic' }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [selectedDate, setSelectedDate] = useState(fixedDate || '');
   const [selectedTime, setSelectedTime] = useState(fixedTime || '');
   const canContinue = mode === 'creator_sets' ? true : Boolean(selectedDate) && Boolean(selectedTime);
@@ -46,12 +47,14 @@ export default function DateTimeScreen({ title, buttonText, mode = 'recipient_pi
 
       {mode === 'creator_sets' ? (
         <p style={{ color: tokens.berry, fontFamily: tokens.fontUI, fontSize: 20, fontWeight: 700, margin: '16px 0 24px' }}>
-          {fixedDate || t('screens.dateLabel')}{fixedDate && fixedTime ? ' · ' : ''}{fixedTime || (fixedDate ? '' : t('screens.dateNotChosen'))}
+          {humanDate(fixedDate, i18n.language) || t('screens.dateLabel')}{fixedDate && fixedTime ? ' · ' : ''}{fixedTime || (fixedDate ? '' : t('screens.dateNotChosen'))}
         </p>
       ) : (
         <div style={{ display: 'flex', gap: 10, margin: '16px 0 24px' }}>
           <input
             type="date"
+            aria-label={t('screens.dateLabel')}
+            min={new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10)}
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
             style={{

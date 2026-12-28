@@ -1,0 +1,18 @@
+/* © 2026 Senti. Страницы состояния и шапка коротких страниц. */
+.st{min-height:100dvh;display:flex;flex-direction:column;font-family:'Comfortaa',sans-serif;color:#2D1926;background:radial-gradient(70% 45% at 85% 0%,#FFE3EC,transparent 70%),radial-gradient(60% 40% at 0% 100%,#FFF0D2,transparent 70%),#FFFBFC}
+.st-top{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:1080px;margin:0 auto;padding:16px 20px 0;position:relative;z-index:5}
+.st-top>a{flex:none}.st-top img{height:32px;width:auto;max-width:none;display:block}
+.st main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px 24px 72px}
+.st h1{font-size:clamp(25px,7vw,34px);line-height:1.2;font-weight:700;margin:14px 0 10px;text-wrap:balance}
+.st p{font-size:16px;line-height:1.55;color:#6B5661;max-width:36ch;margin:0;text-wrap:pretty}
+.st-acts{display:grid;gap:10px;margin-top:26px;width:100%;max-width:300px}
+.st-acts a,.st-acts button{display:flex;align-items:center;justify-content:center;min-height:50px;padding:0 24px;border-radius:99px;border:1.5px solid #F3BFD0;background:#fff;color:#2D1926;font:700 15px 'Comfortaa',sans-serif;text-decoration:none;cursor:pointer}
+.st-acts button,.st-acts .st-main{background:#C81E5B;border-color:#C81E5B;color:#fff}
+.st-art{width:210px;height:auto;overflow:visible}
+.st-letter{transform-box:fill-box;transform-origin:50% 50%;animation:st-float 4s ease-in-out infinite}
+.st-trail{animation:st-trail 1.6s linear infinite}
+.st-wait .st-letter{animation-duration:1.5s}
+@keyframes st-float{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-10px) rotate(2deg)}}
+@keyframes st-trail{to{stroke-dashoffset:-24}}
+.st :focus-visible,.st-top :focus-visible{outline:3px solid #C81E5B;outline-offset:3px;border-radius:12px}
+@media(prefers-reduced-motion:reduce){.st-letter,.st-trail{animation:none}}

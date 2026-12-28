@@ -20,7 +20,7 @@ export default function MyBoxesPanel({ signedIn }) {
     (async () => {
       await syncTelegramBox();
       const boxes = await Promise.all(otherBoxes(null).map((slug) => getBox(slug).then((b) => b && { ...b, slug, to: `/b/${slug}` }).catch(() => null)));
-      const gifts = signedIn ? await mySurprises().catch((e) => { console.error('surprises load failed', e); return []; }) : [];
+      const gifts = (signedIn ? await mySurprises().catch((e) => { console.error('surprises load failed', e); return []; }) : []) || [];
       if (live) setRows([...gifts.map((g) => ({ ...g, to: `/surprise/${g.slug}`, surprise: true })), ...boxes.filter(Boolean)]);
     })();
     return () => { live = false; };

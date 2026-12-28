@@ -15,6 +15,9 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { SkyCard } from '../components/ui/NameSky.jsx';
+import ShareToTelegram from '../components/ui/ShareToTelegram.jsx';
+import { takeToName } from '../lib/toName.js';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../lib/supabaseClient.js';
@@ -155,7 +158,7 @@ export default function OccasionBuilder() {
   const [scn, setScn] = useState(linkScn || saved?.scn || 'bday');
   const [step, setStep] = useState(sameScn && saved?.resume ? STEPS - 1 : 0);
   const formTop = useRef(null);
-  const [to, setTo] = useState(saved?.to || '');
+  const [to, setTo] = useState(() => (editId || saved?.resume ? saved?.to || '' : takeToName('occasion', saved?.to || '')));
   const [toF, setToF] = useState(saved?.toF ?? true);
   const [from, setFrom] = useState(saved?.from || '');
   const [fromF, setFromF] = useState(saved?.fromF ?? false);
@@ -529,13 +532,14 @@ export default function OccasionBuilder() {
   if (result) {
     return (
       <Shell ny={isNy}>
-        <p style={labelStyle}>{t.done}</p>
+        {result.edited ? <p style={labelStyle}>{t.done}</p> : <SkyCard name={to} />}
         <h1 style={{ fontFamily: DISPLAY, fontSize: 34, margin: '6px 0 12px' }}>{result.edited ? t.savedEdit : t.linkReady}</h1>
         <p style={{ color: C.muted, margin: '0 0 16px' }}>{t.linkHint}</p>
         <div style={{ ...cardStyle, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <code style={{ flex: 1, minWidth: 0, wordBreak: 'break-all', fontSize: 14 }}>{result.url}</code>
           <button type="button" onClick={copy} style={yesStyle}>{copied ? t.copied : t.copy}</button>
         </div>
+        <div style={{ marginTop: 16 }}><ShareToTelegram url={result.url} slug={result.slug} /></div>
         <div style={{ display: 'flex', gap: 16, marginTop: 18, flexWrap: 'wrap' }}>
           <a href={`/i/${result.slug}`} target="_blank" rel="noreferrer" style={linkStyle}>{t.openAs}</a>
           <Link to="/dashboard" style={linkStyle}>{t.myInv}</Link>
@@ -934,7 +938,7 @@ function Shell({ children, ny }) {
   return (
     <div className={ny ? 'ob-ny' : undefined} style={{ minHeight: '100vh', background: C.ground, color: C.ink, fontFamily: TEXT }}>
       <ThemeDecor />
-      <div className="ob-wrap" style={{ maxWidth: 640, margin: '0 auto', padding: '40px 16px' }}>{children}</div>
+      <div className="ob-wrap" style={{ maxWidth: 640, margin: '0 auto', padding: '16px 16px 40px' }}><Link to="/" aria-label="Senti" style={{ display: 'inline-block', marginBottom: 24 }}><img src="/logo.png" alt="Senti" className="ob-logo" style={{ height: 28 }} /></Link>{children}</div>
     </div>
   );
 }

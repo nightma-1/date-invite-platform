@@ -15,6 +15,7 @@ import DoubleChoiceScreen from '../components/screens/DoubleChoiceScreen.jsx';
 import FinalScreen from '../components/screens/FinalScreen.jsx';
 import { listDefaultGifs, getCachedDefaultGifs, preloadMedia } from '../lib/mediaLibrary.js';
 import { LANDING_DEMO_KEY, getCachedSiteContent, loadSiteContent } from '../lib/siteContent.js';
+import { humanDate } from '../lib/humanDate.js';
 import { track } from '../lib/analytics.js';
 
 // Живое превью в шапке — не статичная картинка, а настоящий проход по
@@ -22,7 +23,7 @@ import { track } from '../lib/analytics.js';
 // данных, чтобы посетитель мог сам дойти до конца и понять, что получит
 // его адресат. Ничего никуда не отправляется — это витрина, а не реальное
 // приглашение.
-export default function InvitationSample() {
+export default function InvitationSample({ name = '' }) {
   const { t, i18n } = useTranslation();
 
   // Тексты образца владелец правит в админке (раздел «Образец на главной»).
@@ -107,7 +108,7 @@ export default function InvitationSample() {
   const placeOptions = options('placeOptions', 'landing.demo.placeOptions');
   const foodOptions = options('foodOptions', 'landing.demo.foodOptions');
   const summaryLines = [
-    collected.date ? `📅 ${collected.date}` : null,
+    collected.date ? `📅 ${humanDate(collected.date, lang)}` : null,
     collected.time ? `🕒 ${collected.time}` : null,
   ].filter(Boolean);
 
@@ -142,7 +143,7 @@ export default function InvitationSample() {
         >
           {step === 0 && (
             <QuestionScreen
-              recipientName={text('recipientName', 'landing.previewRecipient')}
+              recipientName={name || text('recipientName', 'landing.previewRecipient')}
               questionText={text('question', 'landing.previewQuestion')}
               yesText={text('yesText', 'questionScreen.yesDefault')}
               recipientGender={demoGender}

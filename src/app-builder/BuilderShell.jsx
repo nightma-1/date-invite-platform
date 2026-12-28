@@ -26,6 +26,8 @@ import { getTemplateTokens } from '../templates/registry.js';
 import { T, DecorativeBlobs } from './BuilderUI.jsx';
 import LanguageSwitcher from '../components/ui/LanguageSwitcher.jsx';
 import { SupportTrigger } from '../components/ui/SupportDialog.jsx';
+import '../components/ui/state.css';
+import { SkyCard } from '../components/ui/NameSky.jsx';
 import ShareToTelegram from '../components/ui/ShareToTelegram.jsx';
 import { track, trackBeforeLeaving } from '../lib/analytics.js';
 import { pixelInitiateCheckout } from '../lib/metaPixel.js';
@@ -46,6 +48,11 @@ const STEP_COMPONENTS = {
   final: StepFinal,
   style: StepStyle,
 };
+
+/** Логотип и язык на экранах оплаты, входа и «Готово» */
+function PayTop() {
+  return <header className="st-top" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}><Link to="/" aria-label="Senti"><img src="/logo.png" alt="Senti" /></Link><LanguageSwitcher /></header>;
+}
 
 export default function BuilderShell() {
   const { t, i18n } = useTranslation();
@@ -469,10 +476,11 @@ export default function BuilderShell() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 20,
+        padding: '84px 20px 32px',
         position: 'relative',
       }}>
         <DecorativeBlobs />
+        <PayTop />
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
@@ -607,17 +615,19 @@ export default function BuilderShell() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 20,
+        padding: '84px 20px 32px',
         position: 'relative',
       }}>
         <DecorativeBlobs />
-        <div style={{ position: 'relative', zIndex: 1, width: '100%', display: 'flex', justifyContent: 'center' }}>
+        <PayTop />
+        <div style={{ position: 'relative', zIndex: 1, width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <AuthGate
             context="checkout"
             initialError={authError}
             onBeforeRedirect={rememberResume}
             onAuthenticated={(user) => { setShowAuthGate(false); setAuthError(null); runPublish(user.id, pendingPaymentMethod); }}
           />
+          <button type="button" onClick={() => { setShowAuthGate(false); setAuthError(null); }} style={{ background: 'none', border: 0, minHeight: 48, padding: '0 20px', marginTop: 6, color: T.muted, fontFamily: T.font, fontSize: 15, cursor: 'pointer' }}>← {t('builder.backToInvite')}</button>
         </div>
       </div>
     );
@@ -635,16 +645,17 @@ export default function BuilderShell() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 20,
+        padding: '84px 20px 32px',
         position: 'relative',
       }}>
         <DecorativeBlobs />
+        <PayTop />
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           style={{ textAlign: 'center', maxWidth: 400, width: '100%', position: 'relative', zIndex: 1 }}
         >
-          <div style={{ fontSize: 56, marginBottom: 16 }}>{publishResult.edited ? '✅' : '🎉'}</div>
+          {publishResult.edited ? <div style={{ fontSize: 56, marginBottom: 16 }}>✅</div> : <SkyCard name={normalizeName(questionName)} />}
           <h1 style={{ fontFamily: T.font, fontWeight: 700, fontSize: 24, color: T.darkPurple, marginBottom: 8 }}>
             {publishResult.edited ? t('builder.editedTitle') : t('builder.publishedTitle')}
           </h1>
@@ -790,7 +801,7 @@ export default function BuilderShell() {
           transition: 'width 0.3s',
           position: 'relative',
         }}>
-          <span style={{ position: 'absolute', right: -8, top: -5, fontSize: 16 }}>❤️</span>
+          <span aria-hidden="true" style={{ position: 'absolute', right: progress >= 100 ? 0 : -8, top: -9, fontSize: 16 }}>❤️</span>
         </div>
       </div>
 
@@ -831,6 +842,7 @@ export default function BuilderShell() {
 
       {/* Scrollable content */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '24px 16px 120px', maxWidth: 480, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
+        <p style={{ textAlign: 'center', fontSize: 13, color: T.muted, fontFamily: T.font, margin: '0 0 4px' }}>{t('builder.stepOf', { n: state.activeStepIndex + 1, total: orderedStepsForWizard.length })}</p>
         {/* Step title */}
         <h1 style={{
           fontFamily: T.font,

@@ -17,6 +17,7 @@ import { track } from '../lib/analytics.js';
 import { getTemplateTokens } from '../templates/registry.js';
 import { T, DecorativeBlobs } from '../app-builder/BuilderUI.jsx';
 import AuthGate from '../app-builder/AuthGate.jsx';
+import StatePage from '../components/ui/StatePage.jsx';
 import LanguageSwitcher from '../components/ui/LanguageSwitcher.jsx';
 import ShareToTelegram from '../components/ui/ShareToTelegram.jsx';
 import VoiceRecorder from '../app-museum/VoiceRecorder.jsx';
@@ -147,14 +148,7 @@ export default function ReplyCardBuilder() {
   );
 
   if (ticket === undefined) return page(<p style={{ textAlign: 'center', color: T.muted }}>…</p>);
-  if (ticket === null) {
-    return page(
-      <div style={{ textAlign: 'center', marginTop: 60 }}>
-        <div style={{ fontSize: 48 }}>💌</div>
-        <p style={{ color: T.darkPurple, fontWeight: 700, marginTop: 10 }}>{t('replyBuilder.notAvailable')}</p>
-      </div>,
-    );
-  }
+  if (ticket === null) return <StatePage kind="invite" text={t('replyBuilder.notAvailable')} make />;
 
   if (result) {
     const url = `${window.location.origin}/i/${result.slug}`;

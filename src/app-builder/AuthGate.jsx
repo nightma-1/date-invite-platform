@@ -8,14 +8,14 @@ import { useTranslation } from 'react-i18next';
 import { supabase } from '../lib/supabaseClient.js';
 import { track } from '../lib/analytics.js';
 import { isInAppBrowser, rememberGuestForClaim } from '../lib/guestAccount.js';
-import LanguageSwitcher from '../components/ui/LanguageSwitcher.jsx';
+import './auth.css';
 import { isMiniApp, miniAppLogin } from '../lib/telegramMiniApp.js';
 
 // Вход через Telegram уводит человека со страницы на сайт
 // провайдера и возвращает обратно уже с сессией. Telegram подключён в Supabase
 // как свой OIDC-провайдер с идентификатором custom:telegram.
 const OAUTH_PROVIDERS = [
-  { id: 'custom:telegram', key: 'withTelegram', bg: '#2AABEE', color: '#fff', border: '#2AABEE' },
+  { id: 'custom:telegram', key: 'withTelegram' },
 ];
 
 // Адрес, куда вернуть человека после входа: текущая страница, но без
@@ -27,6 +27,18 @@ function cleanReturnUrl() {
   url.hash = '';
   ['error', 'error_code', 'error_description', 'code', 'state'].forEach((k) => url.searchParams.delete(k));
   return url.toString();
+}
+
+// Ответы сервера входа приходят на английском: частые переводим
+function humanError(err, t) {
+  const m = String(err?.message || '');
+  if (/invalid login credentials/i.test(m)) return t('auth.wrongPassword');
+  if (/at least \d+ characters|weak/i.test(m)) return t('auth.weakPassword');
+  if (/rate limit|too many|only request this after/i.test(m)) return t('auth.tooMany');
+  if (/not confirmed/i.test(m)) return t('auth.checkEmail');
+  if (/invalid.*email|email.*invalid|validate email/i.test(m)) return t('auth.badEmail');
+  if (/fetch|network|load failed/i.test(m)) return t('auth.offline');
+  return t('auth.genericError');
 }
 
 function TelegramIcon() {
@@ -61,6 +73,8 @@ export default function AuthGate({ onAuthenticated, onBeforeRedirect, initialErr
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [mode, setMode] = useState('signin');
+  const [byEmail, setByEmail] = useState(context === 'admin');
+  const [notice, setNotice] = useState(null);
   // Вернулись из Telegram с ошибкой (отменили вход, Telegram не ответил):
   // показываем понятный текст и убираем ?error=… из адреса.
   const [error, setError] = useState(() => {
@@ -88,13 +102,6 @@ export default function AuthGate({ onAuthenticated, onBeforeRedirect, initialErr
     });
     return () => { cancelled = true; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const inputStyle = {
-    display: 'block', width: '100%', padding: '11px 14px',
-    border: '1.5px solid #2A1F2B20', borderRadius: 6,
-    fontFamily: '"Manrope", sans-serif', fontSize: 14, color: '#2A1F2B',
-    background: '#fff', boxSizing: 'border-box',
-  };
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -132,7 +139,7 @@ export default function AuthGate({ onAuthenticated, onBeforeRedirect, initialErr
       onAuthenticated(data.session.user);
     } catch (err) {
       track('auth_error', { mode });
-      setError(err.message || t('auth.genericError'));
+      setError(humanError(err, t));
     } finally {
       setLoading(false);
     }
@@ -155,155 +162,73 @@ export default function AuthGate({ onAuthenticated, onBeforeRedirect, initialErr
       // Дальше браузер уходит на страницу провайдера.
     } catch (err) {
       track('auth_error', { mode: 'oauth', provider });
-      setError(err.message || t('auth.genericError'));
+      setError(humanError(err, t));
       setLoading(false);
     }
   }
 
-  if (miniAppPending) {
-    return (
-      <div style={{ padding: 40, textAlign: 'center', fontFamily: '"Manrope", sans-serif', color: '#2A1F2B99', fontSize: 14 }}>
-        {t('auth.signingIn')}
-      </div>
-    );
+  // Письмо со ссылкой: по ней человек сразу входит и задаёт новый пароль в «Моё»
+  async function handleReset() {
+    setError(null); setNotice(null);
+    if (!email.trim()) { setError(t('auth.resetNeedEmail')); return; }
+    setLoading(true);
+    track('auth_reset');
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/dashboard?newpass=1` });
+    setLoading(false);
+    if (resetError) setError(humanError(resetError, t)); else setNotice(t('auth.resetSent'));
   }
 
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      style={{
-        background: '#fff', borderRadius: 12, padding: 32,
-        width: '100%', maxWidth: 380,
-        boxShadow: '0 4px 24px rgba(42,31,43,0.08)',
-      }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
-        <LanguageSwitcher />
-      </div>
+  if (miniAppPending) {
+    return <div className="ag ag-wait" role="status">{t('auth.signingIn')}</div>;
+  }
 
-      <div style={{ textAlign: 'center', marginBottom: 24 }}>
-        <div style={{ fontSize: 32, marginBottom: 8 }}>💌</div>
-        <h2 style={{ fontFamily: '"Cormorant Garamond", serif', color: '#2A1F2B', fontSize: 22, fontWeight: 700, margin: 0 }}>
-          {title || (mode === 'signin' ? t('auth.signinTitle') : t('auth.signupTitle'))}
-        </h2>
-      </div>
+  const signin = mode === 'signin';
+  return (
+    <motion.div className="ag" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
+      <h2>{title || (signin ? t('auth.signinTitle') : t('auth.signupTitle'))}</h2>
+      <p className="ag-why">{t('auth.why')}</p>
 
       {inApp && (
         // Во встроенном браузере Instagram вход через Telegram может
         // вернуть человека уже в Safari/Chrome — там нет ни черновика, ни
         // гостевой покупки. Предупреждаем и даём скопировать ссылку.
-        <div style={{
-          background: '#FFF6E5', border: '1px solid #F2D49B', borderRadius: 8,
-          padding: '10px 12px', marginBottom: 16, fontFamily: '"Manrope", sans-serif',
-          fontSize: 12.5, lineHeight: 1.45, color: '#6B4D1F',
-        }}>
+        <div className="ag-inapp">
           {t('auth.inAppHint')}
-          <button
-            type="button"
-            onClick={copyPageLink}
-            style={{
-              display: 'block', marginTop: 8, background: 'none', border: 'none', padding: 0,
-              color: '#C23B62', fontWeight: 700, fontSize: 12.5, cursor: 'pointer',
-              fontFamily: '"Manrope", sans-serif', textDecoration: 'underline',
-            }}
-          >
-            {linkCopied ? t('auth.linkCopied') : t('auth.copyLink')}
-          </button>
+          <button type="button" onClick={copyPageLink}>{linkCopied ? t('auth.linkCopied') : t('auth.copyLink')}</button>
         </div>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 18 }}>
-        {OAUTH_PROVIDERS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            disabled={loading}
-            onClick={() => handleOAuth(p.id)}
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-              background: p.bg, color: p.color, border: `1.5px solid ${p.border}`,
-              padding: '11px', borderRadius: 6,
-              fontFamily: '"Manrope", sans-serif', fontWeight: 700, fontSize: 15,
-              cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.7 : 1,
-            }}
-          >
-            <TelegramIcon />
-            {t(`auth.${p.key}`)}
-          </button>
-        ))}
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, color: '#6B4D5A', fontFamily: '"Manrope", sans-serif', fontSize: 12.5 }}>
-        <span style={{ flex: 1, height: 1, background: '#2A1F2B1A' }} />
-        {t('auth.orEmail')}
-        <span style={{ flex: 1, height: 1, background: '#2A1F2B1A' }} />
-      </div>
-
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('auth.email')} style={inputStyle} />
-        <div style={{ position: 'relative' }}>
-          <input
-            type={showPassword ? 'text' : 'password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder={t('auth.password')}
-            style={{ ...inputStyle, paddingRight: 40 }}
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword((v) => !v)}
-            aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
-            style={{
-              position: 'absolute', top: '50%', right: 10, transform: 'translateY(-50%)',
-              background: 'none', border: 'none', cursor: 'pointer',
-              padding: 4, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: '#6B4D5A', opacity: 0.7,
-            }}
-          >
-            {showPassword ? (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                <line x1="1" y1="1" x2="23" y2="23" />
-              </svg>
-            ) : (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
-            )}
-          </button>
-        </div>
-
-        {error && (
-          <p style={{ color: '#C0392B', fontSize: 13, margin: 0 }}>{error}</p>
-        )}
-
-        <button
-          type="submit" disabled={loading}
-          style={{
-            background: '#C23B62', color: '#fff',
-            padding: '12px', borderRadius: 6,
-            fontFamily: '"Manrope", sans-serif', fontWeight: 700, fontSize: 15,
-            border: 'none', cursor: loading ? 'not-allowed' : 'pointer',
-            opacity: loading ? 0.7 : 1, marginTop: 4,
-          }}
-        >
-          {loading ? t('auth.signingIn') : mode === 'signin' ? t('auth.signIn') : t('auth.signUp')}
+      {OAUTH_PROVIDERS.map((p) => (
+        <button key={p.id} type="button" className="ag-tg" disabled={loading} onClick={() => handleOAuth(p.id)}>
+          <TelegramIcon />{t(`auth.${p.key}`)}
         </button>
+      ))}
 
-        <button
-          type="button"
-          onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')}
-          style={{
-            background: 'none', border: 'none', cursor: 'pointer',
-            fontFamily: '"Manrope", sans-serif', fontSize: 13,
-            color: '#6B4D5A', textDecoration: 'underline',
-          }}
-        >
-          {mode === 'signin' ? t('auth.toggleToSignup') : t('auth.toggleToSignin')}
-        </button>
-      </form>
+      {error && <p className="ag-err" role="alert">{error}</p>}
+      {notice && <p className="ag-ok" role="status">{notice}</p>}
+
+      {!byEmail ? (
+        <button type="button" className="ag-link" onClick={() => setByEmail(true)}>{t('auth.byEmail')}</button>
+      ) : (
+        <form onSubmit={handleSubmit}>
+          <p className="ag-or">{t('auth.orEmail')}</p>
+          <input type="email" autoComplete="email" inputMode="email" aria-label={t('auth.email')} value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('auth.email')} />
+          <div className="ag-pass">
+            <input
+              type={showPassword ? 'text' : 'password'} autoComplete={signin ? 'current-password' : 'new-password'} aria-label={t('auth.password')}
+              value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('auth.password')}
+            />
+            <button type="button" onClick={() => setShowPassword((v) => !v)} aria-pressed={showPassword} aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />{showPassword && <line x1="3" y1="3" x2="21" y2="21" />}
+              </svg>
+            </button>
+          </div>
+          <button type="submit" className="ag-main" disabled={loading}>{loading ? t('auth.signingIn') : signin ? t('auth.signIn') : t('auth.signUp')}</button>
+          {signin && <button type="button" className="ag-link" disabled={loading} onClick={handleReset}>{t('auth.forgot')}</button>}
+          <button type="button" className="ag-link" onClick={() => { setMode(signin ? 'signup' : 'signin'); setError(null); setNotice(null); }}>{signin ? t('auth.toggleToSignup') : t('auth.toggleToSignin')}</button>
+        </form>
+      )}
     </motion.div>
   );
 }

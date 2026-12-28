@@ -20,6 +20,9 @@ import { inviteShareUrl } from '../lib/shareLink.js';
 import { SupportTrigger } from '../components/ui/SupportDialog.jsx';
 import ShareToTelegram from '../components/ui/ShareToTelegram.jsx';
 import SaveAccessCard from '../components/ui/SaveAccessCard.jsx';
+import { SkyCard } from '../components/ui/NameSky.jsx';
+import StatePage from '../components/ui/StatePage.jsx';
+import LanguageSwitcher from '../components/ui/LanguageSwitcher.jsx';
 import { T, DecorativeBlobs } from './BuilderUI.jsx';
 
 const POLL_INTERVAL_MS = 2500;
@@ -157,6 +160,8 @@ export default function PaymentStatus() {
 
   const shareUrl = slug ? inviteShareUrl(slug, previewInfo.name, previewInfo.templateKey) : null;
 
+  if (status === 'checking') return <StatePage wait title={t('payment.checkingTitle')} text={t('payment.checkingSubtitle')} />;
+
   return (
     <div style={{
       minHeight: '100vh',
@@ -164,30 +169,19 @@ export default function PaymentStatus() {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      padding: 20,
+      padding: '84px 20px 32px',
       position: 'relative',
     }}>
       <DecorativeBlobs />
+      <header className="st-top" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}><Link to="/" aria-label="Senti"><img src="/logo.png" alt="Senti" /></Link><LanguageSwitcher /></header>
       <motion.div
         initial={{ scale: 0.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         style={{ textAlign: 'center', maxWidth: 400, width: '100%', position: 'relative', zIndex: 1 }}
       >
-        {status === 'checking' && (
-          <>
-            <div style={{ fontSize: 56, marginBottom: 16 }}>⏳</div>
-            <h1 style={{ fontFamily: T.font, fontWeight: 700, fontSize: 22, color: T.darkPurple, marginBottom: 8 }}>
-              {t('payment.checkingTitle')}
-            </h1>
-            <p style={{ color: T.muted, fontFamily: T.font, fontSize: 13, opacity: 0.8 }}>
-              {t('payment.checkingSubtitle')}
-            </p>
-          </>
-        )}
-
         {status === 'published' && (
           <>
-            <div style={{ fontSize: 56, marginBottom: 16 }}>🎉</div>
+            {previewInfo.name ? <SkyCard name={previewInfo.name} /> : <div style={{ fontSize: 56, marginBottom: 16 }}>🎉</div>}
             <h1 style={{ fontFamily: T.font, fontWeight: 700, fontSize: 24, color: T.darkPurple, marginBottom: 8 }}>
               {t(previewInfo.kind === 'museum' ? 'payment.museumTitle' : 'builder.publishedTitle')}
             </h1>

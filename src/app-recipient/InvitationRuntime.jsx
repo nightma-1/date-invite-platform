@@ -18,6 +18,10 @@ import DateTimeScreen from '../components/screens/DateTimeScreen.jsx';
 import ChoiceScreen from '../components/screens/ChoiceScreen.jsx';
 import DoubleChoiceScreen from '../components/screens/DoubleChoiceScreen.jsx';
 import FinalScreen from '../components/screens/FinalScreen.jsx';
+import StatePage from '../components/ui/StatePage.jsx';
+import InviteEnvelope, { envelopeSeen } from './InviteEnvelope.jsx';
+import { preloadMedia } from '../lib/mediaLibrary.js';
+import { fillDate, humanDate } from '../lib/humanDate.js';
 import OccasionFrame from './OccasionFrame.jsx';
 
 // three.js весит много, поэтому код музея скачивается только тем, кто его открыл
@@ -59,7 +63,7 @@ export default function InvitationRuntime(props) {
 }
 
 function InvitationRuntimeInner({ previewData = null, onLang }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isPreview = Boolean(previewData);
   const { slug } = useParams();
   const [searchParams] = useSearchParams();
@@ -108,6 +112,8 @@ function InvitationRuntimeInner({ previewData = null, onLang }) {
       delay: Math.random() * 8,
     }));
   }, []);
+  // Конверт перед приглашением: sealed → opening (карточка уже видна) → done
+  const [envelope, setEnvelope] = useState(() => (slug && envelopeSeen(slug) ? 'done' : 'sealed'));
   const [state, setState] = useState({ status: 'loading' }); // loading | not_found | expired | ready
   const [invitation, setInvitation] = useState(null);
   const [content, setContent] = useState(null);
@@ -147,7 +153,12 @@ function InvitationRuntimeInner({ previewData = null, onLang }) {
 
       if (cancelled) return;
 
-      if (invError || !inv) {
+      if (invError && !inv) {
+        // Ошибка сети — это не «приглашения нет»: предлагаем обновить
+        setState({ status: 'offline' });
+        return;
+      }
+      if (!inv) {
         // Закончившийся музей не виден как строка, но текст ему нужен свой
         const { data: museumState } = await supabase.rpc('museum_status', { p_slug: slug });
         if (cancelled) return;
@@ -164,6 +175,7 @@ function InvitationRuntimeInner({ previewData = null, onLang }) {
       onLang?.(inv.reply_card?.lang || invitationLang(inv.invitation_steps));
       setInvitation(inv);
       setContent(inv.invitation_content);
+      if (inv.invitation_content?.gif_url) preloadMedia(inv.invitation_content.gif_url);
       setSteps(
         [...inv.invitation_steps]
           .filter((s) => s.enabled && RENDERABLE_STEP_TYPES.has(s.step_type))
@@ -271,7 +283,7 @@ function InvitationRuntimeInner({ previewData = null, onLang }) {
   }
 
   if (state.status === 'loading') {
-    return <CenteredMessage text={t('invite.opening')} tokens={tokens} />;
+    return isPreview ? <CenteredMessage text={t('invite.opening')} tokens={tokens} /> : <StatePage wait text={t('invite.opening')} />;
   }
   if (invitation?.kind === 'museum') {
     return (
@@ -283,11 +295,14 @@ function InvitationRuntimeInner({ previewData = null, onLang }) {
   if (state.status === 'museum_expired') {
     return <CenteredMessage text={t('invite.museumExpired')} tokens={tokens} />;
   }
+  if (state.status === 'offline') {
+    return <StatePage kind="offline" />;
+  }
   if (state.status === 'not_found') {
-    return <CenteredMessage text={t('invite.notFound')} tokens={tokens} />;
+    return <StatePage kind="invite" make />;
   }
   if (state.status === 'expired') {
-    return <CenteredMessage text={t('invite.expired')} tokens={tokens} />;
+    return <StatePage kind="expired" make />;
   }
   // Ответная открытка девушки (билет на свидание) — своя страница
   if (invitation?.reply_kind === 'card' && !isPreview) {
@@ -300,7 +315,7 @@ function InvitationRuntimeInner({ previewData = null, onLang }) {
 
   const activeStep = steps[activeIndex];
   const summaryLines = [
-    answers.selectedDate ? `📅 ${t('invite.summaryDate')}: ${answers.selectedDate}` : null,
+    answers.selectedDate ? `📅 ${t('invite.summaryDate')}: ${humanDate(answers.selectedDate, i18n.language)}` : null,
     answers.selectedTime ? `🕒 ${t('invite.summaryTime')}: ${answers.selectedTime}` : null,
   ].filter(Boolean);
 
@@ -309,7 +324,8 @@ function InvitationRuntimeInner({ previewData = null, onLang }) {
       ref={sceneRef}
       style={{
         // В превью высоту задаёт рамка телефона вокруг, а не экран браузера.
-        minHeight: isPreview ? '100%' : '100vh',
+        minHeight: isPreview ? '100%' : '100dvh',
+        display: 'flex', flexDirection: 'column', justifyContent: 'center',
         background: `linear-gradient(165deg, ${tokens.bg} 0%, ${tokens.bg} 55%, ${tokens.card === '#FFFFFF' ? '#ffeef5' : tokens.bgDark} 100%)`,
         position: 'relative',
         overflow: 'hidden',
@@ -329,7 +345,7 @@ function InvitationRuntimeInner({ previewData = null, onLang }) {
           33% { border-radius: 63% 37% 41% 59% / 55% 48% 52% 45%; }
           66% { border-radius: 37% 63% 55% 45% / 60% 40% 60% 40%; }
         }
-        .invite-blob { animation: inviteBlobMorph 9s ease-in-out infinite; }
+        .invite-blob { border-radius: 42% 58% 63% 37% / 41% 44% 56% 59%; animation: inviteBlobMorph 9s ease-in-out infinite; }
       `}</style>
 
       {/* Живые пятна-кляксы — медленно "дышат" формой позади карточки; на
@@ -374,7 +390,12 @@ function InvitationRuntimeInner({ previewData = null, onLang }) {
         </button>
       )}
 
-      <div className="mx-auto max-w-[380px] px-4 py-10" style={{ position: 'relative', zIndex: 1 }}>
+      {envelope !== 'done' && (
+        <InviteEnvelope name={invitation.recipient_name} slug={isPreview ? null : slug} tokens={tokens} onReveal={() => setEnvelope('opening')} onDone={() => setEnvelope('done')} />
+      )}
+
+      {envelope !== 'sealed' && (
+      <div className="mx-auto w-full max-w-[380px] px-4 py-10" style={{ position: 'relative', zIndex: 1 }}>
       {thanksOffer && activeIndex === 0 && !submitted && (
         <a
           href={`/builder?${new URLSearchParams({
@@ -495,8 +516,8 @@ function InvitationRuntimeInner({ previewData = null, onLang }) {
       )}
       {activeStep?.step_type === 'final' && (
         <FinalScreen
-          title={content?.final_screen?.ru?.title}
-          description={content?.final_screen?.ru?.description}
+          title={fillDate(content?.final_screen?.ru?.title, { date: answers.selectedDate, time: answers.selectedTime }, i18n.language) || undefined}
+          description={fillDate(content?.final_screen?.ru?.description, { date: answers.selectedDate, time: answers.selectedTime }, i18n.language) || undefined}
           buttonText={activeStep.configuration_json?.buttonText}
           summary={summaryLines}
           mediaUrl={activeStep.configuration_json?.mediaUrl}
@@ -513,6 +534,7 @@ function InvitationRuntimeInner({ previewData = null, onLang }) {
         />
       )}
       </div>
+      )}
     </div>
   );
 }
