@@ -188,3 +188,18 @@
 .bx-del-link{background:none;border:0;cursor:pointer;color:var(--muted)!important;width:100%;font:600 14px Onest,sans-serif;margin-top:28px}
 .bx-del h2{font:700 21px/1.3 Onest,sans-serif;margin:0 0 10px;color:#2A0F20;overflow-wrap:anywhere}.bx-del p{color:#5E3A4C;margin:0 0 12px;font-size:16px}
 .bx-del .bx-btn{margin-top:18px}.bx-del-yes{display:block;width:100%;min-height:52px;margin-top:8px;border:0;background:none;color:#B3261E;font:700 16px Onest,sans-serif;cursor:pointer}
+
+/* Ёлка за шкатулкой: холст 428×494, шкатулка стоит на нём в своих 360×300 */
+.bx-chest.has-tree{max-width:384px;aspect-ratio:428/494;margin:-6px auto 14px}
+.bx-tree{position:absolute;inset:0}.bx-chest.has-tree .bx-tree svg{width:100%;height:100%;overflow:visible}
+.has-tree .bx-box{position:absolute;left:7.944%;top:39.27%;width:84.112%}
+.has-tree .bx-drop{top:39%}
+.bx-lit{opacity:0;transform-box:fill-box;transform-origin:center}.bx-lit.is-on{opacity:1;animation:bx-toy 3.2s calc(var(--i)*.37s) ease-in-out infinite}
+@keyframes bx-toy{50%{opacity:.72}}
+.is-hello .bx-lit.is-new{animation:bx-pop .9s .95s cubic-bezier(.3,1.7,.5,1) both}@keyframes bx-pop{0%{opacity:0;transform:scale(.1)}55%{opacity:1;transform:scale(1.7)}100%{opacity:1;transform:scale(1)}}
+.bx-wave{transform-origin:20px -14px;animation:bx-wave 6s ease-in-out infinite}.is-hello .bx-wave{animation:bx-wave 1.6s ease-in-out 2}
+@keyframes bx-wave{0%,60%,100%{transform:rotate(0)}68%,84%{transform:rotate(-26deg)}76%,92%{transform:rotate(14deg)}}
+.bx-burst .bx-lit{animation:bx-pop .5s calc(1.65s + var(--i)*.05s) ease-out both}.bx-burst .bx-lit.is-on{animation:none}
+.bx-burst .bx-green,.bx-burst .bx-aura{animation:bx-glow .6s 1.65s ease-out forwards}@keyframes bx-glow{to{opacity:1}}
+.bx-grow .bx-treenote{margin-top:4px;font-weight:400;font-size:14.5px;color:var(--soft,#C9CDE8)}
+@media(prefers-reduced-motion:reduce){.bx-lit.is-on,.is-hello .bx-lit.is-new,.bx-wave,.is-hello .bx-wave{animation:none}}

@@ -19,6 +19,7 @@ import { BIRTHDAY_PRICE } from '../lib/occasions.js';
 import { INVITATION_PRICE } from '../lib/promo.js';
 import LanguageSwitcher from '../components/ui/LanguageSwitcher.jsx';
 import { SupportTrigger } from '../components/ui/SupportDialog.jsx';
+import CongratsSamples from './CongratsSamples.jsx';
 import InvitationSample from './InvitationSample.jsx';
 import { HOME_TEXTS } from './homeTexts.js';
 import './home.css';
@@ -89,10 +90,13 @@ export default function Home() {
       </div>
     ),
     congrats: (
-      <Link key="congrats" to="/congrats" className="hm-card hm-congrats" onClick={go('congrats')}>
-        <span className="hm-art"><Cake /></span>
-        <span className="hm-body"><h2>{t.congrats[0]}</h2><p>{t.congrats[1]}</p><em>{t.from(money(BIRTHDAY_PRICE))}</em></span>
-      </Link>
+      <div key="congrats" className="hm-card hm-congrats">
+        <Link to="/congrats" className="hm-cap" onClick={go('congrats')}>
+          <span className="hm-art"><Cake /></span>
+          <span className="hm-body"><h2>{t.congrats[0]}</h2><p>{t.congrats[1]}</p><em>{t.from(money(BIRTHDAY_PRICE))}</em></span>
+        </Link>
+        <CongratsSamples t={t} lang={lang} />
+      </div>
     ),
     letters: (
       <Link key="letters" to={`/box${season ? '?kind=ny' : '?kind=bday'}&lang=${boxLang}`} className="hm-card hm-letters" onClick={go('letters')}>

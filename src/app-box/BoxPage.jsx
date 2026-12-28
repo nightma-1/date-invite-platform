@@ -20,6 +20,7 @@ import { boxStats, isRightGuess, LEVELS, levelOf, lettersToNext } from '../lib/b
 import { demoBox } from './boxDemo.js';
 import { DeleteBox } from './DeleteBox.jsx';
 import { chestSvg, storyBlob } from './boxArt.js';
+import { STAR_AT, treeSvg } from './treeArt.js';
 import './box.css';
 
 
@@ -52,11 +53,14 @@ export function Page({ lang, setLang, back, group, home = true, party, theme, ch
   );
 }
 
-export function Chest({ count, locked = true, drop, dropKey, className = '' }) {
+/** tree — новогодняя сцена: 'grow' (игрушка за каждое письмо) или 'full' (горит вся) */
+export function Chest({ count, locked = true, drop, dropKey, tree, className = '' }) {
   const svg = useMemo(() => chestSvg(count, { locked }), [count, locked]);
+  const scene = useMemo(() => (tree ? treeSvg(count, { full: tree === 'full' }) : ''), [count, tree]);
   return (
-    <div className={`bx-chest ${className}`}>
-      <div aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />
+    <div className={`bx-chest ${tree ? 'has-tree' : ''} ${className}`}>
+      {tree && <div key={`${dropKey ?? ''}${Boolean(drop)}`} className={`bx-tree${drop ? ' is-hello' : ''}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: scene }} />}
+      <div className="bx-box" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />
       {drop && <div key={dropKey} className="bx-drop" aria-hidden="true"><span>{drop}</span></div>}
     </div>
   );
@@ -325,7 +329,7 @@ function CreatePage({ params }) {
       <h1>{kind === 'group' ? t.groupTitle : t.newTitle}</h1>
       <p className="bx-sub">{kind === 'group' ? t.groupSub : t.newSub}</p>
       {total && <p className="bx-toast">{t.total(total)}</p>}
-      <Chest count={3} />
+      <Chest count={3} tree={kind === 'ny' && 'grow'} />
       <CreateForm key={kind} kind={kind} t={t} lang={lang} from={kind === 'group' ? null : back} defaultName={kind === 'group' || wantNew ? '' : readAuthor() || found.name} />
       {mine ? <Link className="bx-btn2" to={`/b/${mine}`}>{t.myBox}</Link> : kind !== 'group' && !isDeviceLinked() && <a className="bx-link" href={deviceBotUrl()} target="_blank" rel="noreferrer" onClick={() => { deviceAsked(); track('box_find_in_bot', {}); }}>{t.inBot}</a>}
       <ol className="bx-steps">{(kind === 'group' ? t.groupSteps : t.steps).map((x) => <li key={x}>{x}</li>)}</ol>
@@ -372,6 +376,7 @@ function Growth({ count, t }) {
         return <span key={n} className={count >= n ? 'is-on' : ''}><i style={{ width: `${Math.max(0, Math.min(1, (count - from) / (n - from))) * 100}%` }} /></span>;
       })}</div>
       <p>{next ? t.growNext(next, t.grow[level]) : t.growMax}</p>
+      {t.ny && count < STAR_AT && <p className="bx-treenote">{t.treeNote(STAR_AT)}</p>}
     </div>
   );
 }
@@ -426,7 +431,7 @@ function Midnight({ count, t, onDone }) {
     <div className="bx-midnight">
       <p className="bx-sub" role="status">{t.unlock}</p>
       <div className="bx-stage">
-        <Chest count={count} className="bx-burst" />
+        <Chest count={count} tree={t.ny && 'grow'} className="bx-burst" />
         <span className="bx-flash" aria-hidden="true" />
         {Array.from({ length: n }, (_, i) => {
           const a = Math.PI * (0.08 + (0.84 * (i + 0.5)) / n);
@@ -502,7 +507,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
         <h1>{t.openedTitle}</h1>
         <p className="bx-sub">{t.openedSub(total)}</p>
         {total > 0 && <div className="bx-stats">{t.stats(stats).map(([v, l]) => <span key={l}><b>{v}</b>{l}</span>)}</div>}
-        <Chest count={total} locked={false} />
+        <Chest count={total} locked={false} tree={t.ny && 'full'} />
         <ul className="bx-list bx-open">
           {box.items.map((l, i) => (
             <li key={l.id} style={{ animationDelay: `${Math.min(i, 12) * 0.06}s` }}><button type="button" className={read.has(l.id) ? 'is-read' : ''} onClick={() => { setReading(l.id); setRead(new Set(read).add(l.id)); track('box_letter_read', {}); }}>
@@ -528,7 +533,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
       {box.host && <p className="bx-sub">{SHOP_TEXTS[lang].ownerSub(box.host)}</p>}
       <p className="bx-sub" aria-live="polite">{count ? t.ownerCount(count) : t.ownerEmpty}</p>
       {toast && !flying && <p className="bx-toast" role="status" key={toast}>{toast}</p>}
-      <Chest count={count} drop={flying ? t.seals[fresh[flown]?.seal] : null} dropKey={flown} />
+      <Chest count={count} drop={flying ? t.seals[fresh[flown]?.seal] : null} dropKey={flown} tree={t.ny && 'grow'} />
       <Growth count={count} t={t} />
       <Countdown openAt={Date.parse(box.open_at)} offset={offset} t={t} onDone={() => { [600, 2500, 6000].forEach((ms) => setTimeout(reload, ms + Math.random() * 400)); }} />
       {/* Сайт сам написать человеку не может: без бота он не узнает о письмах. Поэтому это первым, до «Поделиться» */}
@@ -595,7 +600,7 @@ function GuestView({ slug, box, t, lang }) {
   if (box.opened) {
     return (
       <>
-        <h1>{t.guestClosed}</h1><p className="bx-sub">{t.guestClosedSub}</p><Chest count={box.letters} locked={false} />
+        <h1>{t.guestClosed}</h1><p className="bx-sub">{t.guestClosedSub}</p><Chest count={box.letters} locked={false} tree={t.ny && 'full'} />
         <Replies slug={slug} box={box} t={t} offer={<Offer kind="reply" lang={lang} place="reply" />} />
         <Link className="bx-btn" to={hasOwn ? makeOwn : '/box?kind=bday'}>{hasOwn ? t.myBox : t.bdayNew}</Link>
       </>
@@ -625,7 +630,7 @@ function GuestView({ slug, box, t, lang }) {
     return (
       <div ref={top}>
         <h1>{t.sentTitle}</h1><p className="bx-sub">{t.sentSub(box.name)}</p>
-        <Chest count={box.letters + justSent} drop={justSent ? t.seals[seal] : null} />
+        <Chest count={box.letters + justSent} drop={justSent ? t.seals[seal] : null} tree={t.ny && 'grow'} />
         <Replies slug={slug} box={box} t={t} waiting />
         <section className="bx-card bx-center">
           <h2>{t.wantOwn}</h2>
@@ -641,7 +646,7 @@ function GuestView({ slug, box, t, lang }) {
     <div ref={top}>
       {canGoBack && <button type="button" className="bx-back" onClick={toSent}>← {t.back}</button>}
       <h1>{box.host ? SHOP_TEXTS[lang].guestTitle(box.name) : t.guestTitle(box.name)}</h1><p className="bx-sub">{box.host ? SHOP_TEXTS[lang].guestSub(box.host, box.name, boxDate(box.open_at, lang)) : t.guestSub(box.name)}</p>
-      <Chest count={box.letters} />
+      <Chest count={box.letters} tree={t.ny && 'grow'} />
       <form onSubmit={submit} className="bx-paper">
         <div className="bx-ideas">{t.ideas.map(([label, start]) => (
           <button key={label} type="button" onClick={() => { setBody((v) => (v.trim() ? `${v.trimEnd()}\n${start}` : start).slice(0, 500)); area.current?.focus(); }}>{label}</button>))}</div>

@@ -26,3 +26,5 @@ background-image:radial-gradient(circle at 40px 60px,#fff 2px,transparent 2.6px)
 .hm.hm-newyear :focus-visible{outline-color:#F2C46B}
 @media(min-width:860px){.hm.hm-newyear .hm-card{padding-top:48px}.hm-count time{font-size:27px}.hm.hm-newyear main{padding-top:64px}}
 @media(prefers-reduced-motion:reduce){.se-snow i,.se-bulb{animation:none}}
+.hm.hm-newyear .hm-card.hm-congrats{padding-top:42px}
+@media(min-width:860px){.hm.hm-newyear .hm-card.hm-congrats{padding-top:50px}}
