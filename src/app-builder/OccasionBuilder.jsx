@@ -37,6 +37,24 @@ const C = {
   muted: 'var(--ob-muted, #7A5E6C)', cherry: 'var(--ob-cherry, #B8204F)', line: 'var(--ob-line, #F2D5DE)', on: 'var(--ob-on, #FFFFFF)',
 };
 const THEME_CSS = `
+.ob{background:linear-gradient(180deg,#fff 0%,#FFF5F8 55%,#FFEEF5 100%) fixed}
+.ob-top{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;min-height:62px;padding:8px 20px;background:var(--ob-surface,#fff)}
+.ob-top img{height:28px;display:block}.ob-ny .ob-top img{filter:brightness(0) invert(1)}
+.ob-bar{overflow-x:clip;position:relative;z-index:2;height:6px;background:var(--ob-blush,#FBD6E4)}.ob-bar i{display:block;height:100%;background:var(--ob-cherry,#F85589);transition:width .3s;position:relative;animation:none!important}.ob-bar span{position:absolute;right:-8px;top:-7px;font-size:15px;font-style:normal}
+.ob-grid{max-width:480px;margin:0 auto;padding:0 16px;display:flex;flex-direction:column;min-height:calc(100dvh - 68px)}
+.ob-form{display:contents}.ob-preview{order:1}.ob-row>[role=radiogroup]{align-self:flex-end!important}
+.ob-two{display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end}
+.ob-step{margin:22px 0 4px;text-align:center;font-size:14px;font-weight:700;color:var(--ob-muted,#7A5E6C)}
+.ob-form h1{font-size:28px;line-height:1.25;font-weight:700;text-align:center;text-wrap:balance;margin:0 0 20px}
+.ob-fields{display:flex;flex-direction:column;gap:22px;background:var(--ob-surface,#fff);border:1.5px solid var(--ob-line,#FBCADB);border-radius:24px;padding:20px;margin-bottom:20px}
+.ob-nav{order:2;position:sticky;bottom:0;margin:auto -16px 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:12px;background:var(--ob-surface,#fff);border-top:1px solid var(--ob-line,#FBCADB);z-index:3}
+.ob-back{flex:none;width:52px;height:52px;border-radius:50%;border:1.5px solid var(--ob-line,#FBCADB);background:var(--ob-surface,#fff);color:var(--ob-cherry,#B8204F);font-size:20px;display:grid;place-items:center;text-decoration:none;cursor:pointer}
+.ob-next{flex:1;min-height:52px;border:0;border-radius:99px;background:var(--ob-cherry,#C81E5B);color:var(--ob-on,#fff);font:700 16px 'Comfortaa',sans-serif;padding:8px 16px;cursor:pointer}.ob-next:disabled{opacity:.6}
+.ob :focus-visible{outline:3px solid #2A7DE1;outline-offset:2px}
+.ob-preview{display:none;min-width:0}.ob-preview.is-last{display:block;padding-bottom:28px}
+.ob-sum{margin:0;display:grid}.ob-sum>div{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center;padding:12px 0;border-top:1px solid var(--ob-line,#FBCADB)}
+.ob-sum dt{font-size:13.5px;color:var(--ob-muted,#7A5E6C)}.ob-sum dd{margin:0;font-weight:700;font-size:15px;line-height:1.45;overflow-wrap:anywhere;grid-column:1}.ob-sum button{grid-row:1/span 2;grid-column:2;min-height:44px;border:0;background:none;color:var(--ob-cherry,#B8204F);font:700 14px 'Comfortaa',sans-serif;cursor:pointer}
+@media(min-width:960px){.ob-form{display:flex;flex-direction:column;min-width:0;min-height:calc(100dvh - 68px)}.ob-grid{display:grid;align-items:start;max-width:900px;grid-template-columns:minmax(0,1fr) 340px;gap:56px}.ob-preview,.ob-preview.is-last{display:block;position:sticky;top:20px;padding:22px 0}.ob-nav{margin:auto 0 24px;border:1.5px solid var(--ob-line,#FBCADB);border-radius:99px;padding:8px;bottom:16px}}
 .ob-ny{--ob-ground:#0E1430;--ob-surface:#18214A;--ob-blush:#253064;--ob-ink:#F5F2FF;--ob-muted:#AEB6DA;--ob-cherry:#F2C46B;--ob-line:#2E3A72;--ob-on:#14183A;
   background:radial-gradient(90% 50% at 50% -10%,#2B3A84,transparent 65%),linear-gradient(180deg,#0E1430,#1C1A42)!important;position:relative;overflow:hidden;color-scheme:dark}
 .ob-ny h1{text-shadow:0 0 28px rgba(242,196,107,.35)}
@@ -72,8 +90,8 @@ function ThemeDecor() {
     </>
   );
 }
-const DISPLAY = "'Yeseva One', Georgia, serif";
-const TEXT = "'Onest', system-ui, sans-serif";
+const DISPLAY = "'Comfortaa', sans-serif"; // тот же шрифт, что в приглашении на свидание
+const TEXT = DISPLAY;
 
 // Поводы кроме дня рождения — только для владельца и только по-русски
 const SCENARIOS = [
@@ -94,6 +112,7 @@ const DEFAULT_WISH = {
 
 const PEACE_OPTIONS = ['кофе за мной', 'прогулка', 'фильм выбираешь ты', 'молчу весь вечер'];
 const MAX_PHOTOS = 5;
+const STEPS = 4; // кого · что скажем · фото и голос · проверка
 const FORM_KEY = 'senti:occasion-form';
 const DRAFT_KEY = 'senti:occasion-draft';
 
@@ -132,13 +151,16 @@ export default function OccasionBuilder() {
   const saved = useMemo(() => (editId ? null : readJson(FORM_KEY)), [editId]);
   // ?scn=newyear — ссылка из рекламы и сторис ведёт сразу на нужный повод
   const linkScn = isPublicOccasion(searchParams.get('scn')) ? searchParams.get('scn') : null;
+  const sameScn = !linkScn || linkScn === saved?.scn; // вернулись со входа на тот же повод
   const [scn, setScn] = useState(linkScn || saved?.scn || 'bday');
+  const [step, setStep] = useState(sameScn && saved?.resume ? STEPS - 1 : 0);
+  const formTop = useRef(null);
   const [to, setTo] = useState(saved?.to || '');
   const [toF, setToF] = useState(saved?.toF ?? true);
   const [from, setFrom] = useState(saved?.from || '');
   const [fromF, setFromF] = useState(saved?.fromF ?? false);
   const [rel, setRel] = useState(saved?.rel || 'friend');
-  const [wish, setWish] = useState(saved?.wish && !linkScn ? saved.wish : ((linkScn || saved?.scn) === 'newyear' ? WISHES_NY : WISHES)[lang][saved?.rel || 'friend'][0]);
+  const [wish, setWish] = useState(saved?.wish && sameScn ? saved.wish : ((linkScn || saved?.scn) === 'newyear' ? WISHES_NY : WISHES)[lang][saved?.rel || 'friend'][0]);
   const [otherWishes, setOtherWishes] = useState(DEFAULT_WISH);
   const [age, setAge] = useState(saved?.age || '');
   const [gift, setGift] = useState(saved?.gift || '');
@@ -243,7 +265,7 @@ export default function OccasionBuilder() {
   useEffect(() => {
     if (editId) return; // правка не должна оседать в черновике новой формы
     // hadPhotos — только на время входа: после ухода в Telegram файлов уже нет
-    writeJson(FORM_KEY, { scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, hadPhotos: stage === 'auth' && (photos.length > 0 || Boolean(voice) || Boolean(song)) });
+    writeJson(FORM_KEY, { resume: stage === 'auth', scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, hadPhotos: stage === 'auth' && (photos.length > 0 || Boolean(voice) || Boolean(song)) });
   }, [scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, photos.length, voice, song, stage]);
 
   const occasion = useMemo(() => {
@@ -331,6 +353,7 @@ export default function OccasionBuilder() {
   function onPublishClick() {
     if (missing) {
       setError(missing);
+      if (missing !== t.needDate) setStep(0);
       return;
     }
     setError(null);
@@ -340,6 +363,14 @@ export default function OccasionBuilder() {
       return;
     }
     setStage('pay');
+  }
+
+  function goStep(next) {
+    if (next > 0 && step === 0 && (!to.trim() || !from.trim())) { setError(!to.trim() ? t.needTo : t.needFrom); return; }
+    setError(null);
+    setStep(next);
+    if (next > step) track('occasion_step', { step: next + 1, scn: scenario });
+    formTop.current?.scrollIntoView({ block: 'start' });
   }
 
   async function applyPromo(code = promoInput) {
@@ -590,197 +621,212 @@ export default function OccasionBuilder() {
     );
   }
 
+  const nothingAdded = !photos.length && !voice && !song;
+  const last = step === STEPS - 1;
+  const backTo = editId ? '/dashboard' : '/congrats';
+  const testScenarios = SCENARIOS.filter((s) => !isPublicOccasion(s.id));
   return (
-    <div className={isNy ? 'ob-ny' : undefined} style={{ minHeight: '100vh', background: C.ground, color: C.ink, fontFamily: TEXT }}>
-      <FontLink />
+    <div className={isNy ? 'ob ob-ny' : 'ob'} style={{ minHeight: '100dvh', color: C.ink, fontFamily: TEXT }}>
       <ThemeDecor />
-      <div className="ob-wrap" style={{ maxWidth: 1080, margin: '0 auto', padding: '24px 16px 48px' }}>
-        <Link to="/dashboard" style={{ color: C.muted, fontSize: 14, textDecoration: 'none' }}>{t.back}</Link>
-        <h1 style={{ fontFamily: DISPLAY, fontSize: 36, margin: '10px 0 4px' }}>{isAdmin ? t.adminTitle : isNy ? t.titleNy : t.title}</h1>
-        <p style={{ color: C.muted, margin: '0 0 22px', fontSize: 14 }}>{isAdmin ? t.adminSub : t.sub}</p>
+      <header className="ob-top">
+        <Link to="/" aria-label="Senti"><img src="/logo.png" alt="Senti" /></Link>
+        {rich && <Toggle options={[['Русский', 'ru'], ['O‘zbekcha', 'uz']]} value={lang} onChange={(v) => { i18n.changeLanguage(v); track('occasion_lang', { lang: v }); }} />}
+      </header>
+      <div className="ob-bar" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step + 1} aria-label={t.stepOf(step + 1, STEPS)}><i style={{ width: `${((step + 1) / STEPS) * 100}%` }}><span aria-hidden="true">{isNy ? '⭐' : '❤️'}</span></i></div>
 
-        <div className="occ-grid" style={{ display: 'grid', gap: 22, alignItems: 'start' }}>
-          <style>{`.occ-grid{grid-template-columns:minmax(0,1fr)}@media(min-width:900px){.occ-grid{grid-template-columns:minmax(0,1fr) 380px}}`}</style>
-          <section style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: 18 }}>
-            {!isAdmin && !editId && (
+      <div className="ob-wrap ob-grid" ref={formTop}>
+        <section className="ob-form">
+          <p className="ob-step">{t.stepOf(step + 1, STEPS)}</p>
+          <h1>{scenario === 'sorry' ? t.stepsSorry[step] : t.steps[step]}</h1>
+          <div className="ob-fields" key={step}>
+            {step === 0 && !editId && (
               <Field label={t.occasion}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  <Chip on={isBday} onClick={() => pickScenario('bday')}>{t.occBday} · {fmt(occasionPrice('bday'))}</Chip>
+                  <Chip on={isBday} onClick={() => pickScenario('bday')}>🎂 {t.occBday} · {fmt(occasionPrice('bday'))}</Chip>
                   {isPublicOccasion('newyear') && <Chip on={isNy} onClick={() => pickScenario('newyear')}>{t.occNy} · {t.free}</Chip>}
                 </div>
-              </Field>
-            )}
-
-            {rich && (
-              <Field label={t.lang}>
-                <Toggle options={[['Русский', 'ru'], ['O‘zbekcha', 'uz']]} value={lang}
-                  onChange={(v) => { i18n.changeLanguage(v); track('occasion_lang', { lang: v }); }} />
-              </Field>
-            )}
-
-            {isAdmin && !editId && (
-              <Field label={t.what}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {SCENARIOS.map((s) => (
-                    <Chip key={s.id} on={scenario === s.id} onClick={() => pickScenario(s.id)}>
-                      {s.label}{!isPublicOccasion(s.id) ? ' · тест' : ''}
-                    </Chip>
-                  ))}
-                </div>
-              </Field>
-            )}
-
-            <Row>
-              <Field label={t.to}>
-                <input value={to} onChange={(e) => setTo(e.target.value)} maxLength={16} placeholder={t.toPh} style={inputStyle} />
-              </Field>
-              {lang === 'ru' && <Toggle options={[[t.her, true], [t.him, false]]} value={toF} onChange={setToF} />}
-            </Row>
-            <Row>
-              <Field label={t.from}>
-                <input value={from} onChange={(e) => setFrom(e.target.value)} maxLength={16} placeholder={t.fromPh} style={inputStyle} />
-              </Field>
-              {lang === 'ru' && <Toggle options={[[t.he, false], [t.she, true]]} value={fromF} onChange={setFromF} />}
-            </Row>
-
-            {rich && (
-              <Field label={t.rel}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {ROLES.map((r) => <Chip key={r} on={rel === r} onClick={() => pickRole(r)}>{t.roles[r]}</Chip>)}
-                </div>
-              </Field>
-            )}
-
-            <Field label={t.photos}>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                {photos.map((p, i) => (
-                  <div key={p.url} style={{ position: 'relative', width: 72 }}>
-                    <button type="button" onClick={() => makeCover(i)} title={t.cover}
-                      style={{ border: i === 0 ? `2px solid ${C.cherry}` : `2px solid transparent`, padding: 0, borderRadius: 12, background: 'none', cursor: 'pointer', display: 'block' }}>
-                      {mediaType(p).startsWith('video/')
-                        ? <video src={p.url} muted autoPlay loop playsInline style={thumb} />
-                        : <img src={p.url} alt="" style={thumb} />}
-                    </button>
-                    <button type="button" aria-label={t.remove} onClick={() => removePhoto(i)}
-                      style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, border: 0, background: C.ink, color: '#fff', cursor: 'pointer', fontSize: 13, lineHeight: '22px' }}>×</button>
-                    {i === 0 && <span style={{ display: 'block', textAlign: 'center', fontSize: 11, color: C.cherry, fontWeight: 600 }}>{t.cover}</span>}
-                  </div>
-                ))}
-                {photos.length < MAX_PHOTOS && (
-                  <label style={{ ...inputStyle, width: 'auto', cursor: 'pointer', color: C.muted }}>
-                    {t.add}
-                    <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={pickPhotos} style={{ display: 'none' }} />
-                  </label>
+                {isAdmin && (
+                  <details open={!isPublicOccasion(scenario)} style={{ marginTop: 4 }}>
+                    <summary style={{ color: C.muted, fontSize: 13.5, cursor: 'pointer', padding: '6px 0' }}>{t.adminMore}</summary>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingTop: 6 }}>
+                      {testScenarios.map((x) => <Chip key={x.id} on={scenario === x.id} onClick={() => pickScenario(x.id)}>{x.label}</Chip>)}
+                    </div>
+                  </details>
                 )}
-              </div>
-              <span style={{ color: C.muted, fontSize: 12 }}>{t.photosHint} {t.fileTypes}.</span>
-              {photoError && <span style={{ color: C.cherry, fontSize: 13 }}>{photoError === 'again' ? t.photoAgain : photoError}</span>}
-            </Field>
-
-            {scenario === 'sorry' ? (
+              </Field>
+            )}
+            {step === 0 && (
               <>
-                <Field label="За что извиняешься">
-                  <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={160} rows={3}
-                    placeholder="Коротко и честно. Например: что опоздал на час." style={{ ...inputStyle, resize: 'vertical' }} />
+              <Row>
+                <Field label={t.to}>
+                  <input value={to} onChange={(e) => setTo(e.target.value)} maxLength={16} placeholder={t.toPh} style={inputStyle} />
                 </Field>
-                <Field label="Предложение мира">
+                {lang === 'ru' && <Toggle options={[[t.her, true], [t.him, false]]} value={toF} onChange={setToF} />}
+              </Row>
+              <Row>
+                <Field label={t.from}>
+                  <input value={from} onChange={(e) => setFrom(e.target.value)} maxLength={16} placeholder={t.fromPh} style={inputStyle} />
+                </Field>
+                {lang === 'ru' && <Toggle options={[[t.he, false], [t.she, true]]} value={fromF} onChange={setFromF} />}
+              </Row>
+
+              {rich && (
+                <Field label={t.rel}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    {PEACE_OPTIONS.map((p) => (
-                      <Chip key={p} on={peace.includes(p)}
-                        onClick={() => setPeace((cur) => (cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p]))}>{p}</Chip>
+                    {ROLES.map((r) => <Chip key={r} on={rel === r} onClick={() => pickRole(r)}>{t.roles[r]}</Chip>)}
+                  </div>
+                </Field>
+              )}
+              </>
+            )}
+            {step === 1 && (
+              <>
+              {scenario === 'sorry' ? (
+                <>
+                  <Field label="За что извиняешься">
+                    <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={160} rows={3}
+                      placeholder="Коротко и честно. Например: что опоздал на час." style={{ ...inputStyle, resize: 'vertical' }} />
+                  </Field>
+                  <Field label="Предложение мира">
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {PEACE_OPTIONS.map((p) => (
+                        <Chip key={p} on={peace.includes(p)}
+                          onClick={() => setPeace((cur) => (cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p]))}>{p}</Chip>
+                      ))}
+                    </div>
+                  </Field>
+                </>
+              ) : rich ? (
+                <Field label={t.wish}>
+                  <textarea value={wish} onChange={(e) => setWish(e.target.value)} maxLength={220} rows={4} style={{ ...inputStyle, resize: 'vertical' }} />
+                  <span style={{ color: C.muted, fontSize: 12 }}>{t.variants}</span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    {presets[lang][rel].map((w, i) => (
+                      <Chip key={w} on={wish === w} onClick={() => { setWish(w); track('occasion_wish_preset', { rel, i }); }}>{t.variant(i + 1)}</Chip>
                     ))}
                   </div>
                 </Field>
+              ) : (
+                <Field label="Поздравление">
+                  <textarea value={otherWishes[scenario] || ''} onChange={(e) => setOtherWishes((w) => ({ ...w, [scenario]: e.target.value }))}
+                    maxLength={220} rows={4} style={{ ...inputStyle, resize: 'vertical' }} />
+                </Field>
+              )}
               </>
-            ) : rich ? (
-              <Field label={t.wish}>
-                <textarea value={wish} onChange={(e) => setWish(e.target.value)} maxLength={220} rows={4} style={{ ...inputStyle, resize: 'vertical' }} />
-                <span style={{ color: C.muted, fontSize: 12 }}>{t.variants}</span>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {presets[lang][rel].map((w, i) => (
-                    <Chip key={w} on={wish === w} onClick={() => { setWish(w); track('occasion_wish_preset', { rel, i }); }}>{t.variant(i + 1)}</Chip>
+            )}
+            {step === 2 && (
+              <>
+              <Field label={t.photos}>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {photos.map((p, i) => (
+                    <div key={p.url} style={{ position: 'relative', width: 72 }}>
+                      <button type="button" onClick={() => makeCover(i)} title={t.cover}
+                        style={{ border: i === 0 ? `2px solid ${C.cherry}` : `2px solid transparent`, padding: 0, borderRadius: 12, background: 'none', cursor: 'pointer', display: 'block' }}>
+                        {mediaType(p).startsWith('video/')
+                          ? <video src={p.url} muted autoPlay loop playsInline style={thumb} />
+                          : <img src={p.url} alt="" style={thumb} />}
+                      </button>
+                      <button type="button" aria-label={t.remove} onClick={() => removePhoto(i)}
+                        style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, border: 0, background: C.ink, color: '#fff', cursor: 'pointer', fontSize: 13, lineHeight: '22px' }}>×</button>
+                      {i === 0 && <span style={{ display: 'block', textAlign: 'center', fontSize: 11, color: C.cherry, fontWeight: 600 }}>{t.cover}</span>}
+                    </div>
                   ))}
-                </div>
-              </Field>
-            ) : (
-              <Field label="Поздравление">
-                <textarea value={otherWishes[scenario] || ''} onChange={(e) => setOtherWishes((w) => ({ ...w, [scenario]: e.target.value }))}
-                  maxLength={220} rows={4} style={{ ...inputStyle, resize: 'vertical' }} />
-              </Field>
-            )}
-
-            {rich && (
-              <Field label={t.voice}>
-                <VoiceField t={t} voice={voice} onDone={setRecorded} onError={setPhotoError} />
-                <span style={{ color: C.muted, fontSize: 12 }}>{t.voiceHint}</span>
-              </Field>
-            )}
-
-            {rich && (
-              <Field label={t.song}>
-                {song ? (
-                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 14, fontWeight: 600, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>🎵 {song.name}</span>
-                    <audio src={song.url} controls style={{ height: 36, maxWidth: '100%' }} />
-                    <button type="button" onClick={removeSong} style={ghostLink}>{t.remove}</button>
-                  </div>
-                ) : (
-                  <label style={{ ...inputStyle, width: 'auto', alignSelf: 'flex-start', cursor: 'pointer', color: C.ink, fontWeight: 600 }}>
-                    {t.songPick}
-                    <input type="file" accept="audio/*,.mp3,.m4a" onChange={pickSong} style={{ display: 'none' }} />
-                  </label>
-                )}
-                <span style={{ color: C.muted, fontSize: 12 }}>{isNy ? t.songHintNy : t.songHint}</span>
-              </Field>
-            )}
-
-            {isNy && nyMidnightOk && (
-              <Field label={t.when}>
-                <Toggle options={[[t.now, 'now'], [t.midnightNy, 'midnight']]} value={openMode} onChange={setOpenMode} />
-                {openMode === 'midnight' && <span style={{ color: C.muted, fontSize: 12 }}>{t.whenHintNy}</span>}
-              </Field>
-            )}
-            {isNy && (
-              <Field label={t.gift}>
-                <input value={gift} onChange={(e) => setGift(e.target.value)} maxLength={50} placeholder={t.giftPh} style={inputStyle} />
-              </Field>
-            )}
-            {isBday && (
-              <Field label={t.when}>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <Toggle options={[[t.now, 'now'], [t.midnight, 'midnight']]} value={openMode} onChange={setOpenMode} />
-                  {openMode === 'midnight' && (
-                    <input type="date" min={tomorrow} value={openAt} onChange={(e) => setOpenAt(e.target.value)} style={{ ...inputStyle, width: 'auto' }} />
+                  {photos.length < MAX_PHOTOS && (
+                    <label style={{ ...inputStyle, width: 'auto', cursor: 'pointer', color: C.muted }}>
+                      {t.add}
+                      <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={pickPhotos} style={{ display: 'none' }} />
+                    </label>
                   )}
                 </div>
-                {openMode === 'midnight' && <span style={{ color: C.muted, fontSize: 12 }}>{t.whenHint}</span>}
+                <span style={{ color: C.muted, fontSize: 12 }}>{t.photosHint} {t.fileTypes}.</span>
+                {photoError && <span style={{ color: C.cherry, fontSize: 13 }}>{photoError === 'again' ? t.photoAgain : photoError}</span>}
               </Field>
-            )}
-            {isBday && (
-              <Row>
-                <Field label={t.age}>
-                  <input type="number" min={1} max={120} value={age} onChange={(e) => setAge(e.target.value)} placeholder={t.agePh} style={inputStyle} />
+              {rich && (
+                <Field label={t.voice}>
+                  <VoiceField t={t} voice={voice} onDone={setRecorded} onError={setPhotoError} />
+                  <span style={{ color: C.muted, fontSize: 12 }}>{t.voiceHint}</span>
                 </Field>
+              )}
+
+              {rich && (
+                <Field label={t.song}>
+                  {song ? (
+                    <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 14, fontWeight: 600, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>🎵 {song.name}</span>
+                      <audio src={song.url} controls style={{ height: 36, maxWidth: '100%' }} />
+                      <button type="button" onClick={removeSong} style={ghostLink}>{t.remove}</button>
+                    </div>
+                  ) : (
+                    <label style={{ ...inputStyle, width: 'auto', alignSelf: 'flex-start', cursor: 'pointer', color: C.ink, fontWeight: 600 }}>
+                      {t.songPick}
+                      <input type="file" accept="audio/*,.mp3,.m4a" onChange={pickSong} style={{ display: 'none' }} />
+                    </label>
+                  )}
+                  <span style={{ color: C.muted, fontSize: 12 }}>{isNy ? t.songHintNy : t.songHint}</span>
+                </Field>
+              )}
+              </>
+            )}
+            {last && (
+              <>
+              {isNy && nyMidnightOk && (
+                <Field label={t.when}>
+                  <Toggle options={[[t.now, 'now'], [t.midnightNy, 'midnight']]} value={openMode} onChange={setOpenMode} />
+                  {openMode === 'midnight' && <span style={{ color: C.muted, fontSize: 12 }}>{t.whenHintNy}</span>}
+                </Field>
+              )}
+              {isNy && (
                 <Field label={t.gift}>
                   <input value={gift} onChange={(e) => setGift(e.target.value)} maxLength={50} placeholder={t.giftPh} style={inputStyle} />
                 </Field>
-              </Row>
+              )}
+              {isBday && (
+                <Field label={t.when}>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <Toggle options={[[t.now, 'now'], [t.midnight, 'midnight']]} value={openMode} onChange={setOpenMode} />
+                    {openMode === 'midnight' && (
+                      <input type="date" min={tomorrow} value={openAt} onChange={(e) => setOpenAt(e.target.value)} style={{ ...inputStyle, width: 'auto' }} />
+                    )}
+                  </div>
+                  {openMode === 'midnight' && <span style={{ color: C.muted, fontSize: 12 }}>{t.whenHint}</span>}
+                </Field>
+              )}
+              {isBday && (
+                <div className="ob-two">
+                  <Field label={t.age}>
+                    <input type="number" min={1} max={120} value={age} onChange={(e) => setAge(e.target.value)} placeholder={t.agePh} style={inputStyle} />
+                  </Field>
+                  <Field label={t.gift}>
+                    <input value={gift} onChange={(e) => setGift(e.target.value)} maxLength={50} placeholder={t.giftPh} style={inputStyle} />
+                  </Field>
+                </div>
+              )}
+              {scenario === 'anniv' && (
+                <Field label="Дата первого свидания">
+                  <input type="date" value={since} onChange={(e) => setSince(e.target.value)} style={inputStyle} />
+                </Field>
+              )}
+                <dl className="ob-sum">
+                  <div><dt>{t.to}</dt><dd>{to || '—'}</dd><button type="button" onClick={() => goStep(0)}>{t.change}</button></div>
+                  <div><dt>{scenario === 'sorry' ? t.steps[1] : t.wish}</dt><dd>{(scenario === 'sorry' ? reason : rich ? wish : otherWishes[scenario]) || '—'}</dd><button type="button" onClick={() => goStep(1)}>{t.change}</button></div>
+                  <div><dt>{t.steps[2]}</dt><dd>{nothingAdded ? t.sumNone : [photos.length ? `${t.sumPhotos}: ${photos.length}` : null, voice ? t.sumVoice : null, song ? t.sumSong : null].filter(Boolean).join(', ')}</dd><button type="button" onClick={() => goStep(2)}>{t.change}</button></div>
+                </dl>
+              </>
             )}
-            {scenario === 'anniv' && (
-              <Field label="Дата первого свидания">
-                <input type="date" value={since} onChange={(e) => setSince(e.target.value)} style={inputStyle} />
-              </Field>
-            )}
-
-            {error && <p role="alert" style={{ color: C.cherry, margin: 0, fontWeight: 600 }}>{error}</p>}
-            <button type="button" onClick={onPublishClick} disabled={publishing || isAdmin === null}
-              style={{ ...yesStyle, width: '100%', opacity: publishing ? 0.7 : 1 }}>
-              {publishing ? t.saving : editId ? t.saveEdit : free ? t.publishFree : t.pay(fmt(price))}
+            {error && <p role="alert" style={{ color: C.cherry, margin: 0, fontWeight: 700 }}>{error}</p>}
+          </div>
+          <div className="ob-nav">
+            {step === 0
+              ? <Link to={backTo} className="ob-back" aria-label={t.prev}>←</Link>
+              : <button type="button" className="ob-back" aria-label={t.prev} onClick={() => goStep(step - 1)}>←</button>}
+            <button type="button" className="ob-next" disabled={publishing || (last && isAdmin === null)} onClick={() => (last ? onPublishClick() : goStep(step + 1))}>
+              {last ? (publishing ? t.saving : editId ? t.saveEdit : free ? t.publishFree : t.pay(fmt(price))) : step === 2 && nothingAdded ? t.skip : t.next}
             </button>
-          </section>
+          </div>
+        </section>
 
-          <section aria-label={t.preview} style={{ position: 'sticky', top: 16 }}>
-            <p style={{ ...labelStyle, margin: '0 0 8px' }}>{t.preview}</p>
+          <section aria-label={t.preview} className={last ? 'ob-preview is-last' : 'ob-preview'}>
+            <p style={{ ...labelStyle, margin: '0 0 8px', textAlign: 'center' }}>{t.preview}</p>
             <div style={{ height: 'min(760px, 80vh)', borderRadius: 28, overflow: 'hidden', background: '#1C0B16' }}>
               <OccasionFrame
                 key={previewKey}
@@ -806,7 +852,6 @@ export default function OccasionBuilder() {
               </button>
             )}
           </section>
-        </div>
       </div>
     </div>
   );
@@ -885,14 +930,9 @@ function VoiceField({ t, voice, onDone, onError }) {
   );
 }
 
-function FontLink() {
-  return <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yeseva+One&family=Onest:wght@400;500;600;700&display=swap" />;
-}
-
 function Shell({ children, ny }) {
   return (
     <div className={ny ? 'ob-ny' : undefined} style={{ minHeight: '100vh', background: C.ground, color: C.ink, fontFamily: TEXT }}>
-      <FontLink />
       <ThemeDecor />
       <div className="ob-wrap" style={{ maxWidth: 640, margin: '0 auto', padding: '40px 16px' }}>{children}</div>
     </div>
@@ -909,13 +949,13 @@ function Field({ label, children }) {
 }
 
 function Row({ children }) {
-  return <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>{children}</div>;
+  return <div className="ob-row" style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>{children}</div>;
 }
 
 function Chip({ on, onClick, children }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
-      style={{ border: 0, borderRadius: 999, padding: '9px 16px', fontFamily: TEXT, fontSize: 14, fontWeight: 600, cursor: 'pointer',
+      style={{ border: 0, borderRadius: 999, padding: '10px 16px', minHeight: 44, fontFamily: TEXT, fontSize: 14, fontWeight: 700, cursor: 'pointer',
         background: on ? C.cherry : C.blush, color: on ? C.on : C.ink }}>
       {children}
     </button>
@@ -936,7 +976,7 @@ function Toggle({ options, value, onChange }) {
   );
 }
 
-const labelStyle = { fontSize: 11, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: C.cherry, margin: 0 };
+const labelStyle = { fontSize: 15, fontWeight: 700, color: C.ink, margin: 0 };
 const cardStyle = { background: C.surface, borderRadius: 24, padding: 20, boxShadow: '0 24px 40px -28px rgba(42,15,32,.35)' };
 const inputStyle = { width: '100%', boxSizing: 'border-box', fontFamily: TEXT, fontSize: 16, color: C.ink, background: C.ground,
   border: `1.5px solid ${C.line}`, borderRadius: 12, padding: '11px 14px', outline: 'none' };
