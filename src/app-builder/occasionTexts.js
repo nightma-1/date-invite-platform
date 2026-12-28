@@ -167,6 +167,9 @@ export const WISHES_NY = {
 export const UI = {
   ru: {
     back: '← Мои приглашения',
+    steps: ['Кого поздравляем?', 'Что скажем?', 'Фото и голос', 'Всё верно?'], stepsSorry: ['Кому это?', 'За что извиняешься?', 'Фото', 'Всё верно?'],
+    stepOf: (n, of) => `Шаг ${n} из ${of}`, next: 'Дальше', skip: 'Дальше без фото', prev: 'Назад', change: 'Изменить', adminMore: 'Другие поводы, видишь только ты',
+    sumNone: 'Не добавлены', sumPhotos: 'Фото', sumVoice: 'голос', sumSong: 'музыка',
     title: 'Поздравление с днём рождения',
     titleNy: 'Поздравление с Новым годом',
     occasion: 'Повод', occBday: 'День рождения', occNy: 'Новый год 🎄',
@@ -194,7 +197,7 @@ export const UI = {
     gift: 'Что в коробке', giftPh: 'пусто — без подарка',
     needTo: 'Напиши, кому', needFrom: 'Напиши, от кого', needDate: 'Выбери день, когда открыть',
     pay: (price) => `Оплатить · ${price} сум`, publishFree: 'Опубликовать бесплатно', saving: 'Сохраняем…',
-    preview: 'так увидит получатель',
+    preview: 'Так увидит получатель',
     payTitle: 'Как оплатить?', payClick: 'Оплатить через CLICK', payCard: 'Оплатить картой', payPayme: 'Оплатить через Payme',
     promoHave: 'Есть промокод?', promoPh: 'Промокод', promoApply: 'Применить', promoBad: 'Код не подошёл',
     promoOk: (p) => `Скидка ${p}%`, free: 'Бесплатно', publishPromo: 'Опубликовать бесплатно', cancel: 'Назад', sum: 'сум',
@@ -216,6 +219,9 @@ export const UI = {
   },
   uz: {
     back: '← Mening taklifnomalarim',
+    steps: ['Kimni tabriklaymiz?', 'Nima deymiz?', 'Rasm va ovoz', 'Hammasi to‘g‘rimi?'], stepsSorry: ['Kimga?', 'Nima uchun uzr?', 'Rasm', 'Hammasi to‘g‘rimi?'],
+    stepOf: (n, of) => `${of} qadamdan ${n}-qadam`, next: 'Davom etish', skip: 'Rasmsiz davom etish', prev: 'Orqaga', change: 'O‘zgartirish', adminMore: 'Boshqa bayramlar, faqat siz ko‘rasiz',
+    sumNone: 'Qo‘shilmagan', sumPhotos: 'Rasm', sumVoice: 'ovoz', sumSong: 'musiqa',
     title: 'Tug‘ilgan kun tabrigi',
     titleNy: 'Yangi yil tabrigi',
     occasion: 'Bayram', occBday: 'Tug‘ilgan kun', occNy: 'Yangi yil 🎄',
@@ -243,7 +249,7 @@ export const UI = {
     gift: 'Qutida nima bor', giftPh: 'bo‘sh — sovg‘asiz',
     needTo: 'Kimga ekanini yozing', needFrom: 'Kimdan ekanini yozing', needDate: 'Ochiladigan kunni tanlang',
     pay: (price) => `To‘lash · ${price} so‘m`, publishFree: 'Bepul e’lon qilish', saving: 'Saqlanmoqda…',
-    preview: 'qabul qiluvchi shunday ko‘radi',
+    preview: 'Qabul qiluvchi shunday ko‘radi',
     payTitle: 'Qanday to‘laysiz?', payClick: 'CLICK orqali to‘lash', payCard: 'Karta bilan to‘lash', payPayme: 'Payme orqali to‘lash',
     promoHave: 'Promokodingiz bormi?', promoPh: 'Promokod', promoApply: 'Qo‘llash', promoBad: 'Kod mos kelmadi',
     promoOk: (p) => `${p}% chegirma`, free: 'Bepul', publishPromo: 'Bepul e’lon qilish', cancel: 'Orqaga', sum: 'so‘m',
