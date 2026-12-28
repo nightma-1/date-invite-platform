@@ -115,7 +115,7 @@ test('шкатулка в Telegram: картинка и ссылка в чат, 
   // Привязка: только по верному ключу и только пока шкатулка ничья
   const calls = [];
   const q = { update(v) { calls.push(['update', v]); return q; }, select() { return q; }, order() { return q; }, eq(...a) { calls.push(['eq', ...a]); return q; }, is(...a) { calls.push(['is', ...a]); return Promise.resolve({ error: null }); }, limit: async () => ({ data: [box] }) };
-  assert.deepEqual(await myBox({ from: () => q }, 7, [{ slug: 'abcd1234', key: box.owner_key }, { slug: "x'", key: '1' }]), { slug: box.slug, key: box.owner_key });
+  assert.deepEqual(await myBox({ from: () => q }, 7, [{ slug: 'abcd1234', key: box.owner_key }, { slug: "x'", key: '1' }]), [{ slug: box.slug, key: box.owner_key }]);
   assert.equal(calls.filter((c) => c[0] === 'update').length, 1);
   assert.ok(calls.some((c) => c[0] === 'eq' && c[1] === 'owner_key') && calls.some((c) => c[0] === 'is' && c[1] === 'chat_id'));
 });
@@ -139,7 +139,7 @@ test('бот: приветствие про шкатулку до Нового �
   assert.match(startMessage('ru', before).text, /шкатулку/); assert.doesNotMatch(startMessage('ru', before).text, /свидани/);
   assert.match(startMessage('uz', before).text, /qutichangizni/);
   assert.match(startMessage('ru', after).text, /свидание/);
-  assert.equal(startMessage('ru', after).reply_markup.inline_keyboard.length, 2);
+  assert.match(startMessage('ru', after).reply_markup.inline_keyboard[0][0].web_app.url, /kind=bday/);
   assert.match(startMessage('uz', before).reply_markup.inline_keyboard[0][0].web_app.url, /\/box\?lang=uz&utm_source/);
 });
 
@@ -159,4 +159,38 @@ test('шкатулка: рисунок каждого уровня и итог �
   assert.ok(!chestSvg(2, { level: 0 }).includes('undefined') && !chestSvg(25).includes('NaN'));
   const box = { slug: 'abcd1234', letters: 4, open_at: '2020-01-01T00:00:00Z' };
   assert.match(storyMessage(box, 'ru', '2-3-40').photo, /&o=1&g=2-3-40$/); assert.doesNotMatch(storyMessage(box, 'ru', '2-3-4&x=1').photo, /&g=/);
+});
+
+test('шкатулки круглый год: даты, тексты, ответы, порядок', async () => {
+  const { boxDate, boxTexts, BOX_TEXTS } = await import('../src/app-box/boxTexts.js');
+  const { boxMessage, parseReplyStart, sortBoxes, shareCard } = await import('../api/_lib/newyearBox.js');
+  const at = '2027-03-04T19:00:00Z';
+  assert.equal(boxDate(at, 'ru'), '5 марта'); assert.equal(boxDate(at, 'uz'), '5-mart');
+  assert.deepEqual(Object.keys(BOX_TEXTS.ru).sort(), Object.keys(BOX_TEXTS.uz).sort());
+  for (const lang of ['ru', 'uz']) for (const kind of ['bday', 'date']) {
+    const t = boxTexts(lang, kind, at);
+    const all = Object.entries(t).filter(([k]) => ['newTitle', 'newSub', 'storyTitle', 'storySub', 'shareText', 'openedTitle', 'bodyPh', 'opensAt', 'guessNew'].includes(k)).map(([, v]) => v).join(' ') + t.guestSub('X') + t.sentSub('X');
+    assert.doesNotMatch(all, /январ|yanvar|Новы[йм] год|новогодн|Yangi yil|undefined/);
+  }
+  const box = { slug: 'abcd1234', owner_key: 'k'.repeat(24), name: 'A', lang: 'ru', letters: 2, kind: 'bday', open_at: at };
+  assert.match(boxMessage('opened', box).text, /с днём рождения/); assert.match(boxMessage('linked', box).text, /5 марта/);
+  assert.match(boxMessage('linked', { ...box, kind: 'ny' }).text, /1 января/); assert.match(shareCard(box, { username: 'b' }, 'ru').input_message_content.message_text, /5 марта/);
+  assert.deepEqual(parseReplyStart(`r-12-${'a'.repeat(24)}`), { id: 12, key: 'a'.repeat(24) }); assert.equal(parseReplyStart('r-x-1'), null);
+  const now = Date.parse('2027-02-01T00:00:00Z');
+  assert.deepEqual(sortBoxes([{ slug: 'ny', letters: 9, open_at: '2026-12-31T19:00:00Z' }, { slug: 'b', letters: 0, open_at: at }], now).map((b) => b.slug), ['b', 'ny']);
+});
+
+test('шкатулка: фото и голос только хозяину и только после открытия', async () => {
+  const { mediaLinks, mediaUpload, linkAuthor } = await import('../api/_lib/newyearBox.js');
+  const key = 'k'.repeat(24); const row = (open) => ({ photo: 'p', voice: null, hidden_at: null, ny_boxes: { owner_key: key, open_at: open } });
+  const db = (data) => { const q = { select: () => q, eq: () => q, is: () => q, update: () => q, maybeSingle: async () => ({ data }) }; return { from: () => q, storage: { from: () => ({ createSignedUrl: async (p) => ({ data: { signedUrl: `u/${p}` } }), createSignedUploadUrl: async () => ({ data: { token: 't' } }) }) } }; };
+  const past = '2020-01-01T00:00:00Z'; const future = '2099-01-01T00:00:00Z'; const a = { slug: 'abcd1234', key, id: 1 };
+  assert.deepEqual(await mediaLinks(db(row(past)), a), { photo: 'u/p' });
+  assert.equal(await mediaLinks(db(row(future)), a), null); assert.equal(await mediaLinks(db(row(past)), { ...a, key: 'x'.repeat(24) }), null);
+  assert.equal(await mediaLinks(db({ ...row(past), hidden_at: past }), a), null);
+  assert.match((await mediaUpload(db({ open_at: future }), { slug: 'abcd1234', type: 'photo' })).path, /^abcd1234\/[a-z0-9-]{36}\.jpg$/);
+  assert.equal(await mediaUpload(db({ open_at: past }), { slug: 'abcd1234', type: 'photo' }), null); assert.equal(await mediaUpload(db({ open_at: future }), { slug: 'abcd1234', type: 'constructor' }), null);
+  const letter = { id: 1, reply_key: key, author_chat: 5, reply: 'да', ny_boxes: { slug: 'abcd1234', name: 'A', lang: 'ru' } };
+  assert.equal(await linkAuthor(db(letter), { id: 1, key }, 6), null); assert.match((await linkAuthor(db(letter), { id: 1, key }, 5)).text, /«да»/);
+  assert.equal(await linkAuthor(db(letter), { id: 1, key: 'z'.repeat(24) }, 5), null);
 });

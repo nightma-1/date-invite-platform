@@ -10,11 +10,13 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { useTranslation } from 'react-i18next';
 import { track } from '../lib/analytics.js';
 import { canShareMessage, closeMiniApp, getInitData, haptic, shareMessage, showBackButton, telegramFirstName, miniAppDownload, setMiniAppColors, shareToTelegram } from '../lib/telegramMiniApp.js';
-import { boxBotUrl, boxUrl, createBox, forgetBox, getBox, getBoxKey, getOwnerBox, getLettersTotal, guessAuthor, hideLetter, isBoxSeason, markSent, myLastBox, prepareShareCard, readAuthor, readBoxLang, saveBoxLang, readDraft, readSeen, saveAuthor, saveDraft, saveSeen, sendStoryToChat, storyImageUrl, syncTelegramBox, wasSent, writeLetter } from '../lib/newyearBox.js';
-import { BOX_TEXTS } from './boxTexts.js';
+import { boxBotUrl, boxUrl, createBox, forgetBox, getBox, getBoxKey, getOwnerBox, createGroup, letterMedia, replyLetter, uploadMedia, getLettersTotal, guessAuthor, hideLetter, isBoxSeason, markSent, myLastBox, prepareShareCard, readAuthor, readBoxLang, saveBoxLang, readDraft, readSeen, saveAuthor, saveDraft, saveSeen, sendStoryToChat, storyImageUrl, syncTelegramBox, wasSent, writeLetter } from '../lib/newyearBox.js';
+import { BOX_TEXTS, boxTexts } from './boxTexts.js';
+import { Bridge, LetterMedia, MediaPicker, MyBoxes, Replies, ReplyForm } from './BoxExtras.jsx';
+import { isNewYearSeason } from '../lib/newyearSeason.js';
 import { boxStats, isRightGuess, LEVELS, levelOf, lettersToNext } from '../lib/boxLevels.js';
 import { demoBox } from './boxDemo.js';
-import { SEALS, chestSvg, storyBlob } from './boxArt.js';
+import { chestSvg, storyBlob } from './boxArt.js';
 import './box.css';
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Yeseva+One&display=swap';
@@ -28,14 +30,14 @@ function useBack(slug) {
 }
 
 /** back — письмо друга, из которого пришли; home — есть путь на главную Senti */
-function Page({ lang, setLang, back, home = true, children }) {
+export function Page({ lang, setLang, back, group, home = true, party, children }) {
   const navigate = useNavigate();
   const t = BOX_TEXTS[lang];
-  const to = back ? `/b/${back}` : home ? '/' : null;
+  const to = back ? `/b/${back}` : group ? `/g/${group.slug}` : home ? '/' : null;
   useEffect(() => (to ? showBackButton(() => navigate(to)) : undefined), [to, navigate]);
   useEffect(() => { setMiniAppColors('#1B2558', '#0E1430'); return () => setMiniAppColors(); }, []);
   return (
-    <div className="bx" lang={lang}>
+    <div className={party ? 'bx bx-party' : 'bx'} lang={lang}>
       <link rel="stylesheet" href={FONTS} />
       <div className="bx-snow" aria-hidden="true" /><div className="bx-snow bx-snow2" aria-hidden="true" />
       <header className="bx-top">
@@ -44,17 +46,17 @@ function Page({ lang, setLang, back, home = true, children }) {
           {['ru', 'uz'].map((l) => <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)}>{l.toUpperCase()}</button>)}
         </div>
       </header>
-      <main className="bx-main">{to && <Link className="bx-back" to={to}>← {back ? t.backToLetter : t.home}</Link>}{children}</main>
+      <main className="bx-main">{to && <Link className="bx-back" to={to}>← {back ? t.backToLetter : group ? t.groupBack(group.name) : t.home}</Link>}{children}</main>
     </div>
   );
 }
 
-function Chest({ count, locked = true, drop, dropKey, className = '' }) {
+export function Chest({ count, locked = true, drop, dropKey, className = '' }) {
   const svg = useMemo(() => chestSvg(count, { locked }), [count, locked]);
   return (
     <div className={`bx-chest ${className}`}>
       <div aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />
-      {drop && <div key={dropKey} className="bx-drop" aria-hidden="true"><span>{SEALS[drop]}</span></div>}
+      {drop && <div key={dropKey} className="bx-drop" aria-hidden="true"><span>{drop}</span></div>}
     </div>
   );
 }
@@ -112,7 +114,7 @@ function Fireworks() {
   return <canvas ref={ref} className="bx-fire" aria-hidden="true" />;
 }
 
-async function copyText(text) {
+export async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
@@ -238,48 +240,48 @@ function Share({ slug, boxKey, name, t, lang, count, opened, stats }) {
   );
 }
 
-function CreateForm({ t, lang, from, defaultName }) {
+const isoDay = (ms) => new Date(ms + 5 * 3600e3).toISOString().slice(0, 10);
+
+function CreateForm({ t, lang, from, defaultName, kind }) {
   const navigate = useNavigate();
+  const group = kind === 'group';
   const [name, setName] = useState(defaultName);
+  const [date, setDate] = useState(group && isBoxSeason() ? '2027-01-01' : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit(e) {
     e.preventDefault();
     if (!name.trim()) { setError(t.err.empty_name); return; }
+    if (kind !== 'ny' && !date) { setError(t.err.bad_date); return; }
     setBusy(true); setError('');
     try {
-      const box = await createBox({ name, lang, from });
-      track('box_created', { lang, from: from ? 'letter' : 'direct' });
-      navigate(`/b/${box.slug}${from ? `?from=${from}` : ''}`);
+      const made = group ? await createGroup({ name, lang, date }) : await createBox({ name, lang, from, kind, date });
+      track(group ? 'box_group_created' : 'box_created', { lang, kind, from: from ? 'letter' : 'direct' });
+      navigate(group ? `/g/${made.slug}` : `/b/${made.slug}${from ? `?from=${from}` : ''}`);
     } catch (err) { setError(t.err[err.message] || t.err.network); setBusy(false); }
   }
   return (
     <form onSubmit={submit} className="bx-card">
-      <label className="bx-label" htmlFor="bx-name">{t.yourName}</label>
-      <input id="bx-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder={t.namePh} autoComplete="given-name" />
+      <label className="bx-label" htmlFor="bx-name">{group ? t.groupName : t.yourName}</label>
+      <input id="bx-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={30} placeholder={group ? t.groupPh : t.namePh} autoComplete={group ? 'off' : 'given-name'} />
+      {kind !== 'ny' && (
+        <><label className="bx-label" htmlFor="bx-date">{group ? t.groupDate : t.bdayDate}</label>
+          <input id="bx-date" type="date" value={date} min={isoDay(Date.now() + 864e5)} max={isoDay(Date.now() + 365 * 864e5)} onChange={(e) => setDate(e.target.value)} /></>
+      )}
       {error && <p className="bx-err" role="alert">{error}</p>}
-      <button className="bx-btn" disabled={busy}>{busy ? t.creating : t.create}</button>
+      <button className="bx-btn" disabled={busy}>{busy ? t.creating : group ? t.groupCreate : t.create}</button>
       <p className="bx-small">{t.freeNote}</p>
     </form>
   );
 }
 
-function useBoxLang(initial) {
+export function useBoxLang(initial) {
   const { i18n } = useTranslation();
   const [params] = useSearchParams();
   const [chosen, setChosen] = useState(null);
   const fromUrl = ['ru', 'uz'].includes(params.get('lang')) ? params.get('lang') : null;
   const lang = chosen || fromUrl || readBoxLang() || initial || ((i18n.resolvedLanguage || 'ru').startsWith('uz') ? 'uz' : 'ru');
   return [lang, (l) => { saveBoxLang(l); setChosen(l); }];
-}
-
-function SeasonOver({ t }) {
-  return (
-    <>
-      <h1>{t.seasonOver}</h1><p className="bx-sub">{t.seasonOverSub}</p><Chest count={0} />
-      <Link className="bx-btn" to="/builder/occasion">Senti</Link>
-    </>
-  );
 }
 
 export function BoxCreatePage() {
@@ -291,8 +293,12 @@ function CreatePage({ params }) {
   const [total, setTotal] = useState(null);
   useEffect(() => { getLettersTotal().then(setTotal); }, []);
   const [lang, setLang] = useBoxLang(null);
-  const t = BOX_TEXTS[lang];
-  const wantNew = params.has('new');
+  const season = isBoxSeason();
+  const asked = params.get('kind');
+  const kind = ['bday', 'group'].includes(asked) || (asked === 'ny' && season) ? asked : season ? 'ny' : 'bday';
+  const t = useMemo(() => boxTexts(lang, kind), [lang, kind]);
+  const wantNew = params.has('new') || Boolean(asked);
+  const tab = (k) => { const q = new URLSearchParams(params); q.set('kind', k); return `/box?${q}`; };
   const back = useBack(null);
   const [found, setFound] = useState(() => ({ ready: !getInitData(), slug: myLastBox(), name: '' }));
   useEffect(() => {
@@ -303,30 +309,35 @@ function CreatePage({ params }) {
   // Шкатулка уже есть — открываем её, а не спрашиваем имя заново
   if (mine && found.ready && !wantNew) return <Navigate to={`/b/${mine}${back ? `?from=${back}` : ''}`} replace />;
   if (!found.ready) return <Page lang={lang} setLang={setLang} back={back}><p className="bx-sub" role="status">{t.loading}</p></Page>;
-  if (!isBoxSeason()) return <Page lang={lang} setLang={setLang} back={back}><SeasonOver t={t} />{mine && <Link className="bx-btn2" to={`/b/${mine}`}>{t.myBox}</Link>}</Page>;
   return (
-    <Page lang={lang} setLang={setLang} back={back}>
-      <h1>{t.newTitle}</h1>
-      <p className="bx-sub">{t.newSub}</p>
+    <Page lang={lang} setLang={setLang} back={back} party={kind !== 'ny'}>
+      <nav className="bx-tabs">{['ny', 'bday', 'group'].filter((k) => k !== 'ny' || season).map((k) => <Link key={k} to={tab(k)} replace aria-current={k === kind ? 'page' : undefined}>{t.kinds[k]}</Link>)}</nav>
+      <h1>{kind === 'group' ? t.groupTitle : t.newTitle}</h1>
+      <p className="bx-sub">{kind === 'group' ? t.groupSub : t.newSub}</p>
       {total && <p className="bx-toast">{t.total(total)}</p>}
       <Chest count={3} />
-      <CreateForm t={t} lang={lang} from={back} defaultName={wantNew ? '' : readAuthor() || found.name} />
+      <CreateForm key={kind} kind={kind} t={t} lang={lang} from={kind === 'group' ? null : back} defaultName={kind === 'group' || wantNew ? '' : readAuthor() || found.name} />
       {mine && <Link className="bx-btn2" to={`/b/${mine}`}>{t.myBox}</Link>}
-      <ol className="bx-steps">{t.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+      <ol className="bx-steps">{(kind === 'group' ? t.groupSteps : t.steps).map((x) => <li key={x}>{x}</li>)}</ol>
     </Page>
   );
 }
 
-function LetterDialog({ item, t, onClose, onHide }) {
+// письмо без слов: в тексте только значок
+const isMark = (body) => body === '🎤' || body === '📷';
+
+function LetterDialog({ item, t, onClose, onHide, onReply, loadMedia }) {
   const [ask, setAsk] = useState(null);
   const ref = useRef(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
     <dialog ref={ref} className="bx-letter" onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}>
-      <div>
-        <span className="bx-wax" aria-hidden="true">{SEALS[item.seal]}</span>
-        <p className="bx-body">{item.body}</p>
+      <div tabIndex={-1}>
+        <span className="bx-wax" aria-hidden="true">{t.seals[item.seal]}</span>
+        {!isMark(item.body) && <p className="bx-body">{item.body}</p>}
+        {(item.photo || item.voice) && loadMedia && <LetterMedia load={loadMedia} t={t} />}
         <p className="bx-author">{item.author}</p>
+        {item.reply ? <p className="bx-myreply"><b>{t.replyDone}</b>{item.reply}</p> : item.can_reply && <ReplyForm t={t} onSend={(text) => onReply(item.id, text)} />}
         {ask ? (
           <div className="bx-ask"><p>{t.hideAsk}</p>
             <button type="button" onClick={() => onHide(item.id, ask === 'report')}>{t.yes}</button><button type="button" onClick={() => setAsk(null)}>{t.no}</button></div>
@@ -362,7 +373,7 @@ function GuessDialog({ item, t, onSave, onClose }) {
   const [state, setState] = useState('');
   // фокус на окно, а не на поле: иначе клавиатура закроет подсказки
   useEffect(() => { ref.current?.showModal(); ref.current?.firstElementChild.focus(); haptic('medium'); }, []);
-  const clues = [t.clueInitial(item.initial), item.last && t.clueLast(item.last), item.name_len && t.clueLen(item.name_len), t.cluePart[item.part], t.clueWords(item.words), item.longest && t.clueLongest].filter(Boolean);
+  const clues = [t.clueInitial(item.initial), item.last && t.clueLast(item.last), item.name_len && t.clueLen(item.name_len), t.cluePart[item.part], item.words > 0 && t.clueWords(item.words), item.voice && t.clueVoice, item.photo && t.cluePhoto, item.longest && t.clueLongest].filter(Boolean);
   async function save(text) {
     setState('busy');
     try { await onSave(item.id, text); haptic('success'); if (text) setState('saved'); else ref.current.close(); } catch (e) { setState(t.err[e.message] || t.err.network); }
@@ -370,7 +381,7 @@ function GuessDialog({ item, t, onSave, onClose }) {
   return (
     <dialog ref={ref} className="bx-letter bx-guess" aria-labelledby="bx-guess-h" onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}>
       <div tabIndex={-1}>
-        <span className="bx-wax bx-shake" aria-hidden="true">{SEALS[item.seal]}</span>
+        <span className="bx-wax bx-shake" aria-hidden="true">{t.seals[item.seal]}</span>
         <ul>{clues.map((c) => <li key={c}>{c}</li>)}</ul>
         {state === 'saved' ? <p className="bx-saved" role="status"><b>{value}</b>{t.guessSaved}</p> : (
           <form onSubmit={(e) => { e.preventDefault(); if (value.trim()) save(value.trim()); }}>
@@ -466,6 +477,12 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
     await reload({ id, guess: text });
   }
 
+  async function saveReply(id, text) {
+    if (!demo && !(await replyLetter(slug, boxKey, id, text))) throw new Error('network');
+    track('box_reply', {});
+    await reload({ id, reply: text });
+  }
+
   if (box.opened && show) return <Midnight count={total} t={t} onDone={() => setShow(false)} />;
   if (box.opened) {
     const stats = boxStats(box.items);
@@ -479,14 +496,16 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
         <ul className="bx-list bx-open">
           {box.items.map((l, i) => (
             <li key={l.id} style={{ animationDelay: `${Math.min(i, 12) * 0.06}s` }}><button type="button" className={read.has(l.id) ? 'is-read' : ''} onClick={() => { setReading(l.id); setRead(new Set(read).add(l.id)); track('box_letter_read', {}); }}>
-              <span aria-hidden="true">{SEALS[l.seal]}</span><b>{l.author}</b>
+              <span aria-hidden="true">{t.seals[l.seal]}</span><b>{l.author}</b>
               {l.guess && (isRightGuess(l.guess, l.author) ? <em className="is-right">✓ {t.right}</em> : <em>{t.wrong(l.guess)}</em>)}
-              <q>{l.body}</q><i>{read.has(l.id) ? t.reread : t.readIt}</i></button></li>
+              <q>{l.photo && '📷 '}{l.voice && '🎤 '}{!isMark(l.body) && l.body}</q><i>{read.has(l.id) ? t.reread : t.readIt}</i></button></li>
           ))}
         </ul>
         {total > 0 && !demo && <Share slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={total} stats={stats} opened />}
-        <Link className="bx-btn2" to="/builder/occasion?scn=newyear">{t.greet}</Link>
-        {item && <LetterDialog item={item} t={t} onClose={() => setReading(null)} onHide={async (id, report) => { if (!demo) await hideLetter(slug, boxKey, id, report).catch(() => null); setReading(null); reload(); }} />}
+        {total > 0 && <Bridge t={t} place="owner" />}
+        {t.ny && isNewYearSeason() && <Link className="bx-btn2" to="/builder/occasion?scn=newyear">{t.greet}</Link>}
+        {!demo && <MyBoxes slug={slug} t={t} lang={lang} />}
+        {item && <LetterDialog key={item.id} item={item} t={t} loadMedia={demo ? null : () => letterMedia(slug, boxKey, item.id)} onReply={saveReply} onClose={() => setReading(null)} onHide={async (id, report) => { if (!demo) await hideLetter(slug, boxKey, id, report).catch(() => null); setReading(null); reload(); }} />}
       </>
     );
   }
@@ -497,7 +516,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
       <h1>{t.ownerTitle(box.name)}</h1>
       <p className="bx-sub" aria-live="polite">{count ? t.ownerCount(count) : t.ownerEmpty}</p>
       {toast && !flying && <p className="bx-toast" role="status" key={toast}>{toast}</p>}
-      <Chest count={count} drop={flying ? fresh[flown]?.seal : null} dropKey={flown} />
+      <Chest count={count} drop={flying ? t.seals[fresh[flown]?.seal] : null} dropKey={flown} />
       <Growth count={count} t={t} />
       <Countdown openAt={Date.parse(box.open_at)} offset={offset} t={t} onDone={() => { [600, 2500, 6000].forEach((ms) => setTimeout(reload, ms + Math.random() * 400)); }} />
       {demo ? <p className="bx-small">{t.demoNote}</p> : <Share slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={total} />}
@@ -507,7 +526,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
           <p className="bx-hintp">{t.guessHow} {Date.parse(box.open_at) - Date.now() - offset > 864e5 && t.guessNew}</p>
           <ul className="bx-list bx-sealed">{box.items.map((l) => (
             <li key={l.id}><button type="button" onClick={() => setReading(l.id)}>
-              <span aria-hidden="true">{SEALS[l.seal]}</span><b>{l.guess ? `${l.guess}?` : `${l.initial}…`}</b></button></li>))}</ul>
+              <span aria-hidden="true">{t.seals[l.seal]}</span><b>{l.guess ? `${l.guess}?` : `${l.initial}…`}</b></button></li>))}</ul>
           <p className="bx-small">{guessed > 0 && `${t.guessCount(guessed, total)}. `}{t.hintsNote}</p>
         </section>
       )}
@@ -517,7 +536,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
           <a className="bx-btn2" href={boxBotUrl(slug, boxKey)} target="_blank" rel="noreferrer" onClick={() => track('box_telegram_click', {})}>{t.tgBtn}</a>
         </section>
       ))}
-      <Link className="bx-link" to="/box?new=1">{demo ? t.makeOwn : t.more}</Link>
+      {demo ? <Link className="bx-link" to="/box?new=1">{t.makeOwn}</Link> : <MyBoxes slug={slug} t={t} lang={lang} />}
       {item && <GuessDialog key={item.id} item={item} t={t} onSave={saveGuess} onClose={() => setReading(null)} />}
     </>
   );
@@ -526,14 +545,15 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
 /** /box?demo=midnight — посмотреть полночь заранее, на выдуманных письмах */
 function DemoPage() {
   const [lang, setLang] = useBoxLang(null);
+  const t = useMemo(() => boxTexts(lang), [lang]);
   const [box, setBox] = useState(() => demoBox(lang));
   // язык переключили — письма примера тоже меняем, отсчёт не сбиваем
   useEffect(() => { setBox((b) => (b.lang === lang ? b : { ...demoBox(lang), open_at: b.open_at, opened: b.opened })); }, [lang]);
   const reload = useCallback((g) => setBox((b) => {
-    const items = b.items.map((l) => (l.id === g?.id ? { ...l, guess: g.guess || null } : l));
+    const items = b.items.map((l) => (l.id === g?.id ? { ...l, ...('reply' in g ? { reply: g.reply } : { guess: g.guess || null }) } : l));
     return { ...b, items, now: new Date().toISOString(), opened: Date.now() >= Date.parse(b.open_at) };
   }), []);
-  return <Page lang={lang} setLang={setLang}><OwnerView demo slug="primer00" box={box} reload={reload} t={BOX_TEXTS[lang]} lang={lang} /></Page>;
+  return <Page lang={lang} setLang={setLang}><OwnerView demo slug="primer00" box={box} reload={reload} t={t} lang={lang} /></Page>;
 }
 
 function GuestView({ slug, box, t, lang }) {
@@ -553,36 +573,52 @@ function GuestView({ slug, box, t, lang }) {
   const area = useRef(null);
   const top = useRef(null);
 
+  const [media, setMedia] = useState({ photo: null, voice: null });
+  const makeOwn = hasOwn ? `/b/${myLastBox()}?from=${slug}&lang=${lang}` : `/box?from=${slug}&lang=${lang}${t.ny ? '' : '&kind=bday'}`;
+
   if (box.opened) {
-    return <><h1>{t.guestClosed}</h1><p className="bx-sub">{t.guestClosedSub}</p><Chest count={box.letters} locked={false} /><Link className="bx-btn" to="/builder/occasion">Senti</Link></>;
+    return (
+      <>
+        <h1>{t.guestClosed}</h1><p className="bx-sub">{t.guestClosedSub}</p><Chest count={box.letters} locked={false} />
+        <Replies slug={slug} box={box} t={t} />
+        <Link className="bx-btn" to={hasOwn ? makeOwn : '/box?kind=bday'}>{hasOwn ? t.myBox : t.bdayNew}</Link>
+        <Bridge t={t} place="author" />
+      </>
+    );
   }
   async function submit(e) {
     e.preventDefault();
-    if (!body.trim()) { setError(t.err.empty_body); area.current?.focus(); return; }
+    if (!body.trim() && !media.photo && !media.voice) { setError(t.err.empty_body); area.current?.focus(); return; }
     if (!author.trim()) { setError(t.err.empty_name); return; }
     setState('busy'); setError('');
     try {
-      await writeLetter(slug, { author, body, seal });
-      track('box_letter_sent', { lang, seal, length: body.length });
+      let photo = null; let voice = null;
+      try {
+        if (media.photo) photo = await uploadMedia(slug, media.photo.blob, 'photo');
+        if (media.voice) voice = await uploadMedia(slug, media.voice.blob, media.voice.type);
+      } catch (err) { console.error('box: media upload failed', err); setError(t.mediaFail); setState('write'); return; }
+      await writeLetter(slug, { author, body, seal, photo, voice });
+      track('box_letter_sent', { lang, seal, length: body.length, photo: Boolean(photo), voice: Boolean(voice) });
+      setMedia({ photo: null, voice: null });
       saveDraft(slug, null); saveAuthor(author); markSent(slug);
       setJustSent((n) => n + 1); setBody('');
       setState('sent');
       top.current?.scrollIntoView({ behavior: 'smooth' });
     } catch (err) { setError(t.err[err.message] || t.err.network); setState('write'); }
   }
-  const makeOwn = `/box?from=${slug}&lang=${lang}`;
   if (state === 'sent') {
     return (
       <div ref={top}>
         <h1>{t.sentTitle}</h1><p className="bx-sub">{t.sentSub(box.name)}</p>
-        <Chest count={box.letters + justSent} drop={justSent ? seal : null} />
+        <Chest count={box.letters + justSent} drop={justSent ? t.seals[seal] : null} />
+        <Replies slug={slug} box={box} t={t} waiting />
         <section className="bx-card bx-center">
           <h2>{t.wantOwn}</h2>
           <Link className="bx-btn" to={makeOwn} onClick={() => track('box_make_own_click', { place: 'sent' })}>{hasOwn ? t.myBox : t.makeOwn}</Link>
           {!hasOwn && <p className="bx-small">{t.freeNote}</p>}
         </section>
         <button type="button" className="bx-btn2" onClick={() => { setState('write'); top.current?.scrollIntoView(); }}>{t.another}</button>
-        <Link className="bx-link" to="/builder/occasion?scn=newyear" onClick={() => track('box_greeting_click', {})}>{t.greet}</Link>
+        {t.ny && <Link className="bx-link" to="/builder/occasion?scn=newyear" onClick={() => track('box_greeting_click', {})}>{t.greet}</Link>}
       </div>
     );
   }
@@ -596,10 +632,11 @@ function GuestView({ slug, box, t, lang }) {
           <button key={label} type="button" onClick={() => { setBody((v) => (v.trim() ? `${v.trimEnd()}\n${start}` : start).slice(0, 500)); area.current?.focus(); }}>{label}</button>))}</div>
         <textarea ref={area} value={body} onChange={(e) => setBody(e.target.value)} maxLength={500} rows={6} placeholder={t.bodyPh} aria-label={t.bodyPh} />
         <span className="bx-len">{body.trim() && `${t.draftSaved} · `}{body.length}/500</span>
+        <MediaPicker value={media} onChange={setMedia} t={t} />
         <label className="bx-label" htmlFor="bx-from">{t.from}</label>
         <input id="bx-from" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={30} placeholder={t.fromPh} autoComplete="given-name" />
         <fieldset><legend className="bx-label">{t.chooseSeal}</legend>
-          <div className="bx-seals">{Object.entries(SEALS).map(([id, e]) => <button key={id} type="button" aria-pressed={seal === id} aria-label={id} onClick={() => setSeal(id)}>{e}</button>)}</div></fieldset>
+          <div className="bx-seals">{Object.entries(t.seals).map(([id, e]) => <button key={id} type="button" aria-pressed={seal === id} aria-label={id} onClick={() => setSeal(id)}>{e}</button>)}</div></fieldset>
         {error && <p className="bx-err" role="alert">{error}</p>}
         <button className="bx-btn" disabled={state === 'busy'}>{state === 'busy' ? t.sealing : t.seal}</button>
         <p className="bx-small">{t.cantEdit}</p>
@@ -614,7 +651,8 @@ export function BoxPage() {
   const boxKey = getBoxKey(slug);
   const [data, setData] = useState({ status: 'loading' });
   const [lang, setLang] = useBoxLang(data.box?.lang);
-  const t = BOX_TEXTS[lang];
+  const { kind, open_at: openAt } = data.box || {};
+  const t = useMemo(() => boxTexts(lang, kind, openAt), [lang, kind, openAt]);
   const synced = useRef(false);
   const back = useBack(slug);
 
@@ -638,7 +676,7 @@ export function BoxPage() {
   useEffect(() => { if (data.status === 'ok') track('box_view', { owner: data.owner, opened: data.box.opened }); }, [data.status, data.owner, data.box?.opened]);
 
   return (
-    <Page lang={lang} setLang={setLang} back={back} home={data.status === 'missing' || Boolean(data.owner)}>
+    <Page lang={lang} setLang={setLang} back={back} group={data.box?.group} party={!t.ny} home={data.status === 'missing' || Boolean(data.owner)}>
       {data.status === 'loading' && <p className="bx-sub" role="status">{t.loading}</p>}
       {data.status === 'error' && <><p className="bx-sub" role="alert">{t.err.network}</p><button type="button" className="bx-btn" onClick={reload}>{t.retry}</button></>}
       {data.status === 'missing' && <><h1>{t.notFound}</h1><p className="bx-sub">{t.err.not_found}</p><Chest count={0} /><Link className="bx-btn" to="/box">{t.makeOwn}</Link></>}

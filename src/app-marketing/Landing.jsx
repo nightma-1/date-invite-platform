@@ -19,13 +19,14 @@ import { SupportTrigger } from '../components/ui/SupportDialog.jsx';
 import { listDefaultGifs, getCachedDefaultGifs, preloadMedia } from '../lib/mediaLibrary.js';
 import { LANDING_DEMO_KEY, getCachedSiteContent, loadSiteContent } from '../lib/siteContent.js';
 import { chestSvg } from '../app-box/boxArt.js';
+import { boxDate } from '../app-box/boxTexts.js';
 import { isBoxSeason, NY_BOX_CLOSE } from '../lib/newyearSeason.js';
 import { getLettersTotal, getMyBox, myLastBox } from '../lib/newyearBox.js';
 import { track } from '../lib/analytics.js';
 import { supabase } from '../lib/supabaseClient.js';
 
 // Куда ведёт плашка «Новое» над заголовком (текст — landing.newsPill)
-const NEWS_LINK = isBoxSeason() ? '/box' : '/builder/occasion';
+const NEWS_LINK = isBoxSeason() ? '/box' : '/box?kind=bday';
 
 // Живое превью в шапке — не статичная картинка, а настоящий проход по
 // всему сценарию (вопрос → реакция → дата → выбор → финал) на примерных
@@ -282,7 +283,7 @@ export default function Landing() {
   const { t, i18n } = useTranslation();
   const myBox = useMyBox();
   const boxLang = (i18n.resolvedLanguage || 'ru').startsWith('uz') ? 'uz' : 'ru';
-  const boxLink = myBox ? `/b/${myBox.slug}?lang=${boxLang}` : '/box';
+  const boxLink = myBox ? `/b/${myBox.slug}?lang=${boxLang}` : NEWS_LINK;
   const boxCount = myBox?.count === undefined ? '' : `: ${myBox.count} 💌`;
   const [openFaq, setOpenFaq] = useState(null);
 
@@ -367,7 +368,7 @@ export default function Landing() {
                   boxShadow: `0 8px 20px -12px ${T.pink}80`,
                 }}
               >
-                {myBox ? `🎁 ${t('landing.box.mine')}${boxCount}` : t(isBoxSeason() ? 'landing.newsPillBox' : 'landing.newsPill')} <span style={{ color: T.pink }}>→</span>
+                {myBox ? `🎁 ${t('landing.box.mine')}${boxCount}` : t(isBoxSeason() ? 'landing.newsPillBox' : 'landing.box.bdayTitle')} <span style={{ color: T.pink }}>→</span>
               </Link>
               <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: T.pink, marginBottom: 14 }}>
                 {t('landing.heroTag')}
@@ -411,7 +412,7 @@ export default function Landing() {
       </section>
 
       {/* Новогодняя шкатулка писем: исчезает сама 1 января (newyearSeason.js) */}
-      {(isBoxSeason() || myBox) && (
+      {(
         <section className="mx-auto max-w-[1040px] px-5 pt-10">
           <Link
             to={boxLink}
@@ -421,12 +422,16 @@ export default function Landing() {
           >
             <span aria-hidden="true" className="landing-box-art" dangerouslySetInnerHTML={{ __html: chestSvg(myBox ? myBox.count || 0 : 4, { locked: !myBox?.opened }) }} />
             <span style={{ flex: 1 }}>
-              <b style={{ display: 'block', fontSize: 26, lineHeight: 1.2, marginBottom: 8 }}>{!myBox ? t('landing.box.title') : myBox.name ? t('landing.box.mineTitle', { name: myBox.name }) : t('landing.box.mine')}</b>
-              <span style={{ display: 'block', fontSize: 16, lineHeight: 1.5, color: '#B9BFE0', maxWidth: 460 }}>{!myBox ? t('landing.box.text') : myBox.opened ? t('landing.box.mineOpened') : myBox.count ? t('landing.box.mineCount', { n: myBox.count }) : t('landing.box.mineEmpty')}</span>
+              <b style={{ display: 'block', fontSize: 26, lineHeight: 1.2, marginBottom: 8 }}>{!myBox ? t(isBoxSeason() ? 'landing.box.title' : 'landing.box.bdayTitle') : myBox.name ? t('landing.box.mineTitle', { name: myBox.name }) : t('landing.box.mine')}</b>
+              <span style={{ display: 'block', fontSize: 16, lineHeight: 1.5, color: '#B9BFE0', maxWidth: 460 }}>{!myBox ? t(isBoxSeason() ? 'landing.box.text' : 'landing.box.bdayText') : myBox.opened ? t('landing.box.mineOpened') : myBox.count ? t('landing.box.mineCount', { n: myBox.count, d: boxDate(myBox.openAt, boxLang) }) : t('landing.box.mineEmpty')}</span>
               <LettersTotal />
             </span>
             <span style={{ background: '#F2C46B', color: '#2A1030', fontWeight: 700, fontSize: 16, borderRadius: 100, padding: '15px 26px', marginTop: 8 }}>{t(myBox ? 'landing.box.mineBtn' : 'landing.box.btn')}</span>
           </Link>
+          <p style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '4px 22px', margin: '14px 0 0', fontFamily: T.font, fontWeight: 700, fontSize: 15 }}>
+            <Link to="/box?kind=bday" onClick={() => track('landing_box_click', { place: 'bday' })} style={{ color: T.pink, padding: '10px 0' }}>{t('landing.box.bdayTitle')}</Link>
+            <Link to="/box?kind=group" onClick={() => track('landing_box_click', { place: 'group' })} style={{ color: T.pink, padding: '10px 0' }}>{t('landing.box.groupTitle')}</Link>
+          </p>
           <style>{'.landing-box-art{display:block;width:190px;flex:none}.landing-box-art svg{display:block;width:100%;height:auto}'}</style>
         </section>
       )}

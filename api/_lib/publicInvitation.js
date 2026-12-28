@@ -10,13 +10,14 @@
 export const SLUG_RE = /^[a-z0-9]{4,16}$/;
 
 /** Новогодняя шкатулка: имя и язык для превью. Писем эта функция базы не отдаёт. */
-export async function fetchBox(slug) {
+export const fetchGroup = (slug) => fetchBox(slug, 'ny_group_get');
+export async function fetchBox(slug, fn = 'ny_box_get') {
   if (!/^[a-z0-9]{8}$/.test(slug || '')) return null;
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_ANON_KEY;
   if (!url || !key) return null;
   try {
-    const res = await fetch(`${url}/rest/v1/rpc/ny_box_get`, {
+    const res = await fetch(`${url}/rest/v1/rpc/${fn}`, {
       method: 'POST',
       headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ p_slug: slug }),

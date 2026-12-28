@@ -84,9 +84,9 @@ async function boxApi(body) {
 export async function syncTelegramBox() {
   if (!getInitData()) return null;
   try {
-    const boxes = Object.entries(readKeys()).slice(-5).map(([slug, key]) => ({ slug, key }));
+    const boxes = Object.entries(readKeys()).slice(-8).map(([slug, key]) => ({ slug, key }));
     const r = await boxApi({ action: 'box_mine', boxes });
-    if (r.box) saveBoxKey(r.box.slug, r.box.key);
+    (r.boxes || (r.box ? [r.box] : [])).slice().reverse().forEach((b) => saveBoxKey(b.slug, b.key)); // главная — последней
     return r;
   } catch (e) {
     console.error('box: telegram sync failed', e);
@@ -132,7 +132,7 @@ export async function getMyBox() {
   if (!slug) return null;
   const box = await getOwnerBox(slug, getBoxKey(slug));
   if (!box) { forgetBox(slug); return null; }
-  return { slug, name: box.name, count: box.items.length, opened: box.opened };
+  return { slug, name: box.name, count: box.items.length, opened: box.opened, ny: box.kind === 'ny', openAt: box.open_at };
 }
 
 /** Mini App открыт кнопкой ?startapp=w-<slug> или newbox — ведём сразу туда */
@@ -153,20 +153,45 @@ export const boxBotUrl = (slug, key) => `https://t.me/sentiuz_bot?start=box-${sl
 async function call(fn, args) {
   const { data, error } = await supabase.rpc(fn, args);
   if (error) {
-    const code = ['empty_name', 'empty_body', 'closed', 'too_many', 'not_found'].find((c) => error.message?.includes(c)) || 'network';
+    const code = ['empty_name', 'empty_body', 'bad_date', 'bad_media', 'closed', 'too_many', 'not_found'].find((c) => error.message?.includes(c)) || 'network';
     throw new Error(code);
   }
   return data;
 }
 
-export async function createBox({ name, lang, from }) {
-  const box = await call('ny_box_create', { p_name: name, p_lang: lang, p_from: from || null, p_visitor: getVisitorId() });
+export async function createBox({ name, lang, from, kind = 'ny', date = null, group = null }) {
+  const box = await call('ny_box_new', { p_name: name, p_lang: lang, p_kind: kind, p_date: date || null, p_group: group, p_from: from || null, p_visitor: getVisitorId() });
   saveBoxKey(box.slug, box.key);
   return box;
 }
 export const getBox = (slug) => call('ny_box_get', { p_slug: slug });
 export const getOwnerBox = (slug, key) => call('ny_box_owner', { p_slug: slug, p_key: key });
-export const writeLetter = (slug, { author, body, seal }) => call('ny_box_write', { p_slug: slug, p_author: author, p_body: body, p_seal: seal, p_visitor: getVisitorId() });
+const LETTERS = 'senti_ny_letters';
+/** Свои письма в эту шкатулку: по ключу письма виден ответ */
+export const myLetters = (slug) => readStore('localStorage', LETTERS)[slug] || [];
+export async function writeLetter(slug, { author, body, seal, photo = null, voice = null }) {
+  const r = await call('ny_letter_write', { p_slug: slug, p_author: author, p_body: body, p_seal: seal, p_visitor: getVisitorId(), p_photo: photo, p_voice: voice });
+  writeStore('localStorage', LETTERS, { ...readStore('localStorage', LETTERS), [slug]: [...myLetters(slug), { id: r.id, key: r.key }].slice(-10) });
+  if (getInitData()) boxApi({ action: 'box_author', id: r.id, key: r.key }).catch((e) => console.error('box: reply link failed', e));
+  return r;
+}
+export const letterStatus = ({ id, key }) => call('ny_letter_status', { p_id: id, p_key: key });
+export const replyBotUrl = ({ id, key }) => `https://t.me/sentiuz_bot?start=r-${id}-${key}`;
+export const replyLetter = (slug, key, id, text) => call('ny_box_reply', { p_slug: slug, p_key: key, p_id: id, p_text: text });
+
+/** Загрузить фото или голос. Возвращает путь для письма. */
+export async function uploadMedia(slug, blob, type) {
+  const { path, token } = await boxApi({ action: 'box_upload', slug, type });
+  const { error } = await supabase.storage.from('box-media').uploadToSignedUrl(path, token, blob, { contentType: { photo: 'image/jpeg', webm: 'audio/webm', m4a: 'audio/mp4' }[type] });
+  if (error) throw error;
+  return path;
+}
+export const letterMedia = (slug, key, id) => boxApi({ action: 'box_media', slug, key, id });
+
+export const createGroup = ({ name, lang, date }) => call('ny_group_new', { p_name: name, p_lang: lang, p_date: date || null, p_visitor: getVisitorId() });
+export const getGroup = (slug) => call('ny_group_get', { p_slug: slug });
+export const groupUrl = (slug) => `${window.location.origin}/g/${slug}`;
+export const otherBoxes = (slug) => Object.keys(readKeys()).filter((s) => s !== slug).slice(-6).reverse();
 export const guessAuthor = (slug, key, id, guess) => call('ny_box_guess', { p_slug: slug, p_key: key, p_id: id, p_guess: guess });
 /** Настоящее число писем на всём сайте; null, пока их меньше тысячи */
 export const getLettersTotal = () => call('ny_box_total', {}).catch(() => null);

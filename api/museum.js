@@ -11,6 +11,7 @@
 import crypto from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import { rateLimit, clientIp } from './_lib/rateLimit.js';
+import { cleanupBoxMedia } from './_lib/newyearBox.js';
 
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
 const GRACE_DAYS = 7;
@@ -134,6 +135,7 @@ async function cleanup(req, res) {
     return res.status(401).json({ error: 'unauthorized' });
   }
   const db = admin();
+  await cleanupBoxMedia(db).catch((e) => console.error('box media cleanup failed', e?.message || e));
   const cutoff = new Date(Date.now() - GRACE_DAYS * 86400000).toISOString();
   const { data, error } = await db
     .from('museum_content')

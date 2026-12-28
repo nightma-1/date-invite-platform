@@ -10,7 +10,7 @@
  * Поэтому в ней имя и интрига, но ни слова о содержимом: сюрприз — внутри.
  */
 
-import { fetchPublicInvitation, fetchBox } from '../_lib/publicInvitation.js';
+import { fetchPublicInvitation, fetchBox, fetchGroup } from '../_lib/publicInvitation.js';
 import { boxText, cleanName, previewVersion, occasionText } from '../_lib/ogCards.js';
 
 export const config = { runtime: 'edge' };
@@ -49,15 +49,16 @@ function page({ title, description, image, url }) {
 export default async function handler(request) {
   const reqUrl = new URL(request.url);
   const origin = reqUrl.origin;
-  const boxSlug = reqUrl.searchParams.get('box');
+  const groupSlug = reqUrl.searchParams.get('group');
+  const boxSlug = groupSlug || reqUrl.searchParams.get('box');
   if (boxSlug) {
-    const box = await fetchBox(boxSlug);
-    const t = box ? boxText(box) : { title: 'Senti', sub: 'Новогодняя шкатулка писем' };
+    const box = await (groupSlug ? fetchGroup : fetchBox)(boxSlug);
+    const t = box ? boxText(box) : { title: 'Senti', sub: 'Шкатулка писем от друзей' };
     return new Response(page({
       title: t.title,
       description: `${t.sub}.`,
-      image: box ? `${origin}/api/og/image?box=${boxSlug}` : `${origin}/og-default.png`,
-      url: `${origin}/b/${encodeURIComponent(boxSlug)}`,
+      image: box ? `${origin}/api/og/image?${groupSlug ? 'group' : 'box'}=${boxSlug}` : `${origin}/og-default.png`,
+      url: `${origin}/${groupSlug ? 'g' : 'b'}/${encodeURIComponent(boxSlug)}`,
     }), {
       status: 200,
       headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, s-maxage=300, stale-while-revalidate=600', 'x-robots-tag': 'noindex, nofollow' },

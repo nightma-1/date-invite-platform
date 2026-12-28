@@ -20,7 +20,7 @@
 // шрифта, поэтому у каждого подмножества своё имя, а в fontFamily — список.
 // Латиница первой: в ней цифры и пунктуация, которых нет в кириллице.
 import { chestSvg } from '../../src/app-box/boxArt.js';
-import { BOX_TEXTS } from '../../src/app-box/boxTexts.js';
+import { boxTexts, boxDate } from '../../src/app-box/boxTexts.js';
 import { levelOf } from '../../src/lib/boxLevels.js';
 
 export const OG_FONT_FILES = [
@@ -203,9 +203,13 @@ export function inviteCard({ name, templateKey, headline = 'это тебе', su
 /** Новогодняя шкатулка: тексты превью */
 export function boxText(box) {
   const n = cleanName(box?.name);
-  return box?.lang === 'uz'
-    ? { title: `${n} xatingizni kutmoqda`, sub: '1-yanvar soat 00:00 da ochiladi', cta: 'Xat yozish' }
-    : { title: `${n} ждёт твоё письмо`, sub: 'Откроется 1 января в 00:00', cta: 'Написать письмо' };
+  const uz = box?.lang === 'uz';
+  if (box?.members) { // общая ссылка для класса или семьи
+    const d = boxDate(box.open_at, box.lang);
+    return uz ? { title: `${n}: bir-birimizga xat yozamiz`, sub: `Xatlar ${d} soat 00:00 da ochiladi`, cta: 'Qatnashish' } : { title: `${n}: пишем письма друг другу`, sub: `Письма откроются ${d} в 00:00`, cta: 'Участвовать' };
+  }
+  const { opensAt } = boxTexts(box?.lang, box?.kind, box?.open_at);
+  return uz ? { title: `${n} xatingizni kutmoqda`, sub: opensAt, cta: 'Xat yozish' } : { title: `${n} ждёт твоё письмо`, sub: opensAt, cta: 'Написать письмо' };
 }
 
 export function boxCard(box) {
@@ -232,15 +236,14 @@ export function boxCard(box) {
 /** Картинка шкатулки для сторис 1080×1920 (та же, что рисует сайт в boxArt.js). */
 export function boxStoryCard(box, langInput, stats = null) {
   const uz = langInput === 'uz';
+  const T = boxTexts(langInput, box.kind, box.open_at);
   const n = Number(box.letters) || 0;
   const m10 = n % 10; const m100 = n % 100;
   const word = m10 === 1 && m100 !== 11 ? 'письмо' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'письма' : 'писем';
   const t = box.opened
-    ? { title: uz ? `Menga ${n} ta xat yozishdi` : `Мне написали ${n} ${word}`, sub: uz ? 'Yangi 2027-yil muborak!' : 'С Новым 2027 годом!',
-      note: stats ? BOX_TEXTS[uz ? 'uz' : 'ru'].storyGuess(stats) : null }
+    ? { title: uz ? `Menga ${n} ta xat yozishdi` : `Мне написали ${n} ${word}`, sub: T.storyDoneSub, note: stats ? T.storyGuess(stats) : null }
     : {
-      title: uz ? 'Menga Yangi yil xati yozing' : 'Напиши мне новогоднее письмо',
-      sub: uz ? '1-yanvar soat 00:00 da o‘qiyman' : 'Прочитаю ровно в 00:00 1 января',
+      title: T.storyTitle, sub: T.storySub,
       note: uz ? (n ? `Ichida ${n} ta xat bor` : 'Birinchi xatni siz yozing') : (n ? `Уже ${n} ${word} внутри` : 'Напиши первое'),
       hint: uz ? 'havola shu yerda' : 'ссылка здесь',
     };
