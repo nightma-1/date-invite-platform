@@ -3,22 +3,11 @@
 .hm-top{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:1080px;margin:0 auto;padding:16px 20px 0;position:relative;z-index:5}
 .hm-top>a{flex:none}.hm-top img{height:32px;width:auto;max-width:none;display:block}.hm-top nav{display:flex;align-items:center;gap:8px}
 .hm-mine{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;color:var(--ink);font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}
-.hm main{width:100%;max-width:1080px;margin:0 auto;padding:16px 16px 40px;flex:1}
+.hm main{width:100%;max-width:1080px;margin:0 auto;padding:22px 16px 40px;flex:1}
 .hm h1{font-size:clamp(31px,8.4vw,52px);line-height:1.12;font-weight:700;text-wrap:balance;margin:0 0 12px}
 .hm-sub{font-size:16px;line-height:1.55;color:var(--soft);max-width:46ch;margin:0 0 24px}
 .hm-box{display:flex;align-items:center;gap:10px;min-height:52px;margin:0 0 14px;padding:0 18px;border-radius:18px;background:#1B2558;color:#fff;text-decoration:none;font-size:15px}
 .hm-box span{color:#F2C46B;font-weight:700}.hm-box i{margin-left:auto;font-style:normal}
-.hm-hero{position:relative;isolation:isolate;overflow:hidden;border-radius:32px;margin:0 0 30px;color:#FFF6F3;background:radial-gradient(80% 60% at 78% 8%,#6B2358,transparent 70%),radial-gradient(70% 60% at 8% 0%,#2B3A84,transparent 70%),linear-gradient(180deg,#0E1430,#3A1640 78%,#6B2447)}
-.hm-sky{display:block;width:100%;height:200px}
-.hm-hero-in{padding:0 20px 22px;position:relative}
-.hm .hm-hero h1{font-size:clamp(27px,7.6vw,46px);line-height:1.14;margin:0 0 10px}
-.hm-hero p{font-size:16px;line-height:1.5;color:#E3D3E4;margin:0 0 16px;max-width:38ch}
-.hm-hero form{display:grid;gap:10px}
-.hm-hero input{width:100%;min-width:0;min-height:54px;border:1.5px solid #FFFFFF3D;border-radius:99px;background:#FFFFFF14;color:#fff;font:700 17px 'Comfortaa',sans-serif;padding:0 22px}
-.hm-hero input::placeholder{color:#D6C3D8;font-weight:500}
-.hm-hero button{min-height:54px;border:0;border-radius:99px;background:linear-gradient(135deg,#FFE7A8,#F2C46B);color:#2A1030;font:700 16px 'Comfortaa',sans-serif;padding:0 26px;cursor:pointer;white-space:nowrap;transition:transform .15s}.hm-hero button:active{transform:scale(.97)}
-.hm-hero .hm-hero-note{font-size:14.5px;color:#F2C46B;margin:12px 0 0}.hm-hero-note:empty{display:none}
-.hm .hm-ask{font-size:clamp(24px,6.4vw,34px);margin:0 0 16px;text-wrap:balance}
 .hm-cards{display:grid;gap:14px}
 .hm-card{display:grid;grid-template-columns:118px 1fr;align-items:center;gap:14px;border-radius:28px;padding:20px 20px 20px 16px;text-decoration:none;color:inherit;overflow:hidden;transition:transform .2s}
 .hm-card:active{transform:scale(.985)}
@@ -43,12 +32,10 @@
 .hm-row-surprise{background:#5A1D45;color:#fff}.hm-row-surprise p{color:#F0D3E6}.hm-row-newyear{background:#1B2558;color:#fff}.hm-row-newyear p{color:#C9CDE8}.hm-row-box{background:#FFE3EC}
 .hm :focus-visible{outline:3px solid #C81E5B;outline-offset:3px;border-radius:12px}
 @media(max-width:420px){.hm-row{grid-template-columns:40px 1fr}.hm-row em{grid-column:2}}
-@media(min-width:860px){.hm main{padding-top:56px}.hm-sub{font-size:18px;margin-bottom:34px}.hm h2{font-size:26px}.hm-card p{font-size:16px}
+@media(min-width:860px){.hm main{padding:44px 20px 60px}.hm-sub{font-size:18px;margin-bottom:34px}.hm h2{font-size:26px}.hm-card p{font-size:16px}
 .hm-cards{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:18px}.hm-card{grid-template-columns:200px 1fr;gap:24px;padding:28px}
 .hm-date{grid-column:2;grid-row:1/span 2;grid-template-columns:1fr;align-content:start;padding:30px 28px 22px}.hm-letters,.hm-congrats{grid-column:1}.hm-sample{max-width:300px}
 .hm-how ol{grid-template-columns:repeat(3,1fr);gap:28px}.hm-rows{grid-template-columns:1fr 1fr}}
-@media(min-width:860px){.hm-hero{display:grid;align-items:center;min-height:430px;margin-bottom:46px}.hm-hero>*{grid-area:1/1}.hm-sky{height:100%;width:54%;justify-self:end}.hm-hero-in{padding:44px 0 44px 48px;max-width:500px}.hm-hero p{font-size:18px}.hm-hero form{grid-template-columns:1fr auto}.hm .hm-ask{margin-bottom:22px}.hm main{padding:20px 20px 60px}}
 @media(hover:hover){.hm-card:not(.hm-date):hover,.hm-row:hover{transform:translateY(-3px)}.hm-row{transition:transform .2s}}
 @supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){.hm-how li{animation:hm-in linear both;animation-timeline:view();animation-range:entry 0% entry 45%}@keyframes hm-in{from{translate:0 40px}}}}
-.hm-hero :focus-visible{outline-color:#F2C46B}
 @media(prefers-reduced-motion:reduce){.hm-flame{animation:none}}
