@@ -5,14 +5,16 @@
  * /congrats — выбор поздравления. Подробная страница свиданий теперь на /date.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { chestSvg } from '../app-box/boxArt.js';
 import { track } from '../lib/analytics.js';
 import { BOX_PRICES } from '../lib/boxShop.js';
 import { getMyBox, myLastBox } from '../lib/newyearBox.js';
-import { isBoxSeason, isNewYearSeason } from '../lib/newyearSeason.js';
+import { NY_BOX_CLOSE, isBoxSeason, isNewYearSeason } from '../lib/newyearSeason.js';
+import { currentSeason, timeLeft } from '../lib/season.js';
+import SeasonDecor, { SantaHat } from './SeasonDecor.jsx';
 import { BIRTHDAY_PRICE } from '../lib/occasions.js';
 import { INVITATION_PRICE } from '../lib/promo.js';
 import LanguageSwitcher from '../components/ui/LanguageSwitcher.jsx';
@@ -29,11 +31,11 @@ function useHomeText() {
   return { t: HOME_TEXTS[lang] || HOME_TEXTS.ru, lang: HOME_TEXTS[lang] ? lang : 'ru' };
 }
 
-function Top({ t }) {
+function Top({ t, season }) {
   return (
     <header className="hm-top">
-      <Link to="/" aria-label="Senti"><img src="/logo.png" alt="Senti" /></Link>
-      <nav><Link to="/dashboard" className="hm-mine" onClick={() => track('home_click', { to: 'mine' })}>{t.mine}</Link><LanguageSwitcher /></nav>
+      <Link to="/" aria-label="Senti"><img src="/logo.png" alt="Senti" />{season === 'newyear' && <SantaHat />}</Link>
+      <nav><Link to="/dashboard" className="hm-mine" onClick={() => track('home_click', { to: 'mine' })}>{t.mine}</Link><LanguageSwitcher dark={season === 'newyear'} /></nav>
     </header>
   );
 }
@@ -55,7 +57,20 @@ const Cake = () => (
   </svg>
 );
 
+/** Отсчёт тикает сам, а в полночь один раз просит главную переодеться */
+function Countdown({ t, onEnd }) {
+  const [left, setLeft] = useState(() => timeLeft(NY_BOX_CLOSE));
+  useEffect(() => {
+    const timer = setInterval(() => { const l = timeLeft(NY_BOX_CLOSE); setLeft(l); if (!l) { clearInterval(timer); onEnd(); } }, 1000);
+    return () => clearInterval(timer);
+  }, [onEnd]);
+  if (!left) return null;
+  return <span className="hm-count"><small>{t.nyLeft}</small><time role="timer" aria-live="off">{left.d > 0 && `${t.nyDays(left.d)} `}{left.clock}</time></span>;
+}
+
 export default function Home() {
+  const [, refresh] = useReducer((n) => n + 1, 0);
+  const look = currentSeason();
   const { t, lang } = useHomeText();
   const [box, setBox] = useState(() => { const slug = myLastBox(); return slug ? { slug } : null; });
   useEffect(() => {
@@ -82,14 +97,15 @@ export default function Home() {
     letters: (
       <Link key="letters" to={`/box${season ? '?kind=ny' : '?kind=bday'}&lang=${boxLang}`} className="hm-card hm-letters" onClick={go('letters')}>
         <span className="hm-art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: chestSvg(3) }} />
-        <span className="hm-body"><h2>{t.letters[0]}</h2><p>{t.letters[1]}{season && <b>{t.lettersNow}</b>}</p><em>{t.free}</em></span>
+        <span className="hm-body"><h2>{t.letters[0]}</h2><p>{t.letters[1]}{season && <b>{t.lettersNow}</b>}</p>{season && look === 'newyear' && <Countdown t={t} onEnd={refresh} />}<em>{t.free}</em></span>
       </Link>
     ),
   };
   return (
-    <div className="hm">
-      <Top t={t} />
+    <div className={look ? `hm hm-${look}` : 'hm'}>
+      <Top t={t} season={look} /><SeasonDecor season={look} />
       <main>
+        {look === 'newyear' && !season && <p className="hm-wish">{t.nyWish(new Date(Date.now() + 5 * 3600e3).getUTCFullYear())}</p>}
         <h1>{t.title}</h1><p className="hm-sub">{t.sub}</p>
         {box && <Link className="hm-box" to={`/b/${box.slug}?lang=${boxLang}`} onClick={go('my_box')}><b>🎁 {t.myBox}</b>{box.count !== undefined && <span>{box.count ? t.myBoxN(box.count) : t.myBox0}</span>}<i aria-hidden="true">→</i></Link>}
         <div className="hm-cards">{(season ? ['letters', 'date', 'congrats'] : ['date', 'congrats', 'letters']).map((k) => cards[k])}</div>
