@@ -235,9 +235,9 @@ export const getOwnerBox = (slug, key) => call('ny_box_owner', { p_slug: slug, p
 const LETTERS = 'senti_ny_letters';
 /** Свои письма в эту шкатулку: по ключу письма виден ответ */
 export const myLetters = (slug) => readStore('localStorage', LETTERS)[slug] || [];
-export async function writeLetter(slug, { author, body, seal, photo = null, voice = null }) {
-  const r = await call('ny_letter_write', { p_slug: slug, p_author: author, p_body: body, p_seal: seal, p_visitor: getVisitorId(), p_photo: photo, p_voice: voice });
-  writeStore('localStorage', LETTERS, { ...readStore('localStorage', LETTERS), [slug]: [...myLetters(slug), { id: r.id, key: r.key }].slice(-10) });
+export async function writeLetter(slug, { author, body, seal, photo = null, voice = null, spot = null }) {
+  const r = await call('ny_letter_write', { p_slug: slug, p_author: author, p_body: body, p_seal: seal, p_visitor: getVisitorId(), p_photo: photo, p_voice: voice, p_spot: spot });
+  writeStore('localStorage', LETTERS, { ...readStore('localStorage', LETTERS), [slug]: [...myLetters(slug), { id: r.id, key: r.key, seal, spot: r.spot }].slice(-10) });
   if (getInitData()) boxApi({ action: 'box_author', id: r.id, key: r.key }).catch((e) => console.error('box: reply link failed', e));
   return r;
 }

@@ -9,6 +9,7 @@ import { useEffect, useReducer, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { chestSvg } from '../app-box/boxArt.js';
+import { treeSvg } from '../app-box/treeArt.js';
 import { track } from '../lib/analytics.js';
 import { BOX_PRICES } from '../lib/boxShop.js';
 import { getMyBox, myLastBox } from '../lib/newyearBox.js';
@@ -25,6 +26,9 @@ import { HOME_TEXTS } from './homeTexts.js';
 import './home.css';
 
 const money = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
+
+// Новогодняя шкатулка на главной: ёлка, которую уже украсили друзья
+const TREE = treeSvg([['heart', 0], ['mandarin', 2], ['snow', 3], ['star', 7], ['clover', 6], ['tree', 11], ['mandarin', 15], ['heart', 16]].map(([seal, spot]) => ({ seal, spot })), { star: true });
 
 function useHomeText() {
   const { i18n } = useTranslation();
@@ -100,7 +104,7 @@ export default function Home() {
     ),
     letters: (
       <Link key="letters" to={`/box${season ? '?kind=ny' : '?kind=bday'}&lang=${boxLang}`} className="hm-card hm-letters" onClick={go('letters')}>
-        <span className="hm-art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: chestSvg(3) }} />
+        <span className="hm-art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: season ? TREE : chestSvg(3) }} />
         <span className="hm-body"><h2>{t.letters[0]}</h2><p>{t.letters[1]}{season && <b>{t.lettersNow}</b>}</p>{season && look === 'newyear' && <Countdown t={t} onEnd={refresh} />}<em>{t.free}</em></span>
       </Link>
     ),

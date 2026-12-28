@@ -20,6 +20,7 @@
 // шрифта, поэтому у каждого подмножества своё имя, а в fontFamily — список.
 // Латиница первой: в ней цифры и пунктуация, которых нет в кириллице.
 import { chestSvg } from '../../src/app-box/boxArt.js';
+import { treeSvg } from '../../src/app-box/treeArt.js';
 import { boxTexts, boxDate } from '../../src/app-box/boxTexts.js';
 import { levelOf } from '../../src/lib/boxLevels.js';
 
@@ -248,7 +249,8 @@ export function boxStoryCard(box, langInput, stats = null) {
       hint: uz ? 'havola shu yerda' : 'ссылка здесь',
     };
   const name = cleanName(box.name);
-  const svg = `data:image/svg+xml;base64,${Buffer.from(chestSvg(Math.max(3, n), { locked: !box.opened, level: levelOf(n) })).toString('base64')}`;
+  const tree = box.kind === 'ny' && Array.isArray(box.toys); // новогодняя: наряженная ёлка
+  const svg = `data:image/svg+xml;base64,${Buffer.from(tree ? treeSvg(box.toys, { locked: !box.opened, ...(box.opened ? { star: true } : {}) }) : chestSvg(Math.max(3, n), { locked: !box.opened, level: levelOf(n) })).toString('base64')}`;
   const row = (style, text) => h('div', { justifyContent: 'center', textAlign: 'center', ...style }, text);
   const stars = [];
   for (let i = 0; i < 150; i += 1) {
@@ -263,7 +265,7 @@ export function boxStoryCard(box, langInput, stats = null) {
     ...stars,
     row({ fontSize: name.length > 18 ? 46 : 60, color: '#F2C46B' }, name),
     row({ fontSize: 80, lineHeight: 1.18, marginTop: 14, width: 940, height: 230, alignItems: 'center' }, t.title),
-    { type: 'img', props: { src: svg, width: 740, height: 617, style: { marginTop: 10 } } },
+    { type: 'img', props: { src: svg, width: tree ? 528 : 740, height: 617, style: { marginTop: 10 } } },
     row({ fontSize: 44, marginTop: 34 }, t.sub),
     t.note ? row({ fontSize: 40, color: '#F2C46B', marginTop: 10 }, t.note) : null,
     t.hint ? row({ fontSize: 38, marginTop: 26, width: 500, height: 110, alignItems: 'center', border: '4px dashed rgba(255,246,243,.75)', borderRadius: 60 }, t.hint) : null,

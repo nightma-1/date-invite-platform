@@ -10,7 +10,7 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { useTranslation } from 'react-i18next';
 import { track } from '../lib/analytics.js';
 import { canShareMessage, closeMiniApp, getInitData, haptic, shareMessage, showBackButton, telegramFirstName, miniAppDownload, setMiniAppColors, shareToTelegram } from '../lib/telegramMiniApp.js';
-import { canSync, deviceAsked, deviceBotUrl, findMyLiveBox, isDeviceLinked, boxBotUrl, boxUrl, createBox, forgetBox, getBox, getBoxKey, getOwnerBox, createGroup, letterMedia, replyLetter, uploadMedia, getLettersTotal, guessAuthor, hideLetter, isBoxSeason, markSent, myLastBox, prepareShareCard, readAuthor, readBoxLang, saveBoxLang, readDraft, readSeen, saveAuthor, saveDraft, saveSeen, sendStoryToChat, storyImageUrl, syncTelegramBox, wasSent, writeLetter } from '../lib/newyearBox.js';
+import { canSync, deviceAsked, deviceBotUrl, findMyLiveBox, isDeviceLinked, boxBotUrl, boxUrl, createBox, forgetBox, getBox, getBoxKey, getOwnerBox, createGroup, letterMedia, replyLetter, uploadMedia, getLettersTotal, guessAuthor, hideLetter, isBoxSeason, markSent, myLastBox, myLetters, prepareShareCard, readAuthor, readBoxLang, saveBoxLang, readDraft, readSeen, saveAuthor, saveDraft, saveSeen, sendStoryToChat, storyImageUrl, syncTelegramBox, wasSent, writeLetter } from '../lib/newyearBox.js';
 import { BOX_TEXTS, boxDate, boxTexts } from './boxTexts.js';
 import { Bridge, LetterMedia, MediaPicker, MyBoxes, Replies, ReplyForm } from './BoxExtras.jsx';
 import { Keepsake, KitCard, Offer, ThemePicker } from './ShopParts.jsx';
@@ -20,7 +20,8 @@ import { boxStats, isRightGuess, LEVELS, levelOf, lettersToNext } from '../lib/b
 import { demoBox } from './boxDemo.js';
 import { DeleteBox } from './DeleteBox.jsx';
 import { chestSvg, storyBlob } from './boxArt.js';
-import { STAR_AT, treeSvg } from './treeArt.js';
+import { placeToys, SPOTS, toySvg } from './treeArt.js';
+import TreeScene from './TreeScene.jsx';
 import './box.css';
 
 
@@ -53,14 +54,15 @@ export function Page({ lang, setLang, back, group, home = true, party, theme, ch
   );
 }
 
-/** tree — новогодняя сцена: 'grow' (игрушка за каждое письмо) или 'full' (горит вся) */
-export function Chest({ count, locked = true, drop, dropKey, tree, className = '' }) {
-  const svg = useMemo(() => chestSvg(count, { locked }), [count, locked]);
-  const scene = useMemo(() => (tree ? treeSvg(count, { full: tree === 'full' }) : ''), [count, tree]);
+const SAMPLE_TOYS = [['heart', 0], ['mandarin', 2], ['snow', 3], ['star', 7], ['clover', 6], ['tree', 11]].map(([seal, spot]) => ({ seal, spot }));
+
+/** letters — новогодняя шкатулка: вместо простого сундука ёлка с игрушками */
+export function Chest({ count, locked = true, drop, dropKey, letters, className = '', ...tree }) {
+  const svg = useMemo(() => (letters ? '' : chestSvg(count, { locked })), [count, locked, letters]);
+  if (letters) return <TreeScene letters={letters} locked={locked} drop={drop} dropKey={dropKey} className={className} {...tree} />;
   return (
-    <div className={`bx-chest ${tree ? 'has-tree' : ''} ${className}`}>
-      {tree && <div key={`${dropKey ?? ''}${Boolean(drop)}`} className={`bx-tree${drop ? ' is-hello' : ''}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: scene }} />}
-      <div className="bx-box" aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />
+    <div className={`bx-chest ${className}`}>
+      <div aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />
       {drop && <div key={dropKey} className="bx-drop" aria-hidden="true"><span>{drop}</span></div>}
     </div>
   );
@@ -128,7 +130,7 @@ export async function copyText(text) {
 const inApp = () => (getInitData() ? 'telegram' : /Instagram|FBAN|FBAV/.test(navigator.userAgent) ? 'instagram' : null);
 
 /** Окно «В сторис»: картинка, скопированная ссылка и три шага. */
-function StoryDialog({ slug, boxKey, name, t, lang, count, opened, stats, copied, onClose }) {
+function StoryDialog({ letters, slug, boxKey, name, t, lang, count, opened, stats, copied, onClose }) {
   const ref = useRef(null);
   const [art, setArt] = useState({ status: 'busy' });
   const [linkOk, setLinkOk] = useState(copied);
@@ -138,16 +140,18 @@ function StoryDialog({ slug, boxKey, name, t, lang, count, opened, stats, copied
   const [chat, setChat] = useState('');
   const guess = stats ? `${stats.right}-${stats.tried}-${stats.words}` : '';
   const guessNote = stats ? t.storyGuess(stats) : '';
+  const toysKey = letters ? JSON.stringify(letters.map((l) => ({ seal: l.seal, spot: l.spot }))) : '';
   const remote = storyImageUrl(slug, lang, count, opened, guess);
   useEffect(() => { ref.current?.showModal(); }, []);
   useEffect(() => { setLinkOk(copied); }, [copied]);
   useEffect(() => {
     if (app) { setArt({ status: 'ok', src: remote }); return undefined; }
     let live = true;
+    const toys = toysKey ? JSON.parse(toysKey) : null;
     setArt({ status: 'busy' });
     storyBlob(opened
-      ? { name, title: t.storyDone(count), sub: t.storyDoneSub, note: guessNote, count, opened }
-      : { name, title: t.storyTitle, sub: t.storySub, note: t.storyNote(count), hint: t.storyHint, count })
+      ? { name, title: t.storyDone(count), sub: t.storyDoneSub, note: guessNote, count, opened, letters: toys }
+      : { name, title: t.storyTitle, sub: t.storySub, note: t.storyNote(count), hint: t.storyHint, count, letters: toys })
       .then((blob) => new Promise((resolve, reject) => {
         // data: вместо blob: — иначе долгое нажатие в Telegram не предлагает сохранить
         const r = new FileReader();
@@ -158,7 +162,7 @@ function StoryDialog({ slug, boxKey, name, t, lang, count, opened, stats, copied
       .then((a) => { if (live) setArt(a); })
       .catch((e) => { console.error('box: story image failed', e); if (live) setArt({ status: 'fail' }); });
     return () => { live = false; };
-  }, [t, name, count, opened, app, remote, guessNote]);
+  }, [t, name, count, opened, app, remote, guessNote, toysKey]);
 
   const canShare = Boolean(!app && art.file && navigator.canShare?.({ files: [art.file] }));
   async function share() {
@@ -209,7 +213,7 @@ function StoryDialog({ slug, boxKey, name, t, lang, count, opened, stats, copied
   );
 }
 
-function Share({ slug, boxKey, name, t, lang, count, opened, stats }) {
+function Share({ letters, slug, boxKey, name, t, lang, count, opened, stats }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [story, setStory] = useState(null);
@@ -230,7 +234,7 @@ function Share({ slug, boxKey, name, t, lang, count, opened, stats }) {
     }
     shareToTelegram(url, t.shareText);
   }
-  const dialog = story && <StoryDialog stats={stats} slug={slug} boxKey={boxKey} name={name} t={t} lang={lang} count={count} opened={opened} copied={story.copied} onClose={() => setStory(null)} />;
+  const dialog = story && <StoryDialog letters={letters} stats={stats} slug={slug} boxKey={boxKey} name={name} t={t} lang={lang} count={count} opened={opened} copied={story.copied} onClose={() => setStory(null)} />;
   if (opened) return <><button type="button" className="bx-btn" onClick={openStory}>{t.showStory}</button>{dialog}</>;
   return (
     <div className="bx-share">
@@ -329,7 +333,7 @@ function CreatePage({ params }) {
       <h1>{kind === 'group' ? t.groupTitle : t.newTitle}</h1>
       <p className="bx-sub">{kind === 'group' ? t.groupSub : t.newSub}</p>
       {total && <p className="bx-toast">{t.total(total)}</p>}
-      <Chest count={3} tree={kind === 'ny' && 'grow'} />
+      <Chest count={3} letters={kind === 'ny' ? SAMPLE_TOYS : undefined} />
       <CreateForm key={kind} kind={kind} t={t} lang={lang} from={kind === 'group' ? null : back} defaultName={kind === 'group' || wantNew ? '' : readAuthor() || found.name} />
       {mine ? <Link className="bx-btn2" to={`/b/${mine}`}>{t.myBox}</Link> : kind !== 'group' && !isDeviceLinked() && <a className="bx-link" href={deviceBotUrl()} target="_blank" rel="noreferrer" onClick={() => { deviceAsked(); track('box_find_in_bot', {}); }}>{t.inBot}</a>}
       <ol className="bx-steps">{(kind === 'group' ? t.groupSteps : t.steps).map((x) => <li key={x}>{x}</li>)}</ol>
@@ -366,6 +370,31 @@ function LetterDialog({ item, t, onClose, onHide, onReply, loadMedia }) {
   );
 }
 
+/** После полуночи: игрушка переворачивается, на обороте — от кого она */
+function ToyDialog({ item, t, onRead, onClose }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    ref.current?.showModal();
+    const id = setTimeout(() => haptic('success'), calm() ? 0 : 900);
+    return () => clearTimeout(id);
+  }, []);
+  return (
+    <dialog ref={ref} className="bx-flip" aria-label={`${t.toyFrom} ${item.author}`} onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}>
+      <div>
+        <div className="bx-flipper" aria-hidden="true">
+          <span className="bx-flip-front" dangerouslySetInnerHTML={{ __html: toySvg(item.seal) }} />
+          <span className="bx-flip-back"><small>{t.toyFrom}</small><b style={{ fontSize: item.author.length > 9 ? 22 : 32 }}>{item.author}</b></span>
+        </div>
+        <div className="bx-flip-after">
+          {item.guess && <p>{isRightGuess(item.guess, item.author) ? `✓ ${t.right}` : t.wrong(item.guess)}</p>}
+          <button type="button" className="bx-btn" onClick={onRead}>{t.readLetter}</button>
+          <button type="button" className="bx-link" onClick={() => ref.current.close()}>{t.close}</button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
 /** Полоска роста: сколько писем до следующего украшения */
 function Growth({ count, t }) {
   const next = lettersToNext(count); const level = levelOf(count);
@@ -376,7 +405,7 @@ function Growth({ count, t }) {
         return <span key={n} className={count >= n ? 'is-on' : ''}><i style={{ width: `${Math.max(0, Math.min(1, (count - from) / (n - from))) * 100}%` }} /></span>;
       })}</div>
       <p>{next ? t.growNext(next, t.grow[level]) : t.growMax}</p>
-      {t.ny && count < STAR_AT && <p className="bx-treenote">{t.treeNote(STAR_AT)}</p>}
+      {t.ny && <p className="bx-treenote">{count ? t.treeTap : t.treeNote}</p>}
     </div>
   );
 }
@@ -417,7 +446,7 @@ function GuessDialog({ item, t, onSave, onClose }) {
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Полночь: шкатулка дрожит, замок лопается, письма вылетают */
-function Midnight({ count, t, onDone }) {
+function Midnight({ count, letters, t, onDone }) {
   const done = useRef(onDone);
   useEffect(() => { done.current = onDone; });
   useEffect(() => {
@@ -431,7 +460,7 @@ function Midnight({ count, t, onDone }) {
     <div className="bx-midnight">
       <p className="bx-sub" role="status">{t.unlock}</p>
       <div className="bx-stage">
-        <Chest count={count} tree={t.ny && 'grow'} className="bx-burst" />
+        <Chest count={count} letters={letters} className="bx-burst" />
         <span className="bx-flash" aria-hidden="true" />
         {Array.from({ length: n }, (_, i) => {
           const a = Math.PI * (0.08 + (0.84 * (i + 0.5)) / n);
@@ -467,6 +496,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
   const fresh = box.items.filter((l) => l.id > seenId);
   const [flown, setFlown] = useState(0);
   const [toast, setToast] = useState('');
+  const [hung, setHung] = useState(null); // ветка, куда только что повесили игрушку
   const [party, setParty] = useState(0);
   const flying = !box.opened && fresh.length > flown;
   const count = box.opened ? total : total - fresh.length + flown;
@@ -475,9 +505,9 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
     const quick = calm() || document.hidden;
     // много писем: летят последние пять, остальные уже внутри
     if (fresh.length - flown > 5 || quick) { const id = setTimeout(() => setFlown(quick ? fresh.length : fresh.length - 5), 0); return () => clearTimeout(id); }
-    const id = setTimeout(() => { haptic('light'); setFlown((n) => n + 1); }, 1150);
+    const id = setTimeout(() => { haptic('light'); setHung(fresh[flown]?.spot ?? null); setFlown((n) => n + 1); }, 1150);
     return () => clearTimeout(id);
-  }, [flying, flown, fresh.length]);
+  }, [flying, flown, fresh.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (box.opened || flying || !fresh.length) return;
     const before = levelOf(total - fresh.length); const now = levelOf(total);
@@ -498,7 +528,18 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
     await reload({ id, reply: text });
   }
 
-  if (box.opened && show) return <Midnight count={total} t={t} onDone={() => setShow(false)} />;
+  // Новый год: имя спрятано на обороте игрушки, пока её не перевернули
+  const [turned, setTurned] = useState(() => new Set(demo ? [] : readSeen(slug).turned || []));
+  const [flip, setFlip] = useState(null);
+  const known = (l) => !t.ny || turned.has(l.id);
+  const flipped = flip && box.items.find((l) => l.id === flip);
+  const openLetter = (id) => {
+    if (t.ny && !turned.has(id)) { setFlip(id); const next = new Set(turned).add(id); setTurned(next); if (!demo) saveSeen(slug, { turned: [...next] }); track('box_toy_flip', {}); return; }
+    readLetter(id);
+  };
+  const readLetter = (id) => { setFlip(null); setReading(id); setRead(new Set(read).add(id)); track('box_letter_read', {}); };
+
+  if (box.opened && show) return <Midnight count={total} letters={t.ny ? box.items : undefined} t={t} onDone={() => setShow(false)} />;
   if (box.opened) {
     const stats = boxStats(box.items);
     return (
@@ -507,20 +548,21 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
         <h1>{t.openedTitle}</h1>
         <p className="bx-sub">{t.openedSub(total)}</p>
         {total > 0 && <div className="bx-stats">{t.stats(stats).map(([v, l]) => <span key={l}><b>{v}</b>{l}</span>)}</div>}
-        <Chest count={total} locked={false} tree={t.ny && 'full'} />
+        <Chest count={total} locked={false} letters={t.ny ? box.items : undefined} star onOpen={openLetter} tags={(l) => known(l) && l.id !== flip && l.author} known={known} t={t} />
         <ul className="bx-list bx-open">
           {box.items.map((l, i) => (
-            <li key={l.id} style={{ animationDelay: `${Math.min(i, 12) * 0.06}s` }}><button type="button" className={read.has(l.id) ? 'is-read' : ''} onClick={() => { setReading(l.id); setRead(new Set(read).add(l.id)); track('box_letter_read', {}); }}>
-              <span aria-hidden="true">{t.seals[l.seal]}</span><b>{l.author}</b>
-              {l.guess && (isRightGuess(l.guess, l.author) ? <em className="is-right">✓ {t.right}</em> : <em>{t.wrong(l.guess)}</em>)}
-              <q>{l.photo && '📷 '}{l.voice && '🎤 '}{!isMark(l.body) && l.body}</q><i>{read.has(l.id) ? t.reread : t.readIt}</i></button></li>
+            <li key={l.id} style={{ animationDelay: `${Math.min(i, 12) * 0.06}s` }}><button type="button" className={read.has(l.id) ? 'is-read' : ''} onClick={() => { openLetter(l.id); }}>
+              <span aria-hidden="true">{t.seals[l.seal]}</span><b>{known(l) ? l.author : t.whoIs}</b>
+              {known(l) && l.guess && (isRightGuess(l.guess, l.author) ? <em className="is-right">✓ {t.right}</em> : <em>{t.wrong(l.guess)}</em>)}
+              {known(l) && <q>{l.photo && '📷 '}{l.voice && '🎤 '}{!isMark(l.body) && l.body}</q>}<i>{!known(l) ? t.turnIt : read.has(l.id) ? t.reread : t.readIt}</i></button></li>
           ))}
         </ul>
-        {total > 0 && !demo && <Share slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={total} stats={stats} opened />}
+        {total > 0 && !demo && <Share letters={t.ny ? box.items : undefined} slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={total} stats={stats} opened />}
         {total > 0 && !demo && box.kit && <Keepsake slug={slug} boxKey={boxKey} box={box} lang={lang} seals={t.seals} />}
         {total > 0 && <Bridge t={t} place="owner" />}
         {t.ny && isNewYearSeason() && <Link className="bx-btn2" to="/builder/occasion?scn=newyear">{t.greet}</Link>}
         {!demo && <><MyBoxes slug={slug} t={t} lang={lang} kind={box.group || box.host ? null : box.kind} /><DeleteBox slug={slug} boxKey={boxKey} box={box} t={t} lang={lang} /></>}
+        {flipped && <ToyDialog key={`flip${flip}`} item={flipped} t={t} onRead={() => readLetter(flip)} onClose={() => setFlip(null)} />}
         {item && <LetterDialog key={item.id} item={item} t={t} loadMedia={demo ? null : () => letterMedia(slug, boxKey, item.id)} onReply={saveReply} onClose={() => setReading(null)} onHide={async (id, report) => { if (!demo) await hideLetter(slug, boxKey, id, report).catch(() => null); setReading(null); reload(); }} />}
       </>
     );
@@ -533,7 +575,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
       {box.host && <p className="bx-sub">{SHOP_TEXTS[lang].ownerSub(box.host)}</p>}
       <p className="bx-sub" aria-live="polite">{count ? t.ownerCount(count) : t.ownerEmpty}</p>
       {toast && !flying && <p className="bx-toast" role="status" key={toast}>{toast}</p>}
-      <Chest count={count} drop={flying ? t.seals[fresh[flown]?.seal] : null} dropKey={flown} tree={t.ny && 'grow'} />
+      <Chest count={count} drop={flying ? t.seals[fresh[flown]?.seal] : null} dropKey={flown} letters={t.ny ? box.items.slice(0, count) : undefined} fresh={hung} onOpen={setReading} tags={(l) => l.guess && `${l.guess}?`} t={t} />
       <Growth count={count} t={t} />
       <Countdown openAt={Date.parse(box.open_at)} offset={offset} t={t} onDone={() => { [600, 2500, 6000].forEach((ms) => setTimeout(reload, ms + Math.random() * 400)); }} />
       {/* Сайт сам написать человеку не может: без бота он не узнает о письмах. Поэтому это первым, до «Поделиться» */}
@@ -543,7 +585,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
           <a className="bx-btn bx-btn-tg" href={boxBotUrl(slug, boxKey)} target="_blank" rel="noreferrer" onClick={() => { deviceAsked(); track('box_telegram_click', { letters: total }); }}>{t.tgBtn}</a>
         </section>
       )}
-      {demo ? <p className="bx-small">{t.demoNote}</p> : !box.host && <Share slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={total} />}
+      {demo ? <p className="bx-small">{t.demoNote}</p> : !box.host && <Share letters={t.ny ? box.items : undefined} slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={total} />}
       {total > 0 && (
         <section className="bx-hints">
           <h2>{t.guessTitle}</h2>
@@ -578,6 +620,8 @@ function DemoPage() {
 }
 
 function GuestView({ slug, box, t, lang }) {
+  const top = useRef(null);
+  const [error, setError] = useState('');
   const [draft] = useState(() => readDraft(slug));
   const [body, setBody] = useState(draft?.body || '');
   const [author, setAuthor] = useState(() => draft?.author || readAuthor() || telegramFirstName());
@@ -586,13 +630,27 @@ function GuestView({ slug, box, t, lang }) {
   const [state, setState] = useState(() => (wasSent(slug) && !draft ? 'sent' : 'write'));
   const [justSent, setJustSent] = useState(0);
   const [hasOwn] = useState(() => Boolean(myLastBox()));
+  // Новый год: игрушки на ёлке и шаг, на котором друг вешает свою
+  const [toys, setToys] = useState(() => box.toys || []);
+  const [hang, setHang] = useState(false);
+  const [spot, setSpot] = useState(null);
+  const [mine, setMine] = useState(() => myLetters(slug).filter((l) => l.spot !== undefined && l.spot !== null));
+  const [hung, setHung] = useState(null);
+  const free = useCallback((list) => { const { taken } = placeToys(list); return SPOTS.findIndex((_, i) => !taken.has(i)); }, []);
+  const toWrite = useCallback(() => { setHang(false); setError(''); }, []);
+  useEffect(() => (hang ? showBackButton(toWrite) : undefined), [hang, toWrite]);
+  async function startHang() {
+    setSpot(free(toys)); setHang(true); haptic('light');
+    requestAnimationFrame(() => top.current?.scrollIntoView());
+    // пока писали, ёлку могли украсить другие
+    const now = await getBox(slug).catch(() => null);
+    if (now?.toys) { setToys(now.toys); const { taken } = placeToys(now.toys); setSpot((s) => (taken.has(s) ? free(now.toys) : s)); }
+  }
   useEffect(() => { if (state === 'write') saveDraft(slug, { body, author, seal }); }, [slug, state, body, author, seal]);
   const toSent = useCallback(() => setState('sent'), []);
   const canGoBack = state === 'write' && wasSent(slug);
   useEffect(() => (canGoBack ? showBackButton(toSent) : undefined), [canGoBack, toSent]);
-  const [error, setError] = useState('');
   const area = useRef(null);
-  const top = useRef(null);
 
   const [media, setMedia] = useState({ photo: null, voice: null });
   const makeOwn = hasOwn ? `/b/${myLastBox()}?from=${slug}&lang=${lang}` : `/box?from=${slug}&lang=${lang}${t.ny ? '' : '&kind=bday'}`;
@@ -600,7 +658,7 @@ function GuestView({ slug, box, t, lang }) {
   if (box.opened) {
     return (
       <>
-        <h1>{t.guestClosed}</h1><p className="bx-sub">{t.guestClosedSub}</p><Chest count={box.letters} locked={false} tree={t.ny && 'full'} />
+        <h1>{t.guestClosed}</h1><p className="bx-sub">{t.guestClosedSub}</p><Chest count={box.letters} locked={false} letters={t.ny ? box.toys : undefined} star />
         <Replies slug={slug} box={box} t={t} offer={<Offer kind="reply" lang={lang} place="reply" />} />
         <Link className="bx-btn" to={hasOwn ? makeOwn : '/box?kind=bday'}>{hasOwn ? t.myBox : t.bdayNew}</Link>
       </>
@@ -610,6 +668,7 @@ function GuestView({ slug, box, t, lang }) {
     e.preventDefault();
     if (!body.trim() && !media.photo && !media.voice) { setError(t.err.empty_body); area.current?.focus(); return; }
     if (!author.trim()) { setError(t.err.empty_name); return; }
+    if (t.ny && !hang && free(toys) >= 0) { setError(''); startHang(); return; }
     setState('busy'); setError('');
     try {
       let photo = null; let voice = null;
@@ -617,10 +676,11 @@ function GuestView({ slug, box, t, lang }) {
         if (media.photo) photo = await uploadMedia(slug, media.photo.blob, 'photo');
         if (media.voice) voice = await uploadMedia(slug, media.voice.blob, media.voice.type);
       } catch (err) { console.error('box: media upload failed', err); setError(t.mediaFail); setState('write'); return; }
-      await writeLetter(slug, { author, body, seal, photo, voice });
+      const sent = await writeLetter(slug, { author, body, seal, photo, voice, spot: t.ny && hang ? spot : null });
       track('box_letter_sent', { lang, seal, length: body.length, photo: Boolean(photo), voice: Boolean(voice) });
       setMedia({ photo: null, voice: null });
       saveDraft(slug, null); saveAuthor(author); markSent(slug);
+      if (t.ny) { const put = { seal, spot: sent.spot ?? null }; setToys((list) => [...list, put]); setHung(put.spot); if (put.spot !== null) setMine((m) => [...m, put]); setHang(false); haptic('success'); }
       setJustSent((n) => n + 1); setBody('');
       setState('sent');
       top.current?.scrollIntoView({ behavior: 'smooth' });
@@ -629,8 +689,8 @@ function GuestView({ slug, box, t, lang }) {
   if (state === 'sent') {
     return (
       <div ref={top}>
-        <h1>{t.sentTitle}</h1><p className="bx-sub">{t.sentSub(box.name)}</p>
-        <Chest count={box.letters + justSent} drop={justSent ? t.seals[seal] : null} tree={t.ny && 'grow'} />
+        <h1>{t.ny && mine.length ? t.hungTitle : t.sentTitle}</h1><p className="bx-sub">{t.ny && mine.length ? t.hungSub(box.name) : t.sentSub(box.name)}</p>
+        <Chest count={box.letters + justSent} drop={justSent && !t.ny ? t.seals[seal] : null} letters={t.ny ? toys : undefined} fresh={hung} tags={(l) => mine.some((m) => m.spot === l.spot && m.seal === l.seal) && t.yours} />
         <Replies slug={slug} box={box} t={t} waiting />
         <section className="bx-card bx-center">
           <h2>{t.wantOwn}</h2>
@@ -642,11 +702,23 @@ function GuestView({ slug, box, t, lang }) {
       </div>
     );
   }
+  if (hang) {
+    return (
+      <div ref={top}>
+        <button type="button" className="bx-back" onClick={toWrite}>← {t.backToLetter}</button>
+        <h1>{t.hangTitle}</h1><p className="bx-sub">{t.hangSub(box.name)}</p>
+        <Chest letters={[...toys, { seal, spot }]} fresh={spot} pick={spot} onPick={(i) => { setSpot(i); haptic('light'); }} t={t} />
+        {error && <p className="bx-err" role="alert">{error}</p>}
+        <button type="button" className="bx-btn" disabled={state === 'busy'} onClick={submit}>{state === 'busy' ? t.hanging : t.hangBtn}</button>
+        <p className="bx-small">{t.hangNote}</p>
+      </div>
+    );
+  }
   return (
     <div ref={top}>
       {canGoBack && <button type="button" className="bx-back" onClick={toSent}>← {t.back}</button>}
       <h1>{box.host ? SHOP_TEXTS[lang].guestTitle(box.name) : t.guestTitle(box.name)}</h1><p className="bx-sub">{box.host ? SHOP_TEXTS[lang].guestSub(box.host, box.name, boxDate(box.open_at, lang)) : t.guestSub(box.name)}</p>
-      <Chest count={box.letters} tree={t.ny && 'grow'} />
+      <Chest count={box.letters} letters={t.ny ? toys : undefined} />
       <form onSubmit={submit} className="bx-paper">
         <div className="bx-ideas">{t.ideas.map(([label, start]) => (
           <button key={label} type="button" onClick={() => { setBody((v) => (v.trim() ? `${v.trimEnd()}\n${start}` : start).slice(0, 500)); area.current?.focus(); }}>{label}</button>))}</div>
@@ -655,11 +727,11 @@ function GuestView({ slug, box, t, lang }) {
         {box.kit && <MediaPicker value={media} onChange={setMedia} t={t} />}
         <label className="bx-label" htmlFor="bx-from">{t.from}</label>
         <input id="bx-from" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={30} placeholder={t.fromPh} autoComplete="given-name" />
-        <fieldset><legend className="bx-label">{t.chooseSeal}</legend>
-          <div className="bx-seals">{Object.entries(t.seals).map(([id, e]) => <button key={id} type="button" aria-pressed={seal === id} aria-label={id} onClick={() => setSeal(id)}>{e}</button>)}</div></fieldset>
+        <fieldset><legend className="bx-label">{t.ny ? t.chooseToy : t.chooseSeal}</legend>
+          <div className="bx-seals">{Object.entries(t.seals).map(([id, e]) => <button key={id} type="button" aria-pressed={seal === id} aria-label={t.sealNames[id]} onClick={() => setSeal(id)}>{t.ny ? <span className="bx-toybtn" dangerouslySetInnerHTML={{ __html: toySvg(id) }} /> : e}</button>)}</div></fieldset>
         {error && <p className="bx-err" role="alert">{error}</p>}
-        <button className="bx-btn" disabled={state === 'busy'}>{state === 'busy' ? t.sealing : t.seal}</button>
-        <p className="bx-small">{t.cantEdit}</p>
+        <button className="bx-btn" disabled={state === 'busy'}>{state === 'busy' ? t.sealing : t.ny && free(toys) >= 0 ? t.toTree : t.seal}</button>
+        {!t.ny && <p className="bx-small">{t.cantEdit}</p>}
       </form>
       <Link className="bx-btn2" to={makeOwn} onClick={() => track('box_make_own_click', { place: 'write' })}>{hasOwn ? t.myBox : t.makeOwn}</Link>
     </div>
