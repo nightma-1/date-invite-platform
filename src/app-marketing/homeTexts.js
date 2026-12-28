@@ -1,6 +1,7 @@
 /** © 2026 Senti. Тексты главной и страницы «Поздравить». */
 export const HOME_TEXTS = {
   ru: {
+    nyLeft: 'До Нового года', nyDays: (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дня' : 'дней'}`, nyWish: (y) => `🎄 С Новым ${y} годом!`,
     myBox0: 'позови друзей',
     mine: 'Моё', title: 'Что хочешь сделать?', sub: 'Скажи это близкому человеку так, чтобы запомнилось. Всё отправляется одной ссылкой.', free: 'Бесплатно', from: (p) => `${p} сум`,
     date: ['Позвать на свидание', 'Или на прогулку, в кино, на кофе. Кнопка «Нет» убегает.'],
@@ -18,6 +19,7 @@ export const HOME_TEXTS = {
     },
   },
   uz: {
+    nyLeft: 'Yangi yilgacha', nyDays: (n) => `${n} kun`, nyWish: (y) => `🎄 Yangi ${y}-yil muborak!`,
     myBox0: 'do‘stlarni chaqiring',
     mine: 'Meniki', title: 'Nima qilmoqchisiz?', sub: 'Yaqin insoningizga esda qoladigan qilib ayting. Hammasi bitta havola bilan yuboriladi.', free: 'Bepul', from: (p) => `${p} so‘m`,
     date: ['Uchrashuvga taklif qilish', 'Yoki sayrga, kinoga, qahvaga. «Yo‘q» tugmasi qochib ketadi.'],
@@ -35,6 +37,7 @@ export const HOME_TEXTS = {
     },
   },
   en: {
+    nyLeft: 'Until New Year', nyDays: (n) => `${n} ${n === 1 ? 'day' : 'days'}`, nyWish: (y) => `🎄 Happy New Year ${y}!`,
     myBox0: 'invite your friends',
     mine: 'My stuff', title: 'What would you like to do?', sub: 'Say it to someone close in a way they will remember. It all goes out as one link.', free: 'Free', from: (p) => `${p} sum`,
     date: ['Ask someone on a date', 'Or for a walk, a movie, a coffee. The “No” button runs away.'],

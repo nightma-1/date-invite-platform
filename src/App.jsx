@@ -10,6 +10,7 @@ import { initGuestClaim } from './lib/guestAccount.js';
 import { initTelegramLink } from './lib/telegramAccountLink.js';
 import { capturePromoFromUrl } from './lib/promo.js';
 import { supabase } from './lib/supabaseClient.js';
+import { currentSeason } from './lib/season.js';
 import { attachReferralIfAny, trackReferralVisit } from './lib/referral.js';
 import ReferralRedirect from './app-referral/ReferralRedirect.jsx';
 import NotFound from './components/ui/NotFound.jsx';
@@ -129,7 +130,7 @@ export default function App() {
     <BrowserRouter>
       <PageViewTracker />
       <ErrorBoundary>
-      <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#FFFBFC' }} />}>
+      <Suspense fallback={<div style={{ minHeight: '100dvh', background: window.location.pathname === '/' && currentSeason() === 'newyear' ? '#0E1430' : '#FFFBFC' }} />}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/date" element={<Landing />} />
