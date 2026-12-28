@@ -77,21 +77,67 @@ async function boxApi(body) {
   return res.json();
 }
 
-/**
- * Внутри Telegram: привязать шкатулки этого окна к человеку и узнать его
- * главную — одну на телефон и компьютер. Вне Telegram — null.
- */
-export async function syncTelegramBox() {
-  if (!getInitData()) return null;
-  try {
-    const boxes = Object.entries(readKeys()).slice(-8).map(([slug, key]) => ({ slug, key }));
-    const r = await boxApi({ action: 'box_mine', boxes });
-    (r.boxes || (r.box ? [r.box] : [])).slice().reverse().forEach((b) => saveBoxKey(b.slug, b.key)); // главная — последней
-    return r;
-  } catch (e) {
-    console.error('box: telegram sync failed', e);
-    return null;
+// ── Сайт и Telegram: один человек ─────────────────────────────────────────
+// Пропуск браузера: случайная строка. Сервер отдаёт по ней шкатулки только после
+// кнопки «Да, это мой браузер» в личном чате с ботом (см. api/_lib/newyearBox.js).
+const DEVICE = 'senti_device'; // { t: пропуск, s: 'new' | 'asked' | 'ok' }
+function device() {
+  let d = readStore('localStorage', DEVICE);
+  if (!KEY_RE.test(d.t || '')) {
+    const bytes = window.crypto.getRandomValues(new Uint8Array(12));
+    d = { t: Array.from(bytes, (x) => x.toString(16).padStart(2, '0')).join(''), s: 'new' };
+    writeStore('localStorage', DEVICE, d);
   }
+  return d;
+}
+const setDevice = (s) => writeStore('localStorage', DEVICE, { ...device(), s });
+/** Человек нажал ссылку в бота: дальше спрашиваем сервер, подтвердил ли он браузер */
+export const deviceAsked = () => { if (device().s === 'new') setDevice('asked'); };
+export const isDeviceLinked = () => Boolean(getInitData()) || readStore('localStorage', DEVICE).s === 'ok';
+export const canSync = () => Boolean(getInitData()) || ['asked', 'ok'].includes(readStore('localStorage', DEVICE).s);
+export const deviceBotUrl = () => `https://t.me/sentiuz_bot?start=d-${device().t}`;
+
+/** Шкатулку соединили с другой: ключ, черновик и свои письма теперь по новому адресу */
+function followMove(from, to) {
+  const key = getBoxKey(from);
+  if (key && !getBoxKey(to)) saveBoxKey(to, key); // ключ уже старый, но помнит: шкатулка этого человека
+  forgetBox(from);
+  const letters = readStore('localStorage', LETTERS); const drafts = readStore('localStorage', DRAFTS);
+  if (letters[from]) { const { [from]: old, ...rest } = letters; writeStore('localStorage', LETTERS, { ...rest, [to]: [...old, ...(rest[to] || [])].slice(-10) }); }
+  if (drafts[from]) { const { [from]: old, ...rest } = drafts; writeStore('localStorage', DRAFTS, { [to]: old, ...rest }); }
+}
+
+let syncing = null; let syncedAt = 0; let lastSync = null;
+/**
+ * Привязать шкатулки этого окна к человеку и получить все его: из Mini App по
+ * подписи Telegram, из браузера по подтверждённому пропуску. Лишние сервер
+ * соединяет в одну. null — браузер с Telegram не соединён или нет связи.
+ */
+export function syncTelegramBox(force = false) {
+  if (!canSync()) return Promise.resolve(null);
+  if (syncing) return syncing;
+  if (!force && Date.now() - syncedAt < 15000) return Promise.resolve(lastSync);
+  syncing = (async () => {
+    try {
+      const boxes = Object.entries(readKeys()).slice(-8).map(([slug, key]) => ({ slug, key }));
+      const r = await boxApi(getInitData() ? { action: 'box_mine', boxes } : { action: 'box_sync', device: device().t, boxes });
+      if (r.linked === false) { if (device().s === 'ok') setDevice('new'); lastSync = null; syncedAt = Date.now(); return null; }
+      if (!getInitData()) setDevice('ok');
+      const list = r.boxes || (r.box ? [r.box] : []);
+      list.slice().reverse().forEach((b) => saveBoxKey(b.slug, b.key)); // главная — последней
+      // Чего нет в ответе, могло переехать в главную или быть удалено на другом устройстве
+      await Promise.all(boxes.filter((b) => !list.some((x) => x.slug === b.slug)).map(async (b) => {
+        try { if (!(await getBox(b.slug))) forgetBox(b.slug); } catch { /* нет связи: проверим в другой раз */ }
+      }));
+      if (list[0]) saveBoxKey(list[0].slug, list[0].key);
+      lastSync = r; syncedAt = Date.now();
+      return r;
+    } catch (e) {
+      console.error('box: telegram sync failed', e);
+      return null;
+    } finally { syncing = null; }
+  })();
+  return syncing;
 }
 export const sendStoryToChat = (slug, key, lang, guess) => boxApi({ action: 'box_story', slug, key, lang, guess });
 export const storyImageUrl = (slug, lang, letters, opened, guess) => `${window.location.origin}/api/og/image?box=${slug}&story=1&lang=${lang}&n=${letters}${opened ? '&o=1' : ''}${opened && guess ? `&g=${guess}` : ''}`;
@@ -131,7 +177,11 @@ export async function getMyBox() {
   const slug = myLastBox();
   if (!slug) return null;
   const box = await getOwnerBox(slug, getBoxKey(slug));
-  if (!box) { forgetBox(slug); return null; }
+  if (!box) {
+    const seen = await getBox(slug);
+    if (!seen) { forgetBox(slug); return null; }
+    return { slug: seen.moved || slug, name: seen.name, count: seen.letters }; // ключ сменился: на странице предложим соединить Telegram
+  }
   return { slug, name: box.name, count: box.items.length, opened: box.opened, ny: box.kind === 'ny', openAt: box.open_at };
 }
 
@@ -148,7 +198,7 @@ export function captureStartParam() {
 }
 
 export const boxUrl = (slug) => `${typeof window !== 'undefined' ? window.location.origin : 'https://senti.uz'}/b/${slug}`;
-export const boxBotUrl = (slug, key) => `https://t.me/sentiuz_bot?start=box-${slug}-${key}`;
+export const boxBotUrl = (slug, key) => `https://t.me/sentiuz_bot?start=box-${slug}-${key}${isDeviceLinked() ? '' : `-${device().t}`}`;
 
 async function call(fn, args) {
   const { data, error } = await supabase.rpc(fn, args);
@@ -162,9 +212,25 @@ async function call(fn, args) {
 export async function createBox({ name, lang, from, kind = 'ny', date = null, group = null }) {
   const box = await call('ny_box_new', { p_name: name, p_lang: lang, p_kind: kind, p_date: date || null, p_group: group, p_from: from || null, p_visitor: getVisitorId() });
   saveBoxKey(box.slug, box.key);
+  syncedAt = 0; // соединённый браузер сразу привяжет новую шкатулку к боту
   return box;
 }
-export const getBox = (slug) => call('ny_box_get', { p_slug: slug });
+export async function getBox(slug) {
+  const box = await call('ny_box_get', { p_slug: slug });
+  if (box?.moved) followMove(slug, box.moved);
+  return box;
+}
+/** Удалить насовсем, с письмами. Предупреждаем до вызова. */
+export async function deleteBox(slug, key) {
+  await boxApi({ action: 'box_delete', slug, key });
+  forgetBox(slug);
+}
+/** Свои шкатулки этого окна, без повторов */
+export async function listMyBoxes(except = null) {
+  const seen = new Set(except ? [except] : []);
+  const all = await Promise.all(otherBoxes(null).map((s) => getBox(s).then((b) => b && { ...b, slug: b.moved || s }).catch(() => null)));
+  return all.filter((b) => b && !seen.has(b.slug) && seen.add(b.slug));
+}
 export const getOwnerBox = (slug, key) => call('ny_box_owner', { p_slug: slug, p_key: key });
 const LETTERS = 'senti_ny_letters';
 /** Свои письма в эту шкатулку: по ключу письма виден ответ */
@@ -195,12 +261,11 @@ export const createGroup = ({ name, lang, date }) => call('ny_group_new', { p_na
 export const getGroup = (slug) => call('ny_group_get', { p_slug: slug });
 export const groupUrl = (slug) => `${window.location.origin}/g/${slug}`;
 export const otherBoxes = (slug) => Object.keys(readKeys()).filter((s) => s !== slug).slice(-6).reverse();
-/** Своя новогодняя шкатулка в этом окне: вторая почти всегда заводится по ошибке. Из нескольких — где больше писем. */
-export async function findMyNewYearBox() {
-  const mine = await Promise.all(otherBoxes(null).map((s) => getBox(s).then((b) => b?.kind === 'ny' && !b.group && { slug: s, letters: b.letters }).catch(() => null)));
-  return mine.filter(Boolean).sort((a, b) => b.letters - a.letters)[0]?.slug || null;
+/** Своя ещё закрытая шкатулка на этот праздник: вторая почти всегда заводится по ошибке */
+export async function findMyLiveBox(kind) {
+  const mine = (await listMyBoxes()).filter((b) => b.kind === kind && !b.group && !b.host && !b.opened);
+  return mine.sort((a, b) => b.letters - a.letters)[0]?.slug || null;
 }
-export const MY_BOX_IN_BOT = 'https://t.me/sentiuz_bot?start=mybox';
 export const guessAuthor = (slug, key, id, guess) => call('ny_box_guess', { p_slug: slug, p_key: key, p_id: id, p_guess: guess });
 /** Настоящее число писем на всём сайте; null, пока их меньше тысячи */
 export const getLettersTotal = () => call('ny_box_total', {}).catch(() => null);

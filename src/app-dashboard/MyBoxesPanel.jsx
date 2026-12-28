@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { getBox, mySurprises, otherBoxes, syncTelegramBox } from '../lib/newyearBox.js';
+import { listMyBoxes, mySurprises, syncTelegramBox } from '../lib/newyearBox.js';
 import { boxDate, boxTexts } from '../app-box/boxTexts.js';
 import { SHOP_TEXTS } from '../app-box/shopTexts.js';
 import { T } from '../app-builder/BuilderUI.jsx';
@@ -19,9 +19,9 @@ export default function MyBoxesPanel({ signedIn }) {
     let live = true;
     (async () => {
       await syncTelegramBox();
-      const boxes = await Promise.all(otherBoxes(null).map((slug) => getBox(slug).then((b) => b && { ...b, slug, to: `/b/${slug}` }).catch(() => null)));
+      const boxes = (await listMyBoxes()).map((b) => ({ ...b, to: `/b/${b.slug}` }));
       const gifts = (signedIn ? await mySurprises().catch((e) => { console.error('surprises load failed', e); return []; }) : []) || [];
-      if (live) setRows([...gifts.map((g) => ({ ...g, to: `/surprise/${g.slug}`, surprise: true })), ...boxes.filter(Boolean)]);
+      if (live) setRows([...gifts.map((g) => ({ ...g, to: `/surprise/${g.slug}`, surprise: true })), ...boxes]);
     })();
     return () => { live = false; };
   }, [signedIn]);

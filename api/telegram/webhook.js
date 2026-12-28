@@ -6,7 +6,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { verifyLinkCode, webhookSecret, safeEqual } from '../_lib/telegramLink.js';
 import { feedbackTexts, parseFeedbackCallback, consentKeyboard, adminCopy } from '../_lib/dateFeedback.js';
-import { inviteReply, linkAuthor, linkBox, parseBoxInvite, parseBoxStart, parseReplyStart } from '../_lib/newyearBox.js';
+import { confirmDevice, deviceAsk, deviceButton, parseDeviceStart, myBoxesReply, inviteReply, linkAuthor, linkBox, parseBoxInvite, parseBoxStart, parseReplyStart } from '../_lib/newyearBox.js';
 import { isBoxSeason } from '../../src/lib/newyearSeason.js';
 import { broadcast } from '../_lib/adminReport.js';
 
@@ -138,6 +138,23 @@ async function handleReviewText(message) {
   return true;
 }
 
+/** «Да, это мой браузер»: только в личном чате и только от его хозяина */
+async function handleDeviceCallback(cq) {
+  const chatId = cq.message?.chat?.id;
+  await tg('answerCallbackQuery', { callback_query_id: cq.id });
+  if (!chatId || cq.from?.id !== chatId) return;
+  const uz = cq.from?.language_code === 'uz';
+  try {
+    const m = await confirmDevice(supabaseAdmin, cq.data, chatId, uz);
+    if (!m) return;
+    await tg('editMessageReplyMarkup', { chat_id: chatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } });
+    await sendMessage(chatId, m.text, { inline_keyboard: m.buttons.map((b) => [{ text: b.text, web_app: { url: b.url } }]) });
+  } catch (err) {
+    console.error('telegram webhook: device link failed', err?.message || err);
+    await sendMessage(chatId, uz ? 'Ulab bo‘lmadi. Bir daqiqadan keyin tugmani yana bosing.' : 'Не получилось соединить. Нажми кнопку ещё раз через минуту.');
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'method not allowed' });
@@ -161,7 +178,8 @@ export default async function handler(req, res) {
 
   if (update?.callback_query) {
     try {
-      await handleFeedbackCallback(update.callback_query);
+      if (String(update.callback_query.data || '').startsWith('dev:')) await handleDeviceCallback(update.callback_query);
+      else await handleFeedbackCallback(update.callback_query);
     } catch (err) {
       console.error('telegram webhook: callback failed', err?.message || err);
     }
@@ -196,15 +214,31 @@ export default async function handler(req, res) {
     }
     return res.status(200).json({ ok: true });
   }
+  const uzUser = message.from?.language_code === 'uz';
+  const device = parseDeviceStart(code);
+  if (device) {
+    await sendMessage(chatId, chatId > 0 ? deviceAsk(uzUser) : 'Открой бота в личном чате.', chatId > 0 ? { inline_keyboard: [[deviceButton(device, uzUser)]] } : undefined);
+    return res.status(200).json({ ok: true });
+  }
   const boxStart = parseBoxStart(code);
   const replyStart = parseReplyStart(code);
   if (boxStart || replyStart) {
     try {
       const m = boxStart ? await linkBox(supabaseAdmin, boxStart, chatId) : await linkAuthor(supabaseAdmin, replyStart, chatId);
+      if (!m && boxStart && chatId > 0) {
+        // Ключ старый: шкатулка уже соединена с другой. Показываем то, что есть, и предлагаем соединить браузер
+        const mine = await myBoxesReply(supabaseAdmin, chatId, uzUser);
+        if (mine) {
+          await sendMessage(chatId, mine.text, { inline_keyboard: mine.buttons.map((b) => [{ text: b.text, web_app: { url: b.url } }]) });
+          if (boxStart.device) await sendMessage(chatId, deviceAsk(uzUser), { inline_keyboard: [[deviceButton(boxStart.device, uzUser)]] });
+          return res.status(200).json({ ok: true });
+        }
+      }
       // web_app-кнопки Telegram разрешает только в личном чате
       const button = m && (chatId > 0 ? { text: m.button.text, web_app: { url: m.button.url } } : null);
       await sendMessage(chatId, m ? m.text : (boxStart ? 'Такой шкатулки нет. Открой её на senti.uz и нажми «Включить в Telegram» ещё раз.' : 'Такое письмо не нашлось. Открой его на senti.uz и нажми кнопку ещё раз.'),
         button ? { inline_keyboard: [[button]] } : undefined);
+      if (m && boxStart?.device && chatId > 0) await sendMessage(chatId, deviceAsk(uzUser), { inline_keyboard: [[deviceButton(boxStart.device, uzUser)]] });
     } catch (err) {
       console.error('telegram webhook: box link failed', err?.message || err);
       await sendMessage(chatId, 'Не получилось сохранить шкатулку. Попробуй ещё раз через минуту.');

@@ -25,7 +25,10 @@ test('Новый год бесплатный, пока идёт сезон, и �
 test('бот: ссылка шкатулки разбирается, чужие — нет', async () => {
   const { parseBoxStart, boxMessage } = await import('../api/_lib/newyearBox.js');
   const key = 'a'.repeat(24);
-  assert.deepEqual(parseBoxStart(`box-abcd1234-${key}`), { slug: 'abcd1234', key });
+  assert.deepEqual(parseBoxStart(`box-abcd1234-${key}`), { slug: 'abcd1234', key, device: null });
+  // с пропуском браузера; предел Telegram — 64 знака
+  assert.deepEqual(parseBoxStart(`box-abcd1234-${key}-${key}`), { slug: 'abcd1234', key, device: key });
+  assert.equal(`box-abcd1234-${key}-${key}`.length <= 64, true);
   assert.equal(parseBoxStart(`box-abcd1234-${key}x`), null);
   assert.equal(`box-abcd1234-${key}`.length <= 64, true);
   const m = boxMessage('letter', { slug: 'abcd1234', owner_key: key, name: '<b>', lang: 'ru', letters: 2 });
@@ -115,7 +118,7 @@ test('шкатулка в Telegram: картинка и ссылка в чат, 
   // Привязка: только по верному ключу и только пока шкатулка ничья
   const calls = [];
   const q = { update(v) { calls.push(['update', v]); return q; }, select() { return q; }, order() { return q; }, eq(...a) { calls.push(['eq', ...a]); return q; }, is(...a) { calls.push(['is', ...a]); return Promise.resolve({ error: null }); }, limit: async () => ({ data: [box] }) };
-  assert.deepEqual(await myBox({ from: () => q }, 7, [{ slug: 'abcd1234', key: box.owner_key }, { slug: "x'", key: '1' }]), [{ slug: box.slug, key: box.owner_key }]);
+  assert.deepEqual(await myBox({ from: () => q, rpc: async () => ({ data: { joined: 0 }, error: null }) }, 7, [{ slug: 'abcd1234', key: box.owner_key }, { slug: "x'", key: '1' }]), [{ slug: box.slug, key: box.owner_key }]);
   assert.equal(calls.filter((c) => c[0] === 'update').length, 1);
   assert.ok(calls.some((c) => c[0] === 'eq' && c[1] === 'owner_key') && calls.some((c) => c[0] === 'is' && c[1] === 'chat_id'));
 });
