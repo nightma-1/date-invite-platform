@@ -26,12 +26,23 @@ const M = {
   sorry: ['😔', 'прости', 'Кто-то хочет извиниться', 'uzr', 'Kimdir sizdan uzr so‘ramoqchi'],
 };
 export const MOODS = Object.keys(M);
+/** Своё чувство «own:😭 скучаю» → эмодзи и слово. Эмодзи можно не ставить */
+export function splitFeel(value) {
+  const raw = value.slice(4); const at = raw.indexOf(' ');
+  const head = at < 0 ? raw : raw.slice(0, at);
+  return head && isEmoji(head) ? { emoji: head, word: at < 0 ? '' : raw.slice(at + 1) } : { emoji: '', word: raw };
+}
+// в базе на чувство 24 знака вместе с эмодзи: длинное слово подрезаем сразу, на глазах
+export const joinFeel = (emoji, word) => `own:${emoji ? `${emoji} ${[...word].slice(0, 23 - [...emoji].length).join('')}` : word}`;
 /** { icon, label: «скучаю», says: «Кто-то по тебе скучает» } или null */
 export function mood(value, lang) {
   if (!value) return null;
   const uz = lang === 'uz';
   if (M[value]) return { icon: M[value][0], label: M[value][uz ? 3 : 1], says: M[value][uz ? 4 : 2] };
-  if (!value.startsWith('own:') || value.length < 5) return null;
-  const word = value.slice(4);
-  return { icon: '💭', label: word, says: uz ? `Kimdir shu tuyg‘u bilan yozdi: «${word}»` : `Кто-то пишет с чувством: «${word}»` };
+  if (!value.startsWith('own:')) return null;
+  const { emoji, word } = splitFeel(value);
+  const w = word.trim();
+  if (!emoji && !w) return null;
+  if (!w) return { icon: emoji, label: '', says: uz ? 'Kimdir shu tuyg‘u bilan yozdi' : 'Кто-то пишет с таким чувством' };
+  return { icon: emoji || '💭', label: w, says: uz ? `Kimdir shu tuyg‘u bilan yozdi: «${w}»` : `Кто-то пишет с чувством: «${w}»` };
 }

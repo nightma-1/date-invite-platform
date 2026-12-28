@@ -18,7 +18,7 @@ import { SHOP_TEXTS } from './shopTexts.js';
 import { isNewYearSeason } from '../lib/newyearSeason.js';
 import { boxStats, isRightGuess, LEVELS, levelOf, lettersToNext } from '../lib/boxLevels.js';
 import { demoBox } from './boxDemo.js';
-import { MOODS, mood, ownEmoji, pickEmoji } from '../lib/boxFeelings.js';
+import { MOODS, joinFeel, mood, ownEmoji, pickEmoji, splitFeel } from '../lib/boxFeelings.js';
 import { DeleteBox } from './DeleteBox.jsx';
 import { chestSvg, storyBlob } from './boxArt.js';
 import { placeToys, SPOTS, toySvg } from './treeArt.js';
@@ -645,6 +645,7 @@ function DemoPage() {
 function FeelPicker({ value, onChange, t, lang }) {
   const [open, setOpen] = useState(false);
   const own = value?.startsWith('own:');
+  const mine = own ? splitFeel(value) : null;
   const picked = mood(value, lang);
   return (
     <div className="bx-fold">
@@ -658,7 +659,14 @@ function FeelPicker({ value, onChange, t, lang }) {
             {MOODS.map((id) => { const m = mood(id, lang); return <button key={id} type="button" aria-pressed={value === id} onClick={() => { onChange(value === id ? null : id); if (value !== id) setOpen(false); }}><span aria-hidden="true">{m.icon}</span> {m.label}</button>; })}
             <button type="button" aria-pressed={Boolean(own)} onClick={() => onChange(own ? null : 'own:')}>💭 {t.feelOwn}</button>
           </div>
-          {own && <input value={value.slice(4)} onChange={(e) => onChange(`own:${e.target.value}`)} maxLength={24} placeholder={t.feelPh} aria-label={t.feelOwn} autoFocus />}
+          {own && (
+            <div className="bx-ownfeel">
+              <input className="bx-feelemo" value={mine.emoji} placeholder="💭" aria-label={t.feelEmoji} autoComplete="off" onFocus={(e) => e.target.select()} onChange={(e) => onChange(joinFeel(pickEmoji(e.target.value), mine.word))} />
+              {/* в базе на чувство 24 знака вместе с эмодзи */}
+              <input value={mine.word} onChange={(e) => onChange(joinFeel(mine.emoji, e.target.value))} maxLength={mine.emoji ? 23 - [...mine.emoji].length : 24} placeholder={t.feelPh} aria-label={t.feelOwn} autoFocus />
+              <p className="bx-fieldnote">{t.feelEmojiNote}</p>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -745,7 +753,7 @@ function GuestView({ slug, box, t, lang }) {
         if (media.photo) photo = await uploadMedia(slug, media.photo.blob, 'photo');
         if (media.voice) voice = await uploadMedia(slug, media.voice.blob, media.voice.type);
       } catch (err) { console.error('box: media upload failed', err); setError(t.mediaFail); setState('write'); return; }
-      const sent = await writeLetter(slug, { author, body, seal, photo, voice, spot: t.ny && hang ? spot : null, mood: feel === 'own:' ? null : feel });
+      const sent = await writeLetter(slug, { author, body, seal, photo, voice, spot: t.ny && hang ? spot : null, mood: mood(feel, lang) ? feel : null });
       track('box_letter_sent', { lang, seal, length: body.length, photo: Boolean(photo), voice: Boolean(voice) });
       setMedia({ photo: null, voice: null });
       saveDraft(slug, null); saveAuthor(author); markSent(slug);
