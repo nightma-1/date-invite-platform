@@ -46,7 +46,7 @@ export function ReplyForm({ t, onSend }) {
 }
 
 /** Для автора письма: ответ хозяина или предложение узнать о нём в Telegram */
-export function Replies({ slug, box, t, waiting }) {
+export function Replies({ slug, box, t, waiting, offer = null }) {
   const [list, setList] = useState([]);
   useEffect(() => {
     let live = true;
@@ -60,6 +60,7 @@ export function Replies({ slug, box, t, waiting }) {
   return (
     <>
       {answered.map((l) => <section key={l.id} className="bx-paper bx-answer"><b>{t.replyFrom(l.name)}</b><p>{l.reply}</p></section>)}
+      {answered.length > 0 && offer}
       {!last.reply && (
         <section className="bx-card bx-center">
           {waiting ? <h2>{t.replyWait}</h2> : <p>{t.replyOpened(last.name)}</p>}

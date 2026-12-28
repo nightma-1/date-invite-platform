@@ -383,11 +383,14 @@ export default {
 
   dashboard: {
     bdayCardTitle: '🎂 Birthday greeting',
+    boxesTitle: 'My boxes and surprises',
+    newCardTitle: 'Make something new',
+    newCardSub: 'A date, a greeting or letters',
     bdayCardSub: 'Cake with candles, a gift box, opens exactly at 00:00',
     partnerBanner: '🤝 Partner dashboard · {{available}} UZS ready for payout',
     partnerBannerAction: 'Open →',
     backHome: '← Back home',
-    title: 'My invitations',
+    title: 'My stuff',
     telegramConnectText: '🔔 Connect Telegram to get notified about answers',
     telegramConnectAction: 'Connect →',
     telegramConnected: '🔔 Telegram notifications connected',

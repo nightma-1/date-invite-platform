@@ -9,6 +9,8 @@ import { clickProvider, isClickConfigured, PAYMENT_METHOD } from '../../src/lib/
 import { paymeProvider, isPaymeConfigured } from '../../src/lib/paymeProvider.js';
 import { rateLimit, clientIp } from '../_lib/rateLimit.js';
 import { MUSEUM_PUBLIC, museumPublishPrice, museumExtendPrice, museumTerm } from '../../src/lib/museumPlans.js';
+import { parseBoxOrder } from '../../src/lib/boxShop.js';
+import { safeEqual } from '../_lib/telegramLink.js';
 import { occasionPrice, isPublicOccasion, isRichOccasion } from '../../src/lib/occasions.js';
 
 const INVITATION_PRICE = 19000; // сум, см. ТЗ раздел 3 (цена задаётся только здесь, клиент её не передаёт)
@@ -77,6 +79,11 @@ export default async function handler(req, res) {
   // Покупка подарочного кода «купи другу» — без приглашения (см. миграцию gift_codes)
   if (req.body?.purpose === 'gift') {
     return createGiftPayment(res, userId, pickMethod(req.body?.method), req.body?.lang);
+  }
+
+  // «Сюрприз от всех» и праздничный набор к шкатулке (см. миграцию box_shop)
+  if (req.body?.purpose === 'box') {
+    return createBoxPayment(res, userId, req.body);
   }
 
   // Черновик повода (день рождения) сохраняет сервер: так он сам проверяет
@@ -369,11 +376,34 @@ function newGiftCode() {
   return `GIFT-${Array.from({ length: 6 }, () => GIFT_ALPHABET[randomInt(GIFT_ALPHABET.length)]).join('')}`;
 }
 
+// Шкатулки: покупка — та же строка gift_codes, только с product. Когда вебхук
+// отметит её оплаченной, база сама создаст сюрприз или включит набор.
+async function createBoxPayment(res, userId, body) {
+  const order = parseBoxOrder(body);
+  if (!order) return res.status(400).json({ error: 'проверь имена и дату' });
+  const admin = getAdmin();
+  if (order.product === 'kit') {
+    const { data: box } = await admin.from('ny_boxes').select('owner_key, kind, kit_at').eq('slug', order.slug).maybeSingle();
+    if (!box || !safeEqual(order.key, box.owner_key)) return res.status(404).json({ error: 'шкатулка не найдена' });
+    if (box.kind === 'ny' || box.kit_at) return res.status(409).json({ error: 'набор уже есть' });
+  }
+  const { data: profile } = await admin.from('profiles').select('is_admin').eq('id', userId).maybeSingle();
+  const method = pickMethod(body.method);
+  if (!profile?.is_admin && !providerReady(method)) return res.status(503).json({ error: 'оплата временно недоступна' });
+  return payGiftRow(res, admin, {
+    userId, method, lang: body.lang, amount: order.amount, returnPath: '/buy', features: { product: order.product },
+    row: { product: order.product, box_slug: order.slug || null, payload: order.payload || null }, free: Boolean(profile?.is_admin),
+  });
+}
+
 async function createGiftPayment(res, userId, method, lang) {
   if (!providerReady(method)) {
     return res.status(503).json({ error: 'оплата временно недоступна' });
   }
-  const admin = getAdmin();
+  return payGiftRow(res, getAdmin(), { userId, method, lang, amount: INVITATION_PRICE, returnPath: '/gift' });
+}
+
+async function payGiftRow(res, admin, { userId, method, lang, amount, returnPath, row = {}, features = null, free = false }) {
 
   // Защита от спама: не больше 5 неоплаченных подарков за час
   const since = new Date(Date.now() - PENDING_WINDOW_MS).toISOString();
@@ -386,7 +416,7 @@ async function createGiftPayment(res, userId, method, lang) {
   let gift = null;
   for (let i = 0; i < 3 && !gift; i += 1) {
     const { data, error } = await admin.from('gift_codes')
-      .insert({ code: newGiftCode(), buyer_id: userId, amount: INVITATION_PRICE })
+      .insert({ code: newGiftCode(), buyer_id: userId, amount, ...row })
       .select('id, code').single();
     if (!error) gift = data;
     else if (error.code !== '23505') {
@@ -396,8 +426,18 @@ async function createGiftPayment(res, userId, method, lang) {
   }
   if (!gift) return res.status(500).json({ error: 'не удалось создать подарок' });
 
+  // Владелец сервиса получает без оплаты и без строки в выручке, как и приглашения
+  if (free) {
+    const { error } = await admin.from('gift_codes').update({ status: 'active', paid_at: new Date().toISOString() }).eq('id', gift.id).eq('status', 'pending');
+    if (error) {
+      console.error('click/create: free box product failed', error);
+      return res.status(500).json({ error: 'не удалось создать' });
+    }
+    return res.status(200).json({ free: true, giftId: gift.id });
+  }
+
   const { data: payment, error: paymentError } = await admin.from('payments').insert({
-    user_id: userId, gift_id: gift.id, amount: INVITATION_PRICE, status: 'pending', method, provider: providerName(method), purpose: 'gift',
+    user_id: userId, gift_id: gift.id, amount, status: 'pending', method, provider: providerName(method), purpose: 'gift', features,
   }).select().single();
   if (paymentError) {
     console.error('click/create: gift payment insert failed', paymentError);
@@ -409,8 +449,8 @@ async function createGiftPayment(res, userId, method, lang) {
     method,
     payment,
     targetId: gift.id,
-    amount: INVITATION_PRICE,
-    returnUrl: `${process.env.PUBLIC_APP_URL || 'https://senti.uz'}/gift/${gift.id}`,
+    amount,
+    returnUrl: `${process.env.PUBLIC_APP_URL || 'https://senti.uz'}${returnPath}/${gift.id}`,
     lang,
   });
   return res.status(200).json({ paymentUrl, paymentId: payment.id, giftId: gift.id });

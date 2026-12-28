@@ -1,0 +1,51 @@
+/** © 2026 Senti. Тексты платных вещей в шкатулках. Узбекский — на «siz». */
+const sum = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ');
+
+export const SHOP_TEXTS = {
+  ru: {
+    sum: (n) => `${sum(n)} сум`,
+    sTitle: 'Сюрприз от всех', sSub: 'Собери письма друзей и подари их имениннику. Они откроются ровно в 00:00.',
+    sSteps: ['Отправь ссылку друзьям: каждый пишет письмо, можно с фото и голосом', 'Смотри, кто уже написал. Сами письма увидит только именинник', 'Подари готовую шкатулку одной ссылкой'],
+    sName: 'Кого поздравляем?', sNamePh: 'Имя именинника', sDate: 'Когда день рождения?', sHost: 'Кто собирает письма?', sHostPh: 'Твоё имя',
+    next: 'Дальше', demo: 'Посмотреть, как письма откроются', need: 'Впиши оба имени и выбери дату: с завтрашнего дня и до года вперёд.',
+    login: 'Войди, чтобы сюрприз не потерялся: он будет в разделе «Моё».', edit: 'Изменить',
+    pay: { invoice: 'Оплатить через Click', card: 'Оплатить картой', payme: 'Оплатить через Payme' }, free: 'Создать бесплатно (владелец)', going: 'Открываем оплату…', payFail: 'Не получилось открыть оплату. Попробуй ещё раз.', once: 'Один раз, без подписки.',
+    checking: 'Проверяем оплату…', checkingSub: 'Обычно это занимает несколько секунд.', late: 'Оплата ещё не пришла', lateSub: 'Если деньги списались, подожди пару минут и обнови страницу. Не помогло — напиши в поддержку, мы разберёмся.', refresh: 'Обновить',
+    hTitle: (n) => `${n}: сюрприз от всех`, hOpens: (n, d) => `${n} откроет письма ${d} в 00:00`, hOpened: 'Письма открыты', hCollect: '1. Собери письма', hCollectSub: 'Эту ссылку отправь друзьям. Имениннику её не показывай.', hShare: 'Отправить друзьям', copy: 'Скопировать', copied: 'Скопировано',
+    hShareText: (n) => `Собираем письма, скоро день рождения: ${n}! Напиши пару слов, это сюрприз 🤫`, hWho: (n) => (n ? `Уже написали: ${n}` : 'Пока никто не написал'), hGift: '2. Подари шкатулку', hGiftSub: (n, d) => `А эту ссылку отправь имениннику. Лучше накануне вечером: ${n} увидит отсчёт, а ${d} в 00:00 откроются письма.`, hGiftBtn: 'Подарить', hGiftText: (n) => `${n}, это тебе от нас всех 💌`, hGiftEmpty: 'Сначала дождись хотя бы одного письма.', hMissing: 'Сюрприз не найден. Войди в тот аккаунт, с которого его оплачивали.',
+    kTitle: 'Праздничный набор', kSub: 'Для твоей шкатулки, один раз и насовсем.', kItems: ['Друзья прикладывают фото и голос', 'Своё оформление шкатулки на выбор', 'Все письма одним файлом на память'], kNo: 'Набор уже есть у этой шкатулки', kOwner: 'Открой шкатулку в том браузере, где завёл её, и нажми на набор там.', back: 'Вернуться к шкатулке',
+    kCard: 'Фото, голос, своё оформление и письма на память', kBtn: 'Посмотреть набор',
+    theme: 'Оформление', themes: { plum: 'Слива', sea: 'Море', forest: 'Лес', cherry: 'Вишня' },
+    keep: 'Сохранить все письма', keepBusy: 'Собираем письма…', keepOk: 'Готово', keepFail: 'Не получилось собрать файл. Попробуй ещё раз.', keepTg: 'Telegram не умеет сохранять такие файлы. Открой шкатулку в браузере.', keepOpen: 'Открыть в браузере', keepTitle: (n) => `${n}, это всё тебе`, keepVoice: 'Голосовое письмо осталось в шкатулке',
+    offers: {
+      bday: ['Подари ещё и поздравление', 'Торт со свечами, салют с именем и твой голос', '/builder/occasion?scn=bday', 'bday'],
+      ny: ['Есть кого позвать на свидание?', 'Приглашение, в котором «Нет» убегает', '/date', 'date'],
+      date: ['У кого скоро день рождения?', 'Собери ему письма от всех, это будет сюрприз', '/surprise', 'surprise'],
+      reply: ['Позови на встречу красиво', 'Приглашение одной ссылкой, готово за 3 минуты', '/date', 'date'],
+    },
+    guestTitle: (n) => `${n}: сюрприз от друзей`, guestSub: (h, n, d) => `${h} собирает письма. ${n} прочитает их ${d} в 00:00, а пока это секрет.`, ownerSub: (h) => `Это сюрприз от всех. Письма собирает ${h}.`,
+  },
+  uz: {
+    sum: (n) => `${sum(n)} so‘m`,
+    sTitle: 'Hammadan syurpriz', sSub: 'Do‘stlardan xat yig‘ing va ularni tug‘ilgan kun egasiga sovg‘a qiling. Xatlar aynan soat 00:00 da ochiladi.',
+    sSteps: ['Havolani do‘stlarga yuboring: har kim xat yozadi, rasm va ovoz ham qo‘shsa bo‘ladi', 'Kim yozganini ko‘rib turasiz. Xatlarni faqat tug‘ilgan kun egasi o‘qiydi', 'Tayyor qutichani bitta havola bilan sovg‘a qiling'],
+    sName: 'Kimni tabriklaymiz?', sNamePh: 'Tug‘ilgan kun egasining ismi', sDate: 'Tug‘ilgan kuni qachon?', sHost: 'Xatlarni kim yig‘adi?', sHostPh: 'Ismingiz',
+    next: 'Davom etish', demo: 'Xatlar qanday ochilishini ko‘rish', need: 'Ikkala ismni yozing va sanani tanlang: ertadan boshlab bir yilgacha.',
+    login: 'Syurpriz yo‘qolmasligi uchun kiring: u «Mening narsalarim» bo‘limida turadi.', edit: 'O‘zgartirish',
+    pay: { invoice: 'Click orqali to‘lash', card: 'Karta orqali to‘lash', payme: 'Payme orqali to‘lash' }, free: 'Bepul yaratish (egasi)', going: 'To‘lov ochilmoqda…', payFail: 'To‘lovni ochib bo‘lmadi. Yana urinib ko‘ring.', once: 'Bir martalik, obunasiz.',
+    checking: 'To‘lovni tekshiryapmiz…', checkingSub: 'Odatda bir necha soniya ketadi.', late: 'To‘lov hali kelmadi', lateSub: 'Pul yechilgan bo‘lsa, bir-ikki daqiqa kutib, sahifani yangilang. Yordam bermasa, qo‘llab-quvvatlashga yozing.', refresh: 'Yangilash',
+    hTitle: (n) => `${n} uchun syurpriz`, hOpens: (n, d) => `${n} xatlarni ${d} soat 00:00 da ochadi`, hOpened: 'Xatlar ochildi', hCollect: '1. Xatlarni yig‘ing', hCollectSub: 'Bu havolani do‘stlarga yuboring. Tug‘ilgan kun egasiga ko‘rsatmang.', hShare: 'Do‘stlarga yuborish', copy: 'Nusxalash', copied: 'Nusxalandi',
+    hShareText: (n) => `${n} uchun xat yig‘yapmiz! Bir-ikki so‘z yozing, bu syurpriz 🤫`, hWho: (n) => (n ? `Yozganlar: ${n}` : 'Hali hech kim yozmadi'), hGift: '2. Qutichani sovg‘a qiling', hGiftSub: (n, d) => `Bu havolani esa tug‘ilgan kun egasiga yuboring. Bir kun oldin kechqurun yuborgan ma’qul: ${n} sanoqni ko‘radi, ${d} soat 00:00 da xatlar ochiladi.`, hGiftBtn: 'Sovg‘a qilish', hGiftText: (n) => `${n}, bu sizga hammamizdan 💌`, hGiftEmpty: 'Avval kamida bitta xatni kuting.', hMissing: 'Syurpriz topilmadi. Uni to‘lagan hisobingizga kiring.',
+    kTitle: 'Bayram to‘plami', kSub: 'Qutichangiz uchun, bir marta va butunlay.', kItems: ['Do‘stlar rasm va ovoz qo‘shadi', 'Quticha bezagini o‘zingiz tanlaysiz', 'Hamma xat bitta faylda, esdalikka'], kNo: 'Bu qutichada to‘plam bor', kOwner: 'Qutichani o‘zingiz ochgan brauzerda oching va to‘plamni o‘sha yerda bosing.', back: 'Qutichaga qaytish',
+    kCard: 'Rasm, ovoz, o‘z bezagi va xatlar esdalikka', kBtn: 'To‘plamni ko‘rish',
+    theme: 'Bezak', themes: { plum: 'Olxo‘ri', sea: 'Dengiz', forest: 'O‘rmon', cherry: 'Gilos' },
+    keep: 'Hamma xatni saqlash', keepBusy: 'Xatlar yig‘ilmoqda…', keepOk: 'Tayyor', keepFail: 'Faylni yig‘ib bo‘lmadi. Yana urinib ko‘ring.', keepTg: 'Telegram bunday faylni saqlay olmaydi. Qutichani brauzerda oching.', keepOpen: 'Brauzerda ochish', keepTitle: (n) => `${n} uchun xatlar`, keepVoice: 'Ovozli xat qutichada qoldi',
+    offers: {
+      bday: ['Tabrik ham sovg‘a qiling', 'Shamli tort, ismli salyut va sizning ovozingiz', '/builder/occasion?scn=bday', 'bday'],
+      ny: ['Uchrashuvga taklif qiladigan insoningiz bormi?', '«Yo‘q» tugmasi qochadigan taklifnoma', '/date', 'date'],
+      date: ['Kimning tug‘ilgan kuni yaqin?', 'Unga hammadan xat yig‘ing, bu syurpriz bo‘ladi', '/surprise', 'surprise'],
+      reply: ['Uchrashuvga chiroyli taklif qiling', 'Bitta havola, 3 daqiqada tayyor', '/date', 'date'],
+    },
+    guestTitle: (n) => `${n} uchun syurpriz`, guestSub: (h, n, d) => `Xatlarni ${h} yig‘yapti. ${n} ularni ${d} soat 00:00 da o‘qiydi, hozircha bu sir.`, ownerSub: (h) => `Bu hammadan syurpriz. Xatlarni ${h} yig‘yapti.`,
+  },
+};

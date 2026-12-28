@@ -224,8 +224,9 @@ const MEDIA = { photo: 'jpg', webm: 'webm', m4a: 'm4a' };
 /** Разовая ссылка на загрузку: только в открытую для писем шкатулку */
 export async function mediaUpload(admin, { slug, type } = {}) {
   if (!/^[a-z0-9]{8}$/.test(slug || '') || !Object.hasOwn(MEDIA, type)) return null;
-  const { data: box } = await admin.from('ny_boxes').select('open_at').eq('slug', slug).maybeSingle();
-  if (!box || Date.now() >= Date.parse(box.open_at)) return null;
+  const { data: box } = await admin.from('ny_boxes').select('open_at, kind, kit_at').eq('slug', slug).maybeSingle();
+  // фото и голос: в новогодней бесплатно, в остальных с праздничным набором
+  if (!box || Date.now() >= Date.parse(box.open_at) || (box.kind !== 'ny' && !box.kit_at)) return null;
   const path = `${slug}/${randomUUID()}.${MEDIA[type]}`;
   const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
   if (error) throw error;

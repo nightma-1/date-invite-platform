@@ -383,11 +383,14 @@ export default {
 
   dashboard: {
     bdayCardTitle: '🎂 Tug‘ilgan kun tabrigi',
+    boxesTitle: 'Qutichalarim va syurprizlarim',
+    newCardTitle: 'Yangisini yaratish',
+    newCardSub: 'Uchrashuv, tabrik yoki xatlar',
     bdayCardSub: 'Shamli tort, qutidagi sovg‘a, aynan soat 00:00 da ochiladi',
     partnerBanner: "🤝 Hamkor kabineti · {{available}} so'm to'lovga tayyor",
     partnerBannerAction: 'Ochish →',
     backHome: '← Bosh sahifaga',
-    title: 'Mening taklifnomalarim',
+    title: 'Mening narsalarim',
     telegramConnectText: "🔔 Javoblar haqida bildirishnoma olish uchun Telegramni ulang",
     telegramConnectAction: 'Ulash →',
     telegramConnected: "🔔 Telegram bildirishnomalari ulangan",

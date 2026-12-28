@@ -9,6 +9,7 @@ import { track } from '../lib/analytics.js';
 import { shareToTelegram, telegramFirstName } from '../lib/telegramMiniApp.js';
 import { createBox, getBoxKey, getGroup, groupUrl, myLetters, readAuthor, saveAuthor } from '../lib/newyearBox.js';
 import { boxDate, boxTexts } from './boxTexts.js';
+import { Offer } from './ShopParts.jsx';
 import { Chest, Page, copyText, useBoxLang } from './BoxPage.jsx';
 
 export function GroupPage() {
@@ -76,6 +77,7 @@ export function GroupPage() {
         <ul>{others.map((m) => (
           <li key={m.slug}><Link to={`/b/${m.slug}`}><span><b>{m.name}</b>{m.empty && !g.opened && <small>{t.groupFirst}</small>}</span>{!g.opened && <em>{myLetters(m.slug).length ? t.groupWritten : t.groupWrite}</em>}</Link></li>))}</ul>
       </section>
+      {mine && <Offer kind="date" lang={lang} place="group" />}
     </Page>
   );
 }

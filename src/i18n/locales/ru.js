@@ -387,11 +387,14 @@ export default {
 
   dashboard: {
     bdayCardTitle: '🎂 Поздравление с днём рождения',
+    boxesTitle: 'Мои шкатулки и сюрпризы',
+    newCardTitle: 'Создать новое',
+    newCardSub: 'Свидание, поздравление или письма',
     bdayCardSub: 'Торт со свечами, подарок в коробке, открытие ровно в 00:00',
     partnerBanner: '🤝 Партнёрский кабинет · {{available}} сум к выплате',
     partnerBannerAction: 'Открыть →',
     backHome: '← На главную',
-    title: 'Мои приглашения',
+    title: 'Моё',
     telegramConnectText: '🔔 Подключи Telegram, чтобы получать уведомления об ответах',
     telegramConnectAction: 'Подключить →',
     telegramConnected: '🔔 Уведомления в Telegram подключены',

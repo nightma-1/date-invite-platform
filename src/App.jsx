@@ -21,6 +21,7 @@ import InvitationRuntime from './app-recipient/InvitationRuntime.jsx';
 import InvitationList from './app-dashboard/InvitationList.jsx';
 import ResponseView from './app-dashboard/ResponseView.jsx';
 import Landing from './app-marketing/Landing.jsx';
+import Home, { Congrats } from './app-marketing/Home.jsx';
 import NotFound from './components/ui/NotFound.jsx';
 import PaymentStatus from './app-builder/PaymentStatus.jsx';
 import { captureBoxKey, captureStartParam } from './lib/newyearBox.js';
@@ -38,6 +39,11 @@ const MuseumGate = lazy(() => import('./app-museum/MuseumGate.jsx'));
 
 // Новогодняя шкатулка писем. Ключ хозяина убираем из адреса до первой отправки аналитики.
 const BoxPage = lazy(() => import('./app-box/BoxPage.jsx').then((m) => ({ default: m.BoxPage })));
+const shop = (name) => lazy(() => import('./app-box/ShopPages.jsx').then((m) => ({ default: m[name] })));
+const SurprisePage = shop('SurprisePage');
+const SurpriseHost = shop('SurpriseHost');
+const KitPage = shop('KitPage');
+const BuyStatus = shop('BuyStatus');
 const GroupPage = lazy(() => import('./app-box/GroupPage.jsx').then((m) => ({ default: m.GroupPage })));
 const BoxCreatePage = lazy(() => import('./app-box/BoxPage.jsx').then((m) => ({ default: m.BoxCreatePage })));
 captureStartParam();
@@ -66,6 +72,7 @@ function PageViewTracker() {
     capturePromoFromUrl();
   }, []);
   useEffect(() => {
+    window.scrollTo(0, 0);
     trackPageView(location.pathname);
     pixelPageView(location.pathname);
   }, [location.pathname]);
@@ -141,7 +148,10 @@ export default function App() {
     <BrowserRouter>
       <PageViewTracker />
       <Routes>
-        <Route path="/" element={<Landing />} />
+        <Route path="/" element={<Home />} />
+        <Route path="/date" element={<Landing />} />
+        <Route path="/congrats" element={<Congrats />} />
+        <Route path="/my" element={<Navigate to="/dashboard" replace />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/gift" element={<GiftBuy />} />
         <Route path="/gift/:giftId" element={<GiftStatus />} />
@@ -157,6 +167,10 @@ export default function App() {
         <Route path="/i/:slug" element={<InvitationRuntime />} />
         {/* Реферальные ссылки блогеров: senti.uz/r/<код>, кабинет — /partner */}
         <Route path="/box" element={<Lazy><BoxCreatePage /></Lazy>} />
+        <Route path="/surprise" element={<Lazy><SurprisePage /></Lazy>} />
+        <Route path="/surprise/:slug" element={<Lazy><SurpriseHost /></Lazy>} />
+        <Route path="/kit/:slug" element={<Lazy><KitPage /></Lazy>} />
+        <Route path="/buy/:giftId" element={<Lazy><BuyStatus /></Lazy>} />
         <Route path="/g/:slug" element={<Lazy><GroupPage /></Lazy>} />
         <Route path="/b/:slug" element={<Lazy><BoxPage /></Lazy>} />
         <Route path="/r/:code" element={<ReferralRedirect />} />

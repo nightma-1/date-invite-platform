@@ -11,8 +11,10 @@ import { useTranslation } from 'react-i18next';
 import { track } from '../lib/analytics.js';
 import { canShareMessage, closeMiniApp, getInitData, haptic, shareMessage, showBackButton, telegramFirstName, miniAppDownload, setMiniAppColors, shareToTelegram } from '../lib/telegramMiniApp.js';
 import { boxBotUrl, boxUrl, createBox, forgetBox, getBox, getBoxKey, getOwnerBox, createGroup, letterMedia, replyLetter, uploadMedia, getLettersTotal, guessAuthor, hideLetter, isBoxSeason, markSent, myLastBox, prepareShareCard, readAuthor, readBoxLang, saveBoxLang, readDraft, readSeen, saveAuthor, saveDraft, saveSeen, sendStoryToChat, storyImageUrl, syncTelegramBox, wasSent, writeLetter } from '../lib/newyearBox.js';
-import { BOX_TEXTS, boxTexts } from './boxTexts.js';
+import { BOX_TEXTS, boxDate, boxTexts } from './boxTexts.js';
 import { Bridge, LetterMedia, MediaPicker, MyBoxes, Replies, ReplyForm } from './BoxExtras.jsx';
+import { Keepsake, KitCard, Offer, ThemePicker } from './ShopParts.jsx';
+import { SHOP_TEXTS } from './shopTexts.js';
 import { isNewYearSeason } from '../lib/newyearSeason.js';
 import { boxStats, isRightGuess, LEVELS, levelOf, lettersToNext } from '../lib/boxLevels.js';
 import { demoBox } from './boxDemo.js';
@@ -30,14 +32,14 @@ function useBack(slug) {
 }
 
 /** back — письмо друга, из которого пришли; home — есть путь на главную Senti */
-export function Page({ lang, setLang, back, group, home = true, party, children }) {
+export function Page({ lang, setLang, back, group, home = true, party, theme, children }) {
   const navigate = useNavigate();
   const t = BOX_TEXTS[lang];
   const to = back ? `/b/${back}` : group ? `/g/${group.slug}` : home ? '/' : null;
   useEffect(() => (to ? showBackButton(() => navigate(to)) : undefined), [to, navigate]);
   useEffect(() => { setMiniAppColors('#1B2558', '#0E1430'); return () => setMiniAppColors(); }, []);
   return (
-    <div className={party ? 'bx bx-party' : 'bx'} lang={lang}>
+    <div className={party ? 'bx bx-party' : 'bx'} data-theme={party ? theme || 'plum' : undefined} lang={lang}>
       <link rel="stylesheet" href={FONTS} />
       <div className="bx-snow" aria-hidden="true" /><div className="bx-snow bx-snow2" aria-hidden="true" />
       <header className="bx-top">
@@ -502,6 +504,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
           ))}
         </ul>
         {total > 0 && !demo && <Share slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={total} stats={stats} opened />}
+        {total > 0 && !demo && box.kit && <Keepsake slug={slug} boxKey={boxKey} box={box} lang={lang} seals={t.seals} />}
         {total > 0 && <Bridge t={t} place="owner" />}
         {t.ny && isNewYearSeason() && <Link className="bx-btn2" to="/builder/occasion?scn=newyear">{t.greet}</Link>}
         {!demo && <MyBoxes slug={slug} t={t} lang={lang} />}
@@ -514,12 +517,13 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
     <>
       {party > 0 && <Fireworks key={party} />}
       <h1>{t.ownerTitle(box.name)}</h1>
+      {box.host && <p className="bx-sub">{SHOP_TEXTS[lang].ownerSub(box.host)}</p>}
       <p className="bx-sub" aria-live="polite">{count ? t.ownerCount(count) : t.ownerEmpty}</p>
       {toast && !flying && <p className="bx-toast" role="status" key={toast}>{toast}</p>}
       <Chest count={count} drop={flying ? t.seals[fresh[flown]?.seal] : null} dropKey={flown} />
       <Growth count={count} t={t} />
       <Countdown openAt={Date.parse(box.open_at)} offset={offset} t={t} onDone={() => { [600, 2500, 6000].forEach((ms) => setTimeout(reload, ms + Math.random() * 400)); }} />
-      {demo ? <p className="bx-small">{t.demoNote}</p> : <Share slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={total} />}
+      {demo ? <p className="bx-small">{t.demoNote}</p> : !box.host && <Share slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={total} />}
       {total > 0 && (
         <section className="bx-hints">
           <h2>{t.guessTitle}</h2>
@@ -530,6 +534,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
           <p className="bx-small">{guessed > 0 && `${t.guessCount(guessed, total)}. `}{t.hintsNote}</p>
         </section>
       )}
+      {!demo && !t.ny && (box.kit ? <ThemePicker slug={slug} boxKey={boxKey} theme={box.theme} lang={lang} onChange={reload} /> : <KitCard slug={slug} lang={lang} />)}
       {!demo && (box.telegram ? <p className="bx-small">{t.tgOn}</p> : (
         <section className="bx-card">
           <h2>{t.tgTitle}</h2><p>{t.tgText}</p>
@@ -580,9 +585,8 @@ function GuestView({ slug, box, t, lang }) {
     return (
       <>
         <h1>{t.guestClosed}</h1><p className="bx-sub">{t.guestClosedSub}</p><Chest count={box.letters} locked={false} />
-        <Replies slug={slug} box={box} t={t} />
+        <Replies slug={slug} box={box} t={t} offer={<Offer kind="reply" lang={lang} place="reply" />} />
         <Link className="bx-btn" to={hasOwn ? makeOwn : '/box?kind=bday'}>{hasOwn ? t.myBox : t.bdayNew}</Link>
-        <Bridge t={t} place="author" />
       </>
     );
   }
@@ -618,21 +622,21 @@ function GuestView({ slug, box, t, lang }) {
           {!hasOwn && <p className="bx-small">{t.freeNote}</p>}
         </section>
         <button type="button" className="bx-btn2" onClick={() => { setState('write'); top.current?.scrollIntoView(); }}>{t.another}</button>
-        {t.ny && <Link className="bx-link" to="/builder/occasion?scn=newyear" onClick={() => track('box_greeting_click', {})}>{t.greet}</Link>}
+        <Offer kind={box.group && !t.ny ? 'date' : t.ny ? 'ny' : 'bday'} lang={lang} place="sent" />
       </div>
     );
   }
   return (
     <div ref={top}>
       {canGoBack && <button type="button" className="bx-back" onClick={toSent}>← {t.back}</button>}
-      <h1>{t.guestTitle(box.name)}</h1><p className="bx-sub">{t.guestSub(box.name)}</p>
+      <h1>{box.host ? SHOP_TEXTS[lang].guestTitle(box.name) : t.guestTitle(box.name)}</h1><p className="bx-sub">{box.host ? SHOP_TEXTS[lang].guestSub(box.host, box.name, boxDate(box.open_at, lang)) : t.guestSub(box.name)}</p>
       <Chest count={box.letters} />
       <form onSubmit={submit} className="bx-paper">
         <div className="bx-ideas">{t.ideas.map(([label, start]) => (
           <button key={label} type="button" onClick={() => { setBody((v) => (v.trim() ? `${v.trimEnd()}\n${start}` : start).slice(0, 500)); area.current?.focus(); }}>{label}</button>))}</div>
         <textarea ref={area} value={body} onChange={(e) => setBody(e.target.value)} maxLength={500} rows={6} placeholder={t.bodyPh} aria-label={t.bodyPh} />
         <span className="bx-len">{body.trim() && `${t.draftSaved} · `}{body.length}/500</span>
-        <MediaPicker value={media} onChange={setMedia} t={t} />
+        {box.kit && <MediaPicker value={media} onChange={setMedia} t={t} />}
         <label className="bx-label" htmlFor="bx-from">{t.from}</label>
         <input id="bx-from" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={30} placeholder={t.fromPh} autoComplete="given-name" />
         <fieldset><legend className="bx-label">{t.chooseSeal}</legend>
@@ -676,7 +680,7 @@ export function BoxPage() {
   useEffect(() => { if (data.status === 'ok') track('box_view', { owner: data.owner, opened: data.box.opened }); }, [data.status, data.owner, data.box?.opened]);
 
   return (
-    <Page lang={lang} setLang={setLang} back={back} group={data.box?.group} party={!t.ny} home={data.status === 'missing' || Boolean(data.owner)}>
+    <Page lang={lang} setLang={setLang} back={back} group={data.box?.group} party={!t.ny} theme={data.box?.theme} home={data.status === 'missing' || Boolean(data.owner)}>
       {data.status === 'loading' && <p className="bx-sub" role="status">{t.loading}</p>}
       {data.status === 'error' && <><p className="bx-sub" role="alert">{t.err.network}</p><button type="button" className="bx-btn" onClick={reload}>{t.retry}</button></>}
       {data.status === 'missing' && <><h1>{t.notFound}</h1><p className="bx-sub">{t.err.not_found}</p><Chest count={0} /><Link className="bx-btn" to="/box">{t.makeOwn}</Link></>}

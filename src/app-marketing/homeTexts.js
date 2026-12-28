@@ -1,0 +1,51 @@
+/** © 2026 Senti. Тексты главной и страницы «Поздравить». */
+export const HOME_TEXTS = {
+  ru: {
+    mine: 'Моё', title: 'Что хочешь сделать?', sub: 'Скажи это близкому человеку так, чтобы запомнилось. Всё отправляется одной ссылкой.', free: 'Бесплатно', from: (p) => `${p} сум`,
+    date: ['Позвать на свидание', 'Твой вопрос, картинка и кнопка «Нет», которая убегает.'], yes: 'Да', no: 'Нет',
+    congrats: ['Поздравить', 'Торт со свечами, салют с именем или письма от всех друзей.'],
+    letters: ['Собрать письма', 'Друзья напишут тебе, а откроется всё в праздник ровно в 00:00.'], lettersNow: 'Сейчас: новогодняя шкатулка',
+    myBox: 'Моя шкатулка', myBoxN: (n) => `писем: ${n}`,
+    how: 'Как это работает', steps: [['Собери', 'Выбери повод, впиши имя и пару слов. Обычно хватает трёх минут.'], ['Отправь ссылку', 'В Telegram, Instagram или куда удобно. Получателю регистрация не нужна.'], ['Получи ответ', 'Бот сразу скажет, что тебе ответили или написали.']],
+    more: 'Ещё', gift: 'Подарить приглашение другу', privacy: 'Конфиденциальность',
+    cTitle: 'Как поздравим?', cSub: 'Можно открыть ровно в 00:00, даже если ты уже спишь.', back: 'На главную',
+    cItems: {
+      bday: ['Поздравление от тебя', 'Торт со свечами, салют с именем, твоё пожелание и голос.'],
+      surprise: ['Сюрприз от всех', 'Собери письма друзей и подари их одной ссылкой.'],
+      newyear: ['Новогоднее поздравление', 'Салют с именем, фото и твой голос.'],
+      box: ['Скоро мой день рождения', 'Заведи шкатулку, и друзья напишут письма тебе.'],
+    },
+  },
+  uz: {
+    mine: 'Mening narsalarim', title: 'Nima qilmoqchisiz?', sub: 'Yaqin insoningizga esda qoladigan qilib ayting. Hammasi bitta havola bilan yuboriladi.', free: 'Bepul', from: (p) => `${p} so‘m`,
+    date: ['Uchrashuvga taklif qilish', 'Savolingiz, rasm va qochib ketadigan «Yo‘q» tugmasi.'], yes: 'Ha', no: 'Yo‘q',
+    congrats: ['Tabriklash', 'Shamli tort, ismli salyut yoki hamma do‘stlardan xatlar.'],
+    letters: ['Xat yig‘ish', 'Do‘stlar sizga yozadi, hammasi bayramda aynan soat 00:00 da ochiladi.'], lettersNow: 'Hozir: Yangi yil qutichasi',
+    myBox: 'Mening quticham', myBoxN: (n) => `${n} ta xat`,
+    how: 'Bu qanday ishlaydi', steps: [['Tayyorlang', 'Sababni tanlang, ism va bir-ikki so‘z yozing. Odatda uch daqiqa yetadi.'], ['Havolani yuboring', 'Telegram, Instagram yoki sizga qulay joyga. Qabul qiluvchi ro‘yxatdan o‘tmaydi.'], ['Javobni oling', 'Javob yoki xat kelsa, bot darhol aytadi.']],
+    more: 'Yana', gift: 'Do‘stga taklifnoma sovg‘a qilish', privacy: 'Maxfiylik',
+    cTitle: 'Qanday tabriklaymiz?', cSub: 'Aynan soat 00:00 da ochilishi mumkin, siz uxlab yotgan bo‘lsangiz ham.', back: 'Bosh sahifa',
+    cItems: {
+      bday: ['Sizdan tabrik', 'Shamli tort, ismli salyut, tilagingiz va ovozingiz.'],
+      surprise: ['Hammadan syurpriz', 'Do‘stlardan xat yig‘ing va bitta havola bilan sovg‘a qiling.'],
+      newyear: ['Yangi yil tabrigi', 'Ismli salyut, rasmlar va ovozingiz.'],
+      box: ['Mening tug‘ilgan kunim yaqin', 'Quticha oching, do‘stlar sizga xat yozadi.'],
+    },
+  },
+  en: {
+    mine: 'My stuff', title: 'What would you like to do?', sub: 'Say it to someone close in a way they will remember. It all goes out as one link.', free: 'Free', from: (p) => `${p} sum`,
+    date: ['Ask someone on a date', 'Your question, a picture and a “No” button that runs away.'], yes: 'Yes', no: 'No',
+    congrats: ['Congratulate', 'A cake with candles, fireworks with their name, or letters from every friend.'],
+    letters: ['Collect letters', 'Friends write to you, and everything opens on the day at exactly 00:00.'], lettersNow: 'Now: the New Year box',
+    myBox: 'My letter box', myBoxN: (n) => `letters: ${n}`,
+    how: 'How it works', steps: [['Make it', 'Pick the occasion, add a name and a few words. Three minutes is usually enough.'], ['Send the link', 'Telegram, Instagram or anywhere else. The recipient does not sign up.'], ['Get the answer', 'Our bot tells you right away when someone replies or writes.']],
+    more: 'More', gift: 'Gift an invitation to a friend', privacy: 'Privacy',
+    cTitle: 'How shall we congratulate?', cSub: 'It can open at exactly 00:00, even if you are already asleep.', back: 'Home',
+    cItems: {
+      bday: ['A greeting from you', 'A cake with candles, fireworks with their name, your wish and voice.'],
+      surprise: ['A surprise from everyone', 'Collect letters from friends and give them as one link.'],
+      newyear: ['New Year greeting', 'Fireworks with their name, photos and your voice.'],
+      box: ['My birthday is coming', 'Open a box and friends will write letters to you.'],
+    },
+  },
+};

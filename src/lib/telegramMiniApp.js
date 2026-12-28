@@ -122,6 +122,10 @@ export function haptic(kind = 'light') {
     if (h) { if (kind === 'success') h.notificationOccurred('success'); else h.impactOccurred(kind); } else navigator.vibrate?.(kind === 'heavy' ? 40 : 15);
   } catch { /* без вибрации */ }
 }
+/** Открыть ссылку в обычном браузере телефона */
+export function openInBrowser(url) {
+  if (webApp?.openLink) webApp.openLink(url); else window.open(url, '_blank', 'noopener');
+}
 export const closeMiniApp = () => webApp?.close?.();
 
 export function initMiniApp() {

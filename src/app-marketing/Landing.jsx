@@ -18,15 +18,10 @@ import LanguageSwitcher from '../components/ui/LanguageSwitcher.jsx';
 import { SupportTrigger } from '../components/ui/SupportDialog.jsx';
 import { listDefaultGifs, getCachedDefaultGifs, preloadMedia } from '../lib/mediaLibrary.js';
 import { LANDING_DEMO_KEY, getCachedSiteContent, loadSiteContent } from '../lib/siteContent.js';
-import { chestSvg } from '../app-box/boxArt.js';
-import { boxDate } from '../app-box/boxTexts.js';
-import { isBoxSeason, NY_BOX_CLOSE } from '../lib/newyearSeason.js';
-import { getLettersTotal, getMyBox, myLastBox } from '../lib/newyearBox.js';
 import { track } from '../lib/analytics.js';
 import { supabase } from '../lib/supabaseClient.js';
 
 // Куда ведёт плашка «Новое» над заголовком (текст — landing.newsPill)
-const NEWS_LINK = isBoxSeason() ? '/box' : '/box?kind=bday';
 
 // Живое превью в шапке — не статичная картинка, а настоящий проход по
 // всему сценарию (вопрос → реакция → дата → выбор → финал) на примерных
@@ -259,32 +254,8 @@ function LandingStats() {
   );
 }
 
-/** Своя шкатулка: на главной показываем её вместо «Завести». Месяц после праздника письма ещё легко найти. */
-function useMyBox() {
-  const [box, setBox] = useState(() => { const slug = myLastBox(); return slug ? { slug } : null; });
-  useEffect(() => {
-    let live = true;
-    if (Date.now() > NY_BOX_CLOSE + 30 * 864e5) return undefined;
-    getMyBox().then((b) => { if (live) setBox(b); }).catch(() => null); // нет связи: оставляем то, что знает браузер
-    return () => { live = false; };
-  }, []);
-  return Date.now() > NY_BOX_CLOSE + 30 * 864e5 ? null : box;
-}
-
-/** Настоящий счётчик писем: база отдаёт число только от тысячи */
-function LettersTotal() {
-  const { t } = useTranslation();
-  const [n, setN] = useState(null);
-  useEffect(() => { getLettersTotal().then(setN); }, []);
-  return n ? <span style={{ display: 'block', marginTop: 10, color: '#F2C46B', fontWeight: 700 }}>{t('landing.box.total', { n: n.toLocaleString('ru-RU') })}</span> : null;
-}
-
 export default function Landing() {
-  const { t, i18n } = useTranslation();
-  const myBox = useMyBox();
-  const boxLang = (i18n.resolvedLanguage || 'ru').startsWith('uz') ? 'uz' : 'ru';
-  const boxLink = myBox ? `/b/${myBox.slug}?lang=${boxLang}` : NEWS_LINK;
-  const boxCount = myBox?.count === undefined ? '' : `: ${myBox.count} 💌`;
+  const { t } = useTranslation();
   const [openFaq, setOpenFaq] = useState(null);
 
   const STEPS = t('landing.steps', { returnObjects: true });
@@ -355,21 +326,6 @@ export default function Landing() {
         <div className="mx-auto max-w-[1040px] px-5 pb-14 pt-8 sm:pb-16 sm:pt-10 lg:pb-20 lg:pt-12" style={{ position: 'relative', zIndex: 1 }}>
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[1fr_340px] lg:gap-12">
             <div className="text-center lg:text-left">
-              {/* «Новое» — одна строка над заголовком. Меняем под каждую
-                  новинку (текст landing.newsPill, ссылка NEWS_LINK), через
-                  пару недель убираем, чтобы плашка не примелькалась. */}
-              <Link
-                to={myBox ? boxLink : NEWS_LINK}
-                onClick={() => track('landing_news_click', { to: myBox ? 'my_box' : NEWS_LINK })}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 14, padding: '7px 14px',
-                  borderRadius: 100, background: '#fff', border: `1.5px solid ${T.pinkBorder}`, color: T.darkPurple,
-                  fontFamily: T.font, fontSize: 13, fontWeight: 700, textDecoration: 'none',
-                  boxShadow: `0 8px 20px -12px ${T.pink}80`,
-                }}
-              >
-                {myBox ? `🎁 ${t('landing.box.mine')}${boxCount}` : t(isBoxSeason() ? 'landing.newsPillBox' : 'landing.box.bdayTitle')} <span style={{ color: T.pink }}>→</span>
-              </Link>
               <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: T.pink, marginBottom: 14 }}>
                 {t('landing.heroTag')}
               </p>
@@ -410,31 +366,6 @@ export default function Landing() {
           </div>
         </div>
       </section>
-
-      {/* Новогодняя шкатулка писем: исчезает сама 1 января (newyearSeason.js) */}
-      {(
-        <section className="mx-auto max-w-[1040px] px-5 pt-10">
-          <Link
-            to={boxLink}
-            onClick={() => track('landing_box_click', { place: 'banner', mine: Boolean(myBox) })}
-            className="flex flex-col items-center gap-2 text-center sm:flex-row sm:gap-8 sm:text-left"
-            style={{ padding: '24px 28px', borderRadius: 26, textDecoration: 'none', color: '#FFF6F3', fontFamily: T.font, background: 'radial-gradient(90% 90% at 20% 0%, #2B3A84, transparent 70%), linear-gradient(140deg, #0E1430, #3A1640)' }}
-          >
-            <span aria-hidden="true" className="landing-box-art" dangerouslySetInnerHTML={{ __html: chestSvg(myBox ? myBox.count || 0 : 4, { locked: !myBox?.opened }) }} />
-            <span style={{ flex: 1 }}>
-              <b style={{ display: 'block', fontSize: 26, lineHeight: 1.2, marginBottom: 8 }}>{!myBox ? t(isBoxSeason() ? 'landing.box.title' : 'landing.box.bdayTitle') : myBox.name ? t('landing.box.mineTitle', { name: myBox.name }) : t('landing.box.mine')}</b>
-              <span style={{ display: 'block', fontSize: 16, lineHeight: 1.5, color: '#B9BFE0', maxWidth: 460 }}>{!myBox ? t(isBoxSeason() ? 'landing.box.text' : 'landing.box.bdayText') : myBox.opened ? t('landing.box.mineOpened') : myBox.count ? t('landing.box.mineCount', { n: myBox.count, d: boxDate(myBox.openAt, boxLang) }) : t('landing.box.mineEmpty')}</span>
-              <LettersTotal />
-            </span>
-            <span style={{ background: '#F2C46B', color: '#2A1030', fontWeight: 700, fontSize: 16, borderRadius: 100, padding: '15px 26px', marginTop: 8 }}>{t(myBox ? 'landing.box.mineBtn' : 'landing.box.btn')}</span>
-          </Link>
-          <p style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '4px 22px', margin: '14px 0 0', fontFamily: T.font, fontWeight: 700, fontSize: 15 }}>
-            <Link to="/box?kind=bday" onClick={() => track('landing_box_click', { place: 'bday' })} style={{ color: T.pink, padding: '10px 0' }}>{t('landing.box.bdayTitle')}</Link>
-            <Link to="/box?kind=group" onClick={() => track('landing_box_click', { place: 'group' })} style={{ color: T.pink, padding: '10px 0' }}>{t('landing.box.groupTitle')}</Link>
-          </p>
-          <style>{'.landing-box-art{display:block;width:190px;flex:none}.landing-box-art svg{display:block;width:100%;height:auto}'}</style>
-        </section>
-      )}
 
       {/* Баннер музея на главной — только после запуска. До этого владелец
           заходит в музей из кабинета (карточка рядом с «Новыми поводами»). */}
