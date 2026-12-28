@@ -8,8 +8,9 @@ import { Link } from 'react-router-dom';
 import { track } from '../lib/analytics.js';
 import { INVITATION_PRICE } from '../lib/promo.js';
 import { BIRTHDAY_PRICE } from '../lib/occasions.js';
-import { getBox, isBoxSeason, letterStatus, myLetters, otherBoxes, replyBotUrl } from '../lib/newyearBox.js';
+import { getBox, isBoxSeason, getBoxKey, letterStatus, listMyBoxes, myLetters, replyBotUrl } from '../lib/newyearBox.js';
 import { getInitData } from '../lib/telegramMiniApp.js';
+import { DeleteBox } from './DeleteBox.jsx';
 import { boxDate } from './boxTexts.js';
 
 /** После писем: приглашение или поздравление, цены видны сразу */
@@ -71,18 +72,20 @@ export function Replies({ slug, box, t, waiting, offer = null }) {
   );
 }
 
-export function MyBoxes({ slug, t, lang }) {
+export function MyBoxes({ slug, t, lang, kind }) {
   const [list, setList] = useState([]);
+  // На каждый праздник своя шкатулка одна: вторую не предлагаем
+  const taken = (k) => k !== 'group' && (k === kind || list.some((b) => b.kind === k && !b.group && !b.host && !b.opened));
   useEffect(() => {
     let live = true;
-    Promise.all(otherBoxes(slug).map((s) => getBox(s).then((b) => b && { ...b, slug: s }).catch(() => null))).then((r) => { if (live) setList(r.filter(Boolean)); });
+    listMyBoxes(slug).then((r) => { if (live) setList(r); }).catch(() => null);
     return () => { live = false; };
   }, [slug]);
   return (
     <section className="bx-more">
-      {list.length > 0 && <><h2>{t.myBoxes}</h2><ul>{list.map((b) => <li key={b.slug}><Link to={`/b/${b.slug}`}><b>{b.group ? `${b.name} · ${b.group.name}` : b.name}</b><span>{boxDate(b.open_at, lang)}</span></Link></li>)}</ul></>}
+      {list.length > 0 && <><h2>{t.myBoxes}</h2><ul>{list.map((b) => <li key={b.slug}><Link to={`/b/${b.slug}`}><b>{b.group ? `${b.name} · ${b.group.name}` : b.name}</b><span>{boxDate(b.open_at, lang)} · {t.letters(b.letters)}</span></Link>{!b.host && <DeleteBox small slug={b.slug} boxKey={getBoxKey(b.slug)} box={b} t={t} lang={lang} onDone={() => setList((v) => v.filter((x) => x.slug !== b.slug))} />}</li>)}</ul></>}
       <h2>{t.newFor}</h2>
-      <div className="bx-tabs">{['ny', 'bday', 'group'].filter((k) => k !== 'ny' || (isBoxSeason() && !t.ny)).map((k) => <Link key={k} to={`/box?kind=${k}&new=1`}>{t.kinds[k]}</Link>)}</div>
+      <div className="bx-tabs">{['ny', 'bday', 'group'].filter((k) => (k !== 'ny' || isBoxSeason()) && !taken(k)).map((k) => <Link key={k} to={`/box?kind=${k}`}>{t.kinds[k]}</Link>)}</div>
     </section>
   );
 }

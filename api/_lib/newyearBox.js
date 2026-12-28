@@ -5,7 +5,7 @@
  * t.me/sentiuz_bot?start=box-<slug>-<ключ> и уведомления хозяину.
  */
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { safeEqual } from './telegramLink.js';
 import { boxTexts, boxDate } from '../../src/app-box/boxTexts.js';
 
@@ -13,8 +13,73 @@ const origin = () => (process.env.PUBLIC_APP_URL || 'https://senti.uz').replace(
 const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
 export function parseBoxStart(payload) {
-  const m = /^box-([a-z0-9]{8})-([a-z0-9]{24})$/.exec(payload || '');
-  return m ? { slug: m[1], key: m[2] } : null;
+  const m = /^box-([a-z0-9]{8})-([a-z0-9]{24})(?:-([a-z0-9]{24}))?$/.exec(payload || '');
+  return m ? { slug: m[1], key: m[2], device: m[3] || null } : null;
+}
+
+// ── Браузер и Telegram: один человек ──────────────────────────────────────
+// У браузера свой случайный пропуск. Он ничего не открывает, пока человек сам не
+// подтвердит его кнопкой в личном чате с ботом. Иначе чужая ссылка «открой бота»
+// отдавала бы отправителю все шкатулки того, кто по ней нажал.
+
+const DEVICE_RE = /^[a-z0-9]{24}$/;
+const deviceHash = (token) => createHash('sha256').update(`senti-device:${token}`).digest('hex');
+
+/** ?start=d-<пропуск>: соединить браузер, шкатулку при этом не передаём */
+export function parseDeviceStart(payload) {
+  const m = /^d-([a-z0-9]{24})$/.exec(payload || '');
+  return m ? m[1] : null;
+}
+
+export const deviceButton = (token, uz) => ({ text: uz ? '🔗 Ha, bu mening brauzerim' : '🔗 Да, это мой браузер', callback_data: `dev:${token}` });
+export const deviceAsk = (uz) => (uz
+  ? 'Qutichangiz saytda ham, shu yerda ham bir xil bo‘lishi uchun brauzeringizni ulang.\n\nFaqat senti.uz ni hozir o‘zingiz ochgan bo‘lsangiz bosing. Havolani boshqa odam yuborgan bo‘lsa, bosmang: u xatlaringizni ko‘ra oladi.'
+  : 'Чтобы на сайте и здесь была одна и та же шкатулка, соедини свой браузер.\n\nНажимай, только если ты сейчас сам открыл senti.uz. Если ссылку прислал кто-то другой, не нажимай: он увидит твои письма.');
+
+/** Кнопка нажата: запоминаем браузер, соединяем лишние шкатулки, отвечаем */
+export async function confirmDevice(admin, data, chatId, uz) {
+  const m = /^dev:([a-z0-9]{24})$/.exec(data || '');
+  if (!m || !(chatId > 0)) return null;
+  const { error } = await admin.from('ny_devices').upsert({ token_hash: deviceHash(m[1]), chat_id: chatId, confirmed_at: new Date().toISOString() });
+  if (error) throw error;
+  const joined = await mergeBoxes(admin, chatId);
+  const mine = await myBoxesReply(admin, chatId, uz);
+  const head = uz ? '✅ Tayyor. Sayt va Telegram endi birga: brauzerga qayting, hammasi o‘sha yerda.' : '✅ Готово. Сайт и Telegram теперь вместе: вернись в браузер, там всё то же самое.';
+  const merged = joined ? (uz ? '\n\nOrtiqcha qutichalarni bittaga birlashtirdim, xatlarning hammasi joyida. Eski havolalar ishlaydi.' : '\n\nЛишние шкатулки соединил в одну, все письма на месте. Старые ссылки работают.') : '';
+  return { text: head + merged, buttons: mine?.buttons || [] };
+}
+
+async function mergeBoxes(admin, chatId) {
+  const { data, error } = await admin.rpc('ny_boxes_merge', { p_chat: chatId });
+  if (error) throw error;
+  return data?.joined || 0;
+}
+
+/** Подтверждённый браузер просит свои шкатулки. null — не подтверждён. */
+export async function syncDevice(admin, { device, boxes } = {}) {
+  if (!DEVICE_RE.test(device || '')) return null;
+  const { data, error } = await admin.from('ny_devices').select('chat_id').eq('token_hash', deviceHash(device)).maybeSingle();
+  if (error) throw error;
+  return data ? myBox(admin, Number(data.chat_id), boxes) : null;
+}
+
+/** Удалить шкатулку вместе с письмами, фото и голосом. Предупреждает сайт. */
+export async function deleteBox(admin, { slug, key } = {}) {
+  if (!validBox({ slug, key })) return { status: 400 };
+  const { data: box, error } = await admin.from('ny_boxes').select('owner_key, host').eq('slug', slug).maybeSingle();
+  if (error) throw error;
+  if (!box || !safeEqual(key, box.owner_key)) return { status: 404 };
+  if (box.host) return { status: 403 }; // «Сюрприз от всех» оплатил другой человек
+  const { data: media, error: e1 } = await admin.from('ny_letters').select('photo, voice').eq('box_slug', slug).or('photo.not.is.null,voice.not.is.null');
+  if (e1) throw e1;
+  const { error: e2 } = await admin.from('ny_boxes').delete().eq('slug', slug).eq('owner_key', key);
+  if (e2) throw e2;
+  const files = (media || []).flatMap((l) => [l.photo, l.voice]).filter(Boolean);
+  if (files.length) {
+    const { error: e3 } = await admin.storage.from(BUCKET).remove(files);
+    if (e3) console.error('box: media delete failed', slug, e3.message);
+  }
+  return { status: 200 };
 }
 
 export function boxMessage(kind, box) {
@@ -71,11 +136,12 @@ export function sortBoxes(list, now = Date.now()) {
 
 /** Привязать шкатулки из этого окна к Telegram и вернуть все свои, главная первая */
 export async function myBox(admin, tgId, local) {
-  for (const b of (Array.isArray(local) ? local : []).filter(validBox).slice(0, 5)) {
+  for (const b of (Array.isArray(local) ? local : []).filter(validBox).slice(0, 8)) {
     // Чужую привязку не перехватываем: только пока шкатулка ничья
     const { error } = await admin.from('ny_boxes').update({ chat_id: tgId }).eq('slug', b.slug).eq('owner_key', b.key).is('chat_id', null);
     if (error) throw error;
   }
+  await mergeBoxes(admin, tgId);
   const { data, error } = await admin.from('ny_boxes').select('slug, owner_key, letters, open_at, kind').eq('chat_id', tgId)
     .order('created_at', { ascending: false }).limit(20);
   if (error) throw error;
@@ -122,7 +188,7 @@ export function parseBoxInvite(payload) {
 }
 
 /** ?start=mybox — человек на сайте, а шкатулка у него в боте. Только свои: ищем по чату. */
-async function myBoxesReply(admin, chatId, uz) {
+export async function myBoxesReply(admin, chatId, uz) {
   const { data, error } = await admin.from('ny_boxes').select('slug, owner_key, name, letters, open_at').eq('chat_id', chatId).order('created_at', { ascending: false }).limit(20);
   if (error) throw error;
   const list = sortBoxes(data || []).slice(0, 5);
@@ -139,7 +205,7 @@ export async function inviteReply(admin, { slug, mine }, uzUser, chatId = null) 
   if (found) return found;
   const own = { text: uzUser ? '🎁 O‘z qutichamni ochish' : '🎁 Завести свою шкатулку', url: `${origin()}/box${uzUser ? '?lang=uz' : ''}` };
   if (!slug) return { text: uzUser ? 'Do‘stlaringiz sizga xat yozsin. Hammasi bayram kuni soat 00:00 da ochiladi.' : 'Пусть друзья напишут тебе письма. Все откроются в день праздника в 00:00.', buttons: [own] };
-  const { data: box } = await admin.from('ny_boxes').select('slug, name, lang, kind, open_at').eq('slug', slug).maybeSingle();
+  const { data: box } = await admin.from('ny_boxes').select('slug, name, lang, kind, open_at').eq('slug', await realSlug(admin, slug)).maybeSingle();
   if (!box) return { text: uzUser ? 'Bunday quticha yo‘q. Havolani tekshiring.' : 'Такой шкатулки нет. Проверь ссылку.', buttons: [own] };
   const uz = box.lang === 'uz';
   const day = boxDate(box.open_at, box.lang);
@@ -237,9 +303,16 @@ async function replyNotification(admin, id) {
 const BUCKET = 'box-media';
 const MEDIA = { photo: 'jpg', webm: 'webm', m4a: 'm4a' };
 
+/** Адрес после соединения: старая ссылка ведёт в главную шкатулку */
+async function realSlug(admin, slug) {
+  const { data } = await admin.from('ny_box_moves').select('slug').eq('old_slug', slug).maybeSingle();
+  return data?.slug || slug;
+}
+
 /** Разовая ссылка на загрузку: только в открытую для писем шкатулку */
-export async function mediaUpload(admin, { slug, type } = {}) {
-  if (!/^[a-z0-9]{8}$/.test(slug || '') || !Object.hasOwn(MEDIA, type)) return null;
+export async function mediaUpload(admin, { slug: asked, type } = {}) {
+  if (!/^[a-z0-9]{8}$/.test(asked || '') || !Object.hasOwn(MEDIA, type)) return null;
+  const slug = await realSlug(admin, asked);
   const { data: box } = await admin.from('ny_boxes').select('open_at, kind, kit_at').eq('slug', slug).maybeSingle();
   // фото и голос: в новогодней бесплатно, в остальных с праздничным набором
   if (!box || Date.now() >= Date.parse(box.open_at) || (box.kind !== 'ny' && !box.kit_at)) return null;

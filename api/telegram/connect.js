@@ -11,7 +11,7 @@
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { createLinkCode } from '../_lib/telegramLink.js';
-import { linkAuthor, mediaLinks, mediaUpload, myBox, prepareShare, sendStory } from '../_lib/newyearBox.js';
+import { deleteBox, linkAuthor, syncDevice, mediaLinks, mediaUpload, myBox, prepareShare, sendStory } from '../_lib/newyearBox.js';
 import { rateLimit, clientIp } from '../_lib/rateLimit.js';
 
 let cachedUsername = null;
@@ -24,7 +24,10 @@ export default async function handler(req, res) {
   // Фото и голос в письмах: Telegram не нужен, права проверяет newyearBox.js
   if (['box_upload', 'box_media'].includes(req.body?.action)) return boxMedia(req, res);
 
-  if (!rateLimit(`tg-connect:${clientIp(req)}`, { max: 20, windowMs: 60_000 })) {
+  // Зовётся при каждом открытии, а у мобильного интернета один адрес на многих: предел свой, повыше
+  if (['box_sync', 'box_delete'].includes(req.body?.action)) return boxDevice(req, res);
+
+  if (req.body?.action !== 'box_mine' && !rateLimit(`tg-connect:${clientIp(req)}`, { max: 20, windowMs: 60_000 })) {
     return res.status(429).json({ error: 'too many requests' });
   }
 
@@ -114,6 +117,21 @@ async function boxMedia(req, res) {
   } catch (e) {
     console.error('box media failed', req.body.action, e?.message || e);
     return res.status(500).json({ error: 'box media failed' });
+  }
+}
+
+/** Браузер, который человек подтвердил в боте: те же шкатулки, что в Telegram. И удаление по ключу хозяина. */
+async function boxDevice(req, res) {
+  const del = req.body.action === 'box_delete';
+  if (!rateLimit(`${req.body.action}:${clientIp(req)}`, { max: del ? 20 : 240, windowMs: 60_000 })) return res.status(429).json({ error: 'too many requests' });
+  const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+  try {
+    if (del) { const r = await deleteBox(admin, req.body); return res.status(r.status).json({ ok: r.status === 200 }); }
+    const boxes = await syncDevice(admin, req.body);
+    return res.status(200).json(boxes ? { linked: true, box: boxes[0] || null, boxes } : { linked: false });
+  } catch (e) {
+    console.error('box device failed', req.body.action, e?.message || e);
+    return res.status(500).json({ error: 'box device failed' });
   }
 }
 
