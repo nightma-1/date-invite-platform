@@ -162,3 +162,22 @@
 .bx-attach button{min-height:44px;padding:0 16px;border:1.5px solid #C99AAB;border-radius:99px;background:#fff;color:#8E2A5B;font:600 14.5px Onest,sans-serif;cursor:pointer;font-variant-numeric:tabular-nums}
 .bx-attach .is-rec{background:#A11238;border-color:#A11238;color:#fff}
 .bx-attach figure{display:flex;align-items:center;gap:10px;margin:10px 0 0}.bx-attach img{width:72px;height:72px;object-fit:cover;border-radius:12px;flex:none}
+
+/* предложения, набор, оформление, оплата */
+.bx-offer{display:flex;align-items:center;gap:12px;margin:16px 0 0;padding:14px 16px;border-radius:18px;background:#FFF3EC;color:#5C3E4E;text-decoration:none;font-size:14.5px;line-height:1.35}
+.bx-offer span{flex:1}.bx-offer b{display:block;color:#2A0F20;font-size:16.5px;margin-bottom:2px}.bx-offer em,.bx-kit em{flex:none;font:700 14.5px Onest,sans-serif;color:#8E2A5B}
+.bx-kit h2{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}.bx-kit em{color:var(--gold)}.bx-kit .bx-btn2{margin-top:0}
+.bx-themes h2{text-align:center;margin-top:24px}.bx-themes div{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.bx-themes button{min-height:64px;border-radius:16px;border:2px solid #ffffff30;color:#fff;font:600 13.5px Onest,sans-serif;cursor:pointer;padding:4px}
+.bx-themes button[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.bx-themes [data-theme=plum]{background:#5A1D45}.bx-themes [data-theme=sea]{background:#0F4A63}.bx-themes [data-theme=forest]{background:#1C4B37}.bx-themes [data-theme=cherry]{background:#7A1428}
+.bx-party[data-theme=sea]{background:radial-gradient(90% 45% at 50% -5%,#1D7390,transparent 70%),linear-gradient(180deg,#07283A,#0A3247 60%,#0F4A63);--card:#0F4258;--line:#2C7490;--muted:#B5D8E4}
+.bx-party[data-theme=forest]{background:radial-gradient(90% 45% at 50% -5%,#2F7553,transparent 70%),linear-gradient(180deg,#0C2A1E,#113526 60%,#1C4B37);--card:#1A4633;--line:#3F7A60;--muted:#BFDCCD}
+.bx-party[data-theme=cherry]{background:radial-gradient(90% 45% at 50% -5%,#A02A3E,transparent 70%),linear-gradient(180deg,#3A0A16,#4A0E1C 60%,#7A1428);--card:#5E1526;--line:#9A4456;--muted:#F0C3CA}
+.bx-party[data-theme]:not([data-theme=plum]) input{background:#00000040}.bx-party[data-theme]:not([data-theme=plum]) .bx-paper input{background:#fff}
+.bx-party[data-theme]:not([data-theme=plum]) .bx-dots span,.bx-party[data-theme]:not([data-theme=plum]) .bx-btn2{background:var(--card)}
+.bx-price{text-align:center;font:400 30px 'Yeseva One',Georgia,serif;color:var(--ink)!important;margin:0 0 12px!important;font-variant-numeric:lining-nums}
+.bx-auth{background:#fff;color:#2D1926;color-scheme:light;border-radius:16px;padding:16px;margin:0 -8px}.bx-auth>p{color:#6B5661;text-align:center;font-size:14.5px}
+.bx-auth input{background:#fff!important;color:#2D1926}
+.bx-order{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--ink)!important}.bx-order button{margin-left:auto;min-height:44px;border:0;background:none;color:var(--gold);font:600 14.5px Onest,sans-serif;cursor:pointer}
+.bx-list-plain{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:8px}.bx-list-plain li{display:flex;gap:10px;font-weight:600}.bx-list-plain li::before{content:'✓';color:var(--gold)}

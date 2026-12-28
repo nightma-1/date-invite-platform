@@ -188,6 +188,9 @@ export async function uploadMedia(slug, blob, type) {
 }
 export const letterMedia = (slug, key, id) => boxApi({ action: 'box_media', slug, key, id });
 
+export const setBoxTheme = (slug, key, theme) => call('ny_box_theme', { p_slug: slug, p_key: key, p_theme: theme });
+export const getSurprise = (slug) => call('ny_surprise_host', { p_slug: slug });
+export const mySurprises = () => call('ny_my_surprises', {});
 export const createGroup = ({ name, lang, date }) => call('ny_group_new', { p_name: name, p_lang: lang, p_date: date || null, p_visitor: getVisitorId() });
 export const getGroup = (slug) => call('ny_group_get', { p_slug: slug });
 export const groupUrl = (slug) => `${window.location.origin}/g/${slug}`;

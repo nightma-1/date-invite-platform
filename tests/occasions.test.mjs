@@ -139,7 +139,7 @@ test('бот: приветствие про шкатулку до Нового �
   assert.match(startMessage('ru', before).text, /шкатулку/); assert.doesNotMatch(startMessage('ru', before).text, /свидани/);
   assert.match(startMessage('uz', before).text, /qutichangizni/);
   assert.match(startMessage('ru', after).text, /свидание/);
-  assert.match(startMessage('ru', after).reply_markup.inline_keyboard[0][0].web_app.url, /kind=bday/);
+  assert.deepEqual(startMessage('ru', after).reply_markup.inline_keyboard.map((r) => new URL(r[0].web_app.url).pathname), ['/date', '/congrats', '/box', '/dashboard']);
   assert.match(startMessage('uz', before).reply_markup.inline_keyboard[0][0].web_app.url, /\/box\?lang=uz&utm_source/);
 });
 
@@ -188,9 +188,19 @@ test('шкатулка: фото и голос только хозяину и т
   assert.deepEqual(await mediaLinks(db(row(past)), a), { photo: 'u/p' });
   assert.equal(await mediaLinks(db(row(future)), a), null); assert.equal(await mediaLinks(db(row(past)), { ...a, key: 'x'.repeat(24) }), null);
   assert.equal(await mediaLinks(db({ ...row(past), hidden_at: past }), a), null);
-  assert.match((await mediaUpload(db({ open_at: future }), { slug: 'abcd1234', type: 'photo' })).path, /^abcd1234\/[a-z0-9-]{36}\.jpg$/);
-  assert.equal(await mediaUpload(db({ open_at: past }), { slug: 'abcd1234', type: 'photo' }), null); assert.equal(await mediaUpload(db({ open_at: future }), { slug: 'abcd1234', type: 'constructor' }), null);
+  assert.match((await mediaUpload(db({ open_at: future, kind: 'ny' }), { slug: 'abcd1234', type: 'photo' })).path, /^abcd1234\/[a-z0-9-]{36}\.jpg$/);
+  assert.equal(await mediaUpload(db({ open_at: past }), { slug: 'abcd1234', type: 'photo' }), null); assert.equal(await mediaUpload(db({ open_at: future, kind: 'ny' }), { slug: 'abcd1234', type: 'constructor' }), null);
+  assert.equal(await mediaUpload(db({ open_at: future, kind: 'bday' }), { slug: 'abcd1234', type: 'photo' }), null); assert.ok(await mediaUpload(db({ open_at: future, kind: 'bday', kit_at: past }), { slug: 'abcd1234', type: 'photo' }));
   const letter = { id: 1, reply_key: key, author_chat: 5, reply: 'да', ny_boxes: { slug: 'abcd1234', name: 'A', lang: 'ru' } };
   assert.equal(await linkAuthor(db(letter), { id: 1, key }, 6), null); assert.match((await linkAuthor(db(letter), { id: 1, key }, 5)).text, /«да»/);
   assert.equal(await linkAuthor(db(letter), { id: 1, key: 'z'.repeat(24) }, 5), null);
+});
+
+test('платное в шкатулках: заказ проверяет сервер, цена не от клиента', async () => {
+  const { parseBoxOrder, isBoxDate, BOX_PRICES } = await import('../src/lib/boxShop.js');
+  const now = Date.parse('2026-12-28T18:00:00+05:00'); const ok = { product: 'surprise', name: ' Ка\u200Bмила ', host: 'Аня', date: '2027-03-05', amount: 1, lang: 'xx' };
+  const o = parseBoxOrder(ok, now); assert.equal(o.amount, BOX_PRICES.surprise); assert.deepEqual(o.payload, { name: 'Ка мила', host: 'Аня', date: '2027-03-05', lang: 'ru' });
+  for (const bad of [{ name: '' }, { host: ' ' }, { date: '2026-12-28' }, { date: '2027-02-30' }, { date: '2029-01-01' }, { date: null }, { product: 'x' }]) assert.equal(parseBoxOrder({ ...ok, ...bad }, now), null, JSON.stringify(bad));
+  assert.equal(isBoxDate('2026-12-29', now), true); assert.equal(parseBoxOrder({ product: 'kit', slug: 'abcd1234', key: 'short' }), null);
+  assert.equal(parseBoxOrder({ product: 'kit', slug: 'abcd1234', key: 'k'.repeat(24) }).amount, BOX_PRICES.kit);
 });

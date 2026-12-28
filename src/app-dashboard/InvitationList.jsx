@@ -20,6 +20,7 @@ import { T, DecorativeBlobs } from '../app-builder/BuilderUI.jsx';
 import { isEditLocked } from '../lib/editWindow.js';
 import { inviteShareUrl } from '../lib/shareLink.js';
 import MuseumExtend from '../app-museum/MuseumExtend.jsx';
+import MyBoxesPanel from './MyBoxesPanel.jsx';
 import { removeFiles } from '../app-museum/museumMedia.js';
 
 const t = getTemplateTokens('romantic');
@@ -343,6 +344,7 @@ export default function InvitationList() {
       <div style={{ ...PAGE_BG_STYLE, minHeight: '100vh', position: 'relative' }}>
         <DecorativeBlobs />
         <div className="mx-auto max-w-4xl px-4 py-8" style={{ position: 'relative', zIndex: 1 }}>
+          <div className="mx-auto max-w-2xl"><Link to="/" className="inline-flex text-sm no-underline" style={{ color: T.muted, fontFamily: T.font, padding: '10px 0', marginBottom: 8 }}>{tr('dashboard.backHome')}</Link><MyBoxesPanel signedIn={false} /></div>
           <AuthGate context="dashboard" onAuthenticated={() => {}} />
         </div>
       </div>
@@ -366,6 +368,8 @@ export default function InvitationList() {
         <h1 className="mb-4 text-2xl" style={{ fontFamily: t.fontDisplay, color: t.ink, fontWeight: 700 }}>
           {tr('dashboard.title')}
         </h1>
+
+        <MyBoxesPanel signedIn />
 
         {/* Гость (купил без регистрации) — зовём войти, чтобы не потерять доступ */}
         <SaveAccessCard context="dashboard" />
@@ -401,15 +405,15 @@ export default function InvitationList() {
         {/* День рождения открыт всем; владелец там же видит остальные поводы */}
         {(
           <Link
-            to="/builder/occasion"
-            onClick={() => track('dashboard_bday_click')}
+            to="/"
+            onClick={() => track('dashboard_new_click')}
             className="mb-6 flex items-center justify-between gap-3 rounded-2xl px-4 py-3.5 no-underline"
             style={{ background: t.berry, color: '#fff', fontFamily: t.fontUI }}
           >
             <span>
-              <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>{tr('dashboard.bdayCardTitle')}</span>
+              <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>{tr('dashboard.newCardTitle')}</span>
               <span style={{ display: 'block', fontSize: 12.5, opacity: 0.85 }}>
-                {tr('dashboard.bdayCardSub')}{isAdmin ? ' · + другие поводы (видишь только ты)' : ''}
+                {tr('dashboard.newCardSub')}
               </span>
             </span>
             <span aria-hidden="true" style={{ fontSize: 20 }}>→</span>

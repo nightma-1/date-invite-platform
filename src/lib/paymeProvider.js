@@ -110,11 +110,12 @@ export const toTiyin = (sum) => Math.round(Number(sum) * 100);
 export function buildReceiptDetail(payment) {
   const { ikpu, packageCode, vatPercent } = env();
   if (!ikpu || !packageCode) return undefined;
-  const title = payment.purpose === 'gift'
+  const product = { surprise: 'Senti: сюрприз от всех', kit: 'Senti: праздничный набор' }[payment.features?.product];
+  const title = product || (payment.purpose === 'gift'
     ? 'Senti: подарочный код на приглашение'
     : payment.purpose === 'extend'
       ? 'Senti: продление ссылки'
-      : 'Senti: электронное приглашение';
+      : 'Senti: электронное приглашение');
   return {
     receipt_type: 0,
     items: [{

@@ -29,16 +29,15 @@ export function startMessage(lang, now = Date.now()) {
       ? '🎁 <b>Yangi yil qutichangizni oching</b>\n\nHavolani do‘stlaringizga yuboring, ular sizga xat yozadi. Hammasi 1-yanvar soat 00:00 da ochiladi. Yangi xatlar haqida shu yerda aytaman.\n\nBepul va ro‘yxatdan o‘tmasdan.'
       : '🎁 <b>Заведи новогоднюю шкатулку</b>\n\nОтправь ссылку друзьям, и они напишут тебе письма. Все откроются 1 января в 00:00. О новых письмах я скажу здесь.\n\nБесплатно и без регистрации.')
     : (uz
-      ? '💌 Uchrashuvga taklifnomani shu yerda tayyorlang: 3 daqiqa va bitta havola.\n\nTaklifingizga javoblar shu yerga kelishi uchun «Mening taklifnomalarim» bo‘limida Telegramni ulang.'
-      : '💌 Собери приглашение на свидание прямо здесь — за 3 минуты, одной ссылкой.\n\nЧтобы я присылал сюда ответы на твои приглашения, зайди в «Мои приглашения» и нажми «Получать ответы в Telegram».');
-  const keyboard = [
-    ...(season ? [
-      app(uz ? '🎁 Quticha ochish' : '🎁 Завести шкатулку', uz ? '/box?lang=uz' : '/box'),
-      app(uz ? '🎆 Yangi yil tabrigi — bepul' : '🎆 Новогоднее поздравление — бесплатно', '/builder/occasion?scn=newyear'),
-    ] : [app(uz ? '🎂 Tug‘ilgan kun qutichasi' : '🎂 Шкатулка на день рождения', `/box?kind=bday${uz ? '&lang=uz' : ''}`)]),
-    app(uz ? '💌 Uchrashuvga taklif' : '💌 Пригласить на свидание', '/'),
-    app(uz ? '📋 Mening taklifnomalarim' : '📋 Мои приглашения', '/dashboard'),
+      ? '💌 <b>Yaqin insoningizga aytadigan gapingiz bormi?</b>\n\nUchrashuvga taklif qiling, tabriklang yoki do‘stlardan xat yig‘ing. Hammasi bitta havola orqali.\n\nJavoblar shu yerga kelishi uchun «Mening narsalarim» bo‘limida Telegramni ulang.'
+      : '💌 <b>Есть что сказать близкому человеку?</b>\n\nПозови на свидание, поздравь или собери письма от друзей. Всё отправляется одной ссылкой.\n\nЧтобы я присылал сюда ответы, зайди в «Моё» и нажми «Получать ответы в Telegram».');
+  // Те же три раздела, что на главной сайта, и «Моё»
+  const letters = app(uz ? '🎁 Xat yig‘ish' : '🎁 Собрать письма', uz ? '/box?lang=uz' : '/box');
+  const other = [
+    app(uz ? '💌 Uchrashuvga taklif qilish' : '💌 Позвать на свидание', '/date'),
+    app(uz ? '🎂 Tabriklash' : '🎂 Поздравить', '/congrats'),
   ];
+  const keyboard = [...(season ? [letters, ...other] : [...other, letters]), app(uz ? '📋 Mening narsalarim' : '📋 Моё', '/dashboard')];
   return { text, reply_markup: { inline_keyboard: keyboard } };
 }
 
