@@ -5,7 +5,9 @@
  * t.me/sentiuz_bot?start=box-<slug>-<ключ> и уведомления хозяину.
  */
 
+import { randomUUID } from 'node:crypto';
 import { safeEqual } from './telegramLink.js';
+import { boxTexts, boxDate } from '../../src/app-box/boxTexts.js';
 
 const origin = () => (process.env.PUBLIC_APP_URL || 'https://senti.uz').replace(/\/+$/, '');
 const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -18,25 +20,27 @@ export function parseBoxStart(payload) {
 export function boxMessage(kind, box) {
   const uz = box.lang === 'uz';
   const n = box.letters;
+  const ny = (box.kind || 'ny') === 'ny';
+  const day = ny ? (uz ? '1-yanvar' : '1 января') : boxDate(box.open_at, box.lang);
   const button = {
     text: kind === 'opened' ? (uz ? '💌 Xatlarni o‘qish' : '💌 Читать письма') : (uz ? '🎁 Qutichamni ochish' : '🎁 Моя шкатулка'),
     url: `${origin()}/b/${box.slug}?k=${box.owner_key}`,
   };
   const text = {
     linked: uz
-      ? `✅ <b>${esc(box.name)}</b>, qutichangiz saqlandi.\n\nYangi xatlar haqida aytaman va 1-yanvar soat 00:00 da ularni ochishga chaqiraman.`
-      : `✅ <b>${esc(box.name)}</b>, шкатулка сохранена.\n\nСкажу о новых письмах и позову открыть их 1 января в 00:00.`,
+      ? `✅ <b>${esc(box.name)}</b>, qutichangiz saqlandi.\n\nYangi xatlar haqida aytaman va ${day} soat 00:00 da ularni ochishga chaqiraman.`
+      : `✅ <b>${esc(box.name)}</b>, шкатулка сохранена.\n\nСкажу о новых письмах и позову открыть их ${day} в 00:00.`,
     letter: uz
       ? `💌 Qutichangizga yangi xat tushdi. Ichida: <b>${n}</b>.\nKim yozgani yarim tunda ma’lum bo‘ladi.`
       : `💌 В твоей шкатулке новое письмо. Всего внутри: <b>${n}</b>.\nКто написал, узнаешь в полночь.`,
     opened: uz
-      ? `🎆 <b>${esc(box.name)}</b>, Yangi yil muborak!\n\nQutichangiz ochildi. Ichida xatlar: <b>${n}</b>.`
-      : `🎆 <b>${esc(box.name)}</b>, с Новым годом!\n\nТвоя шкатулка открылась. Писем внутри: <b>${n}</b>.`,
+      ? `${ny ? '🎆' : '🎉'} <b>${esc(box.name)}</b>, ${ny ? 'Yangi yil muborak!' : box.kind === 'bday' ? 'tug‘ilgan kuningiz bilan!' : 'xatlaringizni o‘qish vaqti keldi!'}\n\nQutichangiz ochildi. Ichida xatlar: <b>${n}</b>.`
+      : `${ny ? '🎆' : '🎉'} <b>${esc(box.name)}</b>, ${ny ? 'с Новым годом!' : box.kind === 'bday' ? 'с днём рождения!' : 'пора читать письма!'}\n\nТвоя шкатулка открылась. Писем внутри: <b>${n}</b>.`,
   }[kind];
   return text ? { text, button } : null;
 }
 
-const FIELDS = 'slug, owner_key, name, lang, letters, chat_id';
+const FIELDS = 'slug, owner_key, name, lang, letters, chat_id, kind, open_at';
 
 export async function linkBox(admin, { slug, key }, chatId) {
   const { data: box } = await admin.from('ny_boxes').select(FIELDS).eq('slug', slug).maybeSingle();
@@ -46,7 +50,8 @@ export async function linkBox(admin, { slug, key }, chatId) {
   return boxMessage('linked', box);
 }
 
-export async function boxNotification(admin, { slug, kind } = {}) {
+export async function boxNotification(admin, { slug, kind, letter } = {}) {
+  if (kind === 'reply') return replyNotification(admin, letter);
   const { data: box } = await admin.from('ny_boxes').select(FIELDS).eq('slug', String(slug || '')).maybeSingle();
   const message = box?.chat_id ? boxMessage(kind, box) : null;
   return message ? { chatId: box.chat_id, ...message } : null;
@@ -58,17 +63,23 @@ export async function boxNotification(admin, { slug, kind } = {}) {
 
 const validBox = (b) => /^[a-z0-9]{8}$/.test(b?.slug || '') && /^[a-z0-9]{24}$/.test(b?.key || '');
 
-/** Привязать шкатулки из этого окна к Telegram и вернуть главную (больше писем, потом новее) */
+/** Главная — первая: сначала те, что ещё закрыты или открылись на этой неделе, среди них — где больше писем */
+export function sortBoxes(list, now = Date.now()) {
+  const old = (b) => Number(Date.parse(b.open_at) < now - 7 * 864e5);
+  return [...list].sort((a, b) => old(a) - old(b) || b.letters - a.letters);
+}
+
+/** Привязать шкатулки из этого окна к Telegram и вернуть все свои, главная первая */
 export async function myBox(admin, tgId, local) {
   for (const b of (Array.isArray(local) ? local : []).filter(validBox).slice(0, 5)) {
     // Чужую привязку не перехватываем: только пока шкатулка ничья
     const { error } = await admin.from('ny_boxes').update({ chat_id: tgId }).eq('slug', b.slug).eq('owner_key', b.key).is('chat_id', null);
     if (error) throw error;
   }
-  const { data, error } = await admin.from('ny_boxes').select('slug, owner_key').eq('chat_id', tgId)
-    .order('letters', { ascending: false }).order('created_at', { ascending: false }).limit(1);
+  const { data, error } = await admin.from('ny_boxes').select('slug, owner_key, letters, open_at, kind').eq('chat_id', tgId)
+    .order('created_at', { ascending: false }).limit(20);
   if (error) throw error;
-  return data?.[0] ? { slug: data[0].slug, key: data[0].owner_key } : null;
+  return sortBoxes(data || []).map((b) => ({ slug: b.slug, key: b.owner_key }));
 }
 
 export function storyMessage(box, langInput, guess) {
@@ -111,12 +122,13 @@ export function parseBoxInvite(payload) {
 
 export async function inviteReply(admin, { slug }, uzUser) {
   const own = { text: uzUser ? '🎁 O‘z qutichamni ochish' : '🎁 Завести свою шкатулку', url: `${origin()}/box${uzUser ? '?lang=uz' : ''}` };
-  if (!slug) return { text: uzUser ? 'Do‘stlaringiz sizga Yangi yil xatlarini yozsin. Hammasi 1-yanvar soat 00:00 da ochiladi.' : 'Пусть друзья напишут тебе новогодние письма. Все откроются 1 января в 00:00.', buttons: [own] };
-  const { data: box } = await admin.from('ny_boxes').select('slug, name, lang').eq('slug', slug).maybeSingle();
+  if (!slug) return { text: uzUser ? 'Do‘stlaringiz sizga xat yozsin. Hammasi bayram kuni soat 00:00 da ochiladi.' : 'Пусть друзья напишут тебе письма. Все откроются в день праздника в 00:00.', buttons: [own] };
+  const { data: box } = await admin.from('ny_boxes').select('slug, name, lang, kind, open_at').eq('slug', slug).maybeSingle();
   if (!box) return { text: uzUser ? 'Bunday quticha yo‘q. Havolani tekshiring.' : 'Такой шкатулки нет. Проверь ссылку.', buttons: [own] };
   const uz = box.lang === 'uz';
+  const day = boxDate(box.open_at, box.lang);
   return {
-    text: uz ? `💌 <b>${esc(box.name)}</b> xatingizni kutmoqda.\n\nXat 1-yanvar soat 00:00 da ochiladi.` : `💌 <b>${esc(box.name)}</b> ждёт твоё письмо.\n\nОно откроется 1 января в 00:00.`,
+    text: uz ? `💌 <b>${esc(box.name)}</b> xatingizni kutmoqda.\n\nXat ${day} soat 00:00 da ochiladi.` : `💌 <b>${esc(box.name)}</b> ждёт твоё письмо.\n\nОно откроется ${day} в 00:00.`,
     buttons: [{ text: uz ? '✍️ Xat yozish' : '✍️ Написать письмо', url: `${origin()}/b/${box.slug}` }, own],
   };
 }
@@ -133,15 +145,14 @@ async function tgCall(method, body) {
 
 export function shareCard(box, bot, langInput) {
   const uz = langInput === 'uz';
+  const t = boxTexts(langInput, box.kind, box.open_at);
   // startapp открывает Mini App сразу, но работает, только если он включён у бота в BotFather
   const deep = (p) => `https://t.me/${bot.username}?${bot.has_main_web_app ? 'startapp' : 'start'}=${p}`;
   return {
     type: 'article', id: `box-${box.slug}`,
-    title: uz ? 'Yangi yil qutichasi' : 'Новогодняя шкатулка',
+    title: t.cardTitle,
     input_message_content: {
-      message_text: uz
-        ? `💌 <b>${esc(box.name)}</b>: menga Yangi yil xati yozing!\nUni 1-yanvar soat 00:00 da o‘qiyman.`
-        : `💌 <b>${esc(box.name)}</b>: напиши мне новогоднее письмо!\nПрочитаю его 1 января в 00:00.`,
+      message_text: `💌 <b>${esc(box.name)}</b>: ${t.storyTitle}!\n${t.storySub}.`,
       parse_mode: 'HTML',
       link_preview_options: { url: `${origin()}/b/${box.slug}`, prefer_large_media: true, show_above_text: true },
     },
@@ -155,11 +166,97 @@ export function shareCard(box, bot, langInput) {
 /** Готовая карточка с кнопками для окна «Поделиться» в Telegram */
 export async function prepareShare(admin, tgId, { slug, key, lang } = {}) {
   if (!validBox({ slug, key })) return null;
-  const { data: box } = await admin.from('ny_boxes').select('slug, owner_key, name').eq('slug', slug).maybeSingle();
+  const { data: box } = await admin.from('ny_boxes').select('slug, owner_key, name, kind, open_at').eq('slug', slug).maybeSingle();
   if (!box || !safeEqual(key, box.owner_key)) return null;
   if (!me) me = await tgCall('getMe');
   const r = await tgCall('savePreparedInlineMessage', {
     user_id: tgId, result: shareCard(box, me, lang), allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true,
   });
   return r.id;
+}
+
+// ── Ответы на письма ──────────────────────────────────────────────────────
+
+/** ?start=r-<номер письма>-<ключ письма>: автор хочет узнать об ответе */
+export function parseReplyStart(payload) {
+  const m = /^r-(\d{1,15})-([a-z0-9]{24})$/.exec(payload || '');
+  return m ? { id: Number(m[1]), key: m[2] } : null;
+}
+
+const LETTER = 'id, reply_key, reply, author_chat, ny_boxes!inner(slug, name, lang)';
+
+function replyMessage(letter) {
+  const box = letter.ny_boxes;
+  const uz = box.lang === 'uz';
+  return {
+    text: letter.reply
+      ? `💌 <b>${esc(box.name)}</b> ${uz ? 'xatingizga javob berdi' : 'отвечает на твоё письмо'}:\n\n«${esc(letter.reply)}»`
+      : (uz ? `✅ <b>${esc(box.name)}</b> xatingizga javob bersa, shu yerda aytaman.` : `✅ Когда <b>${esc(box.name)}</b> ответит на твоё письмо, я пришлю ответ сюда.`),
+    button: letter.reply
+      ? { text: uz ? '🎁 O‘z qutichamni ochish' : '🎁 Завести свою шкатулку', url: `${origin()}/box${uz ? '?lang=uz' : ''}` }
+      : { text: uz ? '💌 Xatga qaytish' : '💌 Вернуться к письму', url: `${origin()}/b/${box.slug}` },
+  };
+}
+
+/** Запомнить, куда прислать ответ. Чужую привязку не меняем. */
+export async function linkAuthor(admin, { id, key } = {}, chatId) {
+  if (!Number.isSafeInteger(id) || !/^[a-z0-9]{24}$/.test(key || '')) return null;
+  const { data: letter } = await admin.from('ny_letters').select(LETTER).eq('id', id).maybeSingle();
+  if (!letter?.reply_key || !safeEqual(key, letter.reply_key)) return null;
+  if (!letter.author_chat) {
+    const { error } = await admin.from('ny_letters').update({ author_chat: chatId }).eq('id', id).is('author_chat', null);
+    if (error) throw error;
+  } else if (Number(letter.author_chat) !== chatId) return null;
+  return replyMessage(letter);
+}
+
+async function replyNotification(admin, id) {
+  if (!Number.isSafeInteger(id)) return null;
+  const { data: letter } = await admin.from('ny_letters').select(LETTER).eq('id', id).maybeSingle();
+  return letter?.author_chat && letter.reply ? { chatId: letter.author_chat, ...replyMessage(letter) } : null;
+}
+
+// ── Фото и голос в письме ─────────────────────────────────────────────────
+
+const BUCKET = 'box-media';
+const MEDIA = { photo: 'jpg', webm: 'webm', m4a: 'm4a' };
+
+/** Разовая ссылка на загрузку: только в открытую для писем шкатулку */
+export async function mediaUpload(admin, { slug, type } = {}) {
+  if (!/^[a-z0-9]{8}$/.test(slug || '') || !Object.hasOwn(MEDIA, type)) return null;
+  const { data: box } = await admin.from('ny_boxes').select('open_at').eq('slug', slug).maybeSingle();
+  if (!box || Date.now() >= Date.parse(box.open_at)) return null;
+  const path = `${slug}/${randomUUID()}.${MEDIA[type]}`;
+  const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
+  if (error) throw error;
+  return { path, token: data.token };
+}
+
+/** Ссылки на фото и голос на час: хозяину и только после открытия */
+export async function mediaLinks(admin, { slug, key, id } = {}) {
+  if (!validBox({ slug, key }) || !Number.isSafeInteger(id)) return null;
+  const { data: l } = await admin.from('ny_letters').select('photo, voice, hidden_at, ny_boxes!inner(owner_key, open_at)').eq('id', id).eq('box_slug', slug).maybeSingle();
+  if (!l || l.hidden_at || !safeEqual(key, l.ny_boxes.owner_key) || Date.now() < Date.parse(l.ny_boxes.open_at)) return null;
+  const out = {};
+  for (const k of ['photo', 'voice']) {
+    if (!l[k]) continue;
+    const { data, error } = await admin.storage.from(BUCKET).createSignedUrl(l[k], 3600);
+    if (error) throw error;
+    out[k] = data.signedUrl;
+  }
+  return out;
+}
+
+/** Через 60 дней после открытия файлы удаляем, текст письма остаётся */
+export async function cleanupBoxMedia(admin) {
+  const cutoff = new Date(Date.now() - 60 * 864e5).toISOString();
+  const { data, error } = await admin.from('ny_letters').select('id, photo, voice, ny_boxes!inner(open_at)')
+    .or('photo.not.is.null,voice.not.is.null').lt('ny_boxes.open_at', cutoff).limit(200);
+  if (error) throw error;
+  if (!data?.length) return 0;
+  const { error: e2 } = await admin.storage.from(BUCKET).remove(data.flatMap((l) => [l.photo, l.voice]).filter(Boolean));
+  if (e2) throw e2;
+  const { error: e3 } = await admin.from('ny_letters').update({ photo: null, voice: null }).in('id', data.map((l) => l.id));
+  if (e3) throw e3;
+  return data.length;
 }

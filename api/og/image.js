@@ -11,7 +11,7 @@
  */
 
 import { ImageResponse } from '@vercel/og';
-import { fetchPublicInvitation, fetchBox } from '../_lib/publicInvitation.js';
+import { fetchPublicInvitation, fetchBox, fetchGroup } from '../_lib/publicInvitation.js';
 import { boxCard, boxStoryCard, inviteCard, museumCard, storyCard, loadOgFonts, hasPalette, occasionText } from '../_lib/ogCards.js';
 
 // Node-рантайм, а не edge: в edge-функциях этого (не Next.js) проекта
@@ -41,6 +41,12 @@ export async function GET(request) {
         width: 1080, height: 1920, fonts,
         headers: { 'cache-control': LONG_CACHE, 'x-robots-tag': 'noindex' },
       });
+    }
+
+    if (params.get('group')) {
+      const group = await fetchGroup(params.get('group'));
+      if (!group) return Response.redirect(`${origin}/og-default.png`, 302);
+      return new ImageResponse(boxCard(group), { width: 1200, height: 630, fonts, headers: { 'cache-control': LONG_CACHE, 'x-robots-tag': 'noindex' } });
     }
 
     if (params.get('box')) {

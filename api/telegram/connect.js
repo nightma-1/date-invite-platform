@@ -11,7 +11,7 @@
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { createLinkCode } from '../_lib/telegramLink.js';
-import { myBox, prepareShare, sendStory } from '../_lib/newyearBox.js';
+import { linkAuthor, mediaLinks, mediaUpload, myBox, prepareShare, sendStory } from '../_lib/newyearBox.js';
 import { rateLimit, clientIp } from '../_lib/rateLimit.js';
 
 let cachedUsername = null;
@@ -21,6 +21,9 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'method not allowed' });
   }
 
+  // Фото и голос в письмах: Telegram не нужен, права проверяет newyearBox.js
+  if (['box_upload', 'box_media'].includes(req.body?.action)) return boxMedia(req, res);
+
   if (!rateLimit(`tg-connect:${clientIp(req)}`, { max: 20, windowMs: 60_000 })) {
     return res.status(429).json({ error: 'too many requests' });
   }
@@ -29,7 +32,7 @@ export default async function handler(req, res) {
   // предел 12 функций, и он уже выбран).
   if (req.body?.action === 'miniapp_login') return miniAppLogin(req, res);
 
-  if (['box_mine', 'box_story', 'box_share'].includes(req.body?.action)) return boxAction(req, res);
+  if (['box_mine', 'box_story', 'box_share', 'box_author'].includes(req.body?.action)) return boxAction(req, res);
 
   const authHeader = req.headers.authorization || '';
   const accessToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
@@ -101,6 +104,19 @@ function verifyInitData(initData, botToken) {
   }
 }
 
+async function boxMedia(req, res) {
+  const upload = req.body.action === 'box_upload';
+  if (!rateLimit(`box-media:${upload}:${clientIp(req)}`, { max: upload ? 20 : 120, windowMs: 60_000 })) return res.status(429).json({ error: 'too many requests' });
+  const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+  try {
+    const r = await (upload ? mediaUpload : mediaLinks)(admin, req.body);
+    return r ? res.status(200).json(r) : res.status(404).json({ error: 'not found' });
+  } catch (e) {
+    console.error('box media failed', req.body.action, e?.message || e);
+    return res.status(500).json({ error: 'box media failed' });
+  }
+}
+
 // Новогодняя шкатулка внутри Mini App: найти свою и прислать картинку в чат
 async function boxAction(req, res) {
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
@@ -110,7 +126,11 @@ async function boxAction(req, res) {
   const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
   try {
     if (req.body.action === 'box_mine') {
-      return res.status(200).json({ box: await myBox(admin, tgUser.id, req.body.boxes), name: String(tgUser.first_name || '').slice(0, 30) });
+      const boxes = await myBox(admin, tgUser.id, req.body.boxes);
+      return res.status(200).json({ box: boxes[0] || null, boxes, name: String(tgUser.first_name || '').slice(0, 30) });
+    }
+    if (req.body.action === 'box_author') {
+      return res.status(200).json({ ok: Boolean(await linkAuthor(admin, req.body, tgUser.id)) });
     }
     if (req.body.action === 'box_share') {
       const id = await prepareShare(admin, tgUser.id, req.body);

@@ -18,7 +18,7 @@ export default {
   landing: {
     bdayLink: 'Or wish someone a happy birthday',
     bdayPrice: '🎂 Birthday greeting — 25,000 sum',
-    box: { title: 'New Year letter box', text: 'Send your link to friends and they write you letters. All of them open on January 1 at 00:00. Free.', btn: 'Get my box', total: '{{n}} letters written so far', mine: 'My letter box', mineTitle: '{{name}}, your letter box', mineEmpty: 'Empty for now. Send your link to friends to get the first letter.', mineCount: 'Letters inside: {{n}}. They open on January 1 at 00:00.', mineOpened: 'Your letters are open. Go read them.', mineBtn: 'Open my box' },
+    box: { title: 'New Year letter box', text: 'Send your link to friends and they write you letters. All of them open on January 1 at 00:00. Free.', btn: 'Get my box', total: '{{n}} letters written so far', mine: 'My letter box', mineTitle: '{{name}}, your letter box', mineEmpty: 'Empty for now. Send your link to friends to get the first letter.', mineCount: 'Letters inside: {{n}}. They open on {{d}} at 00:00.', bdayTitle: '🎂 Birthday letter box', bdayText: 'Send your link to friends and they write you letters. All of them open on your birthday at 00:00. Free.', groupTitle: '👥 For your class or family', mineOpened: 'Your letters are open. Go read them.', mineBtn: 'Open my box' },
     newsPillBox: '🎁 Free: New Year letter box',
     newsPill: '🎂 New: birthday greetings',
     giftQuestion: 'Not for you? Gift it to a friend who keeps putting it off',

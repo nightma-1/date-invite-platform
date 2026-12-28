@@ -6,7 +6,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { verifyLinkCode, webhookSecret, safeEqual } from '../_lib/telegramLink.js';
 import { feedbackTexts, parseFeedbackCallback, consentKeyboard, adminCopy } from '../_lib/dateFeedback.js';
-import { inviteReply, linkBox, parseBoxInvite, parseBoxStart } from '../_lib/newyearBox.js';
+import { inviteReply, linkAuthor, linkBox, parseBoxInvite, parseBoxStart, parseReplyStart } from '../_lib/newyearBox.js';
 import { isBoxSeason } from '../../src/lib/newyearSeason.js';
 import { broadcast } from '../_lib/adminReport.js';
 
@@ -35,7 +35,7 @@ export function startMessage(lang, now = Date.now()) {
     ...(season ? [
       app(uz ? '🎁 Quticha ochish' : '🎁 Завести шкатулку', uz ? '/box?lang=uz' : '/box'),
       app(uz ? '🎆 Yangi yil tabrigi — bepul' : '🎆 Новогоднее поздравление — бесплатно', '/builder/occasion?scn=newyear'),
-    ] : []),
+    ] : [app(uz ? '🎂 Tug‘ilgan kun qutichasi' : '🎂 Шкатулка на день рождения', `/box?kind=bday${uz ? '&lang=uz' : ''}`)]),
     app(uz ? '💌 Uchrashuvga taklif' : '💌 Пригласить на свидание', '/'),
     app(uz ? '📋 Mening taklifnomalarim' : '📋 Мои приглашения', '/dashboard'),
   ];
@@ -198,12 +198,13 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true });
   }
   const boxStart = parseBoxStart(code);
-  if (boxStart) {
+  const replyStart = parseReplyStart(code);
+  if (boxStart || replyStart) {
     try {
-      const m = await linkBox(supabaseAdmin, boxStart, chatId);
+      const m = boxStart ? await linkBox(supabaseAdmin, boxStart, chatId) : await linkAuthor(supabaseAdmin, replyStart, chatId);
       // web_app-кнопки Telegram разрешает только в личном чате
       const button = m && (chatId > 0 ? { text: m.button.text, web_app: { url: m.button.url } } : null);
-      await sendMessage(chatId, m ? m.text : 'Такой шкатулки нет. Открой её на senti.uz и нажми «Сохранить в Telegram» ещё раз.',
+      await sendMessage(chatId, m ? m.text : (boxStart ? 'Такой шкатулки нет. Открой её на senti.uz и нажми «Сохранить в Telegram» ещё раз.' : 'Такое письмо не нашлось. Открой его на senti.uz и нажми кнопку ещё раз.'),
         button ? { inline_keyboard: [[button]] } : undefined);
     } catch (err) {
       console.error('telegram webhook: box link failed', err?.message || err);

@@ -1,4 +1,4 @@
-/** © 2026 Senti. Тексты новогодней шкатулки. Узбекский — на «siz». */
+/** © 2026 Senti. Тексты шкатулок писем. Узбекский — на «siz». */
 
 const plural = (n, one, few, many) => {
   const a = n % 10; const b = n % 100;
@@ -43,6 +43,19 @@ export const BOX_TEXTS = {
     guessNew: '30 и 31 декабря появятся новые подсказки.', guessAsk: 'Как думаешь, кто это?', guessPh: 'Имя', guessSave: 'Записать догадку', guessSaved: 'Записано. Проверим в полночь.', guessClear: 'Убрать догадку',
     clueInitial: (x) => `Имя начинается на «${x}»`, clueLast: (x) => `Имя заканчивается на «${x}»`, clueLen: (n) => `В имени ${n} ${plural(n, 'буква', 'буквы', 'букв')}`,
     clueWords: (n) => `В письме ${n} ${plural(n, 'слово', 'слова', 'слов')}`, cluePart: { night: 'Написано ночью', morning: 'Написано утром', day: 'Написано днём', evening: 'Написано вечером' }, clueLongest: 'Самое длинное письмо в шкатулке',
+    kinds: { ny: 'Новый год', bday: 'День рождения', group: 'Для компании' },
+    bdayDate: 'Когда день рождения?', bdayNew: 'Шкатулка на день рождения', groupNew: 'Шкатулки для класса или семьи',
+    groupTitle: 'Шкатулки для всей компании', groupSub: 'Одна ссылка в общий чат. У каждого своя шкатулка, и все пишут письма друг другу.',
+    groupName: 'Как называется компания?', groupPh: '11-Б, семья, работа', groupDate: 'Когда откроются письма?', groupCreate: 'Собрать компанию',
+    groupSteps: ['Отправь ссылку в общий чат', 'Каждый впишет своё имя', 'Все пишут письма друг другу'],
+    groupOpens: (d) => `Письма откроются ${d} в 00:00`, groupOpened: 'Письма уже открыты', groupJoin: 'Я тоже участвую', groupMine: 'Моя шкатулка',
+    groupMembers: (n) => `${n} ${plural(n, 'участник', 'участника', 'участников')}`, groupNobody: 'Пока никого. Впиши своё имя первым.', groupWrite: 'Написать', groupWritten: '✓ Написано', groupFirst: 'ждёт первое письмо',
+    groupShare: 'Отправить в общий чат', groupShareText: (n) => `${n}: напишем друг другу письма! Впиши своё имя 💌`, groupBack: (n) => `Вся компания: ${n}`, groupMissing: 'Компания не нашлась',
+    replyTitle: 'Ответить', replyPh: 'Пара слов в ответ', replySend: 'Отправить ответ', replyDone: 'Твой ответ', replyNote: 'Ответить можно один раз.', replyFrom: (n) => `${n} отвечает тебе`,
+    replyWait: 'Хочешь узнать, что тебе ответят?', replyWaitBtn: 'Сообщить мне в Telegram', replyWaitOn: 'Бот пришлёт тебе ответ в Telegram.', replyOpened: (n) => `Шкатулка открыта. Когда ${n} ответит, ответ появится здесь.`,
+    bridgeTitle: 'Сделай и ты кому-то приятно', bridgeSub: 'Друзья написали тебе. Самое время ответить красиво.', bridgeDate: 'Пригласить на свидание', bridgeBday: 'Поздравить с днём рождения', sum: (n) => `${n.toLocaleString('ru-RU').replace(/\u00a0/g, ' ')} сум`,
+    photo: 'Фото', voice: 'Голос', voiceStop: (s) => `Стоп · ${s}`, removeMedia: 'Убрать', micOff: 'Нет доступа к микрофону. Разреши его в настройках телефона.', badPhoto: 'Это фото не открылось. Выбери другое.', mediaFail: 'Файл не загрузился. Письмо на месте, попробуй ещё раз.', mediaLoading: 'Загружаем…', mediaErr: 'Фото или голос не загрузились.',
+    clueVoice: 'Внутри есть голос', cluePhoto: 'Внутри есть фото', myBoxes: 'Мои шкатулки', newFor: 'Завести ещё', today: 'сегодня',
     readIt: 'Прочитать', reread: 'Прочитано', right: 'Угадано!', wrong: (g) => `Ты думал(а): ${g}`, unlock: 'Открываем шкатулку…', skip: 'Пропустить',
     stats: (s) => [[s.letters, plural(s.letters, 'письмо', 'письма', 'писем')], [s.words, plural(s.words, 'слово', 'слова', 'слов')], ...(s.tried ? [[`${s.right} из ${s.tried}`, 'угадано']] : [])],
     storyGuess: (s) => `${s.words} ${plural(s.words, 'слово', 'слова', 'слов')}${s.tried ? ` · угадано ${s.right} из ${s.tried}` : ''}`, total: (n) => `Уже написано ${n.toLocaleString('ru-RU')} ${plural(n, 'письмо', 'письма', 'писем')}`,
@@ -58,7 +71,7 @@ export const BOX_TEXTS = {
     openedTitle: 'С Новым годом!', openedSub: (n) => (n ? 'Нажимай на конверты — письма можно читать.' : 'В этот раз писем не было. Пусть в 2027-м их будет много.'),
     showStory: 'Поделиться в сторис', close: 'Закрыть', hide: 'Убрать письмо', report: 'Пожаловаться',
     hideAsk: 'Убрать это письмо? Вернуть его не получится.', yes: 'Да, убрать', no: 'Оставить',
-    err: { empty_name: 'Напиши имя.', empty_body: 'Напиши хотя бы пару слов.', closed: 'Полночь наступила, письма больше не принимаются.', too_many: 'Слишком много подряд. Попробуй чуть позже.', not_found: 'Такой шкатулки нет. Проверь ссылку.', network: 'Нет связи. Текст на месте, попробуй ещё раз.' },
+    err: { empty_name: 'Напиши имя.', empty_body: 'Напиши хотя бы пару слов.', closed: 'Полночь наступила, письма больше не принимаются.', too_many: 'Слишком много подряд. Попробуй чуть позже.', not_found: 'Такой шкатулки нет. Проверь ссылку.', bad_date: 'Выбери дату: с завтрашнего дня и до года вперёд.', bad_media: 'Файл не подошёл. Убери его и попробуй ещё раз.', network: 'Нет связи. Текст на месте, попробуй ещё раз.' },
     back: 'Назад', backToLetter: 'Назад к письму', home: 'На главную', draftSaved: 'Черновик сохранён', shareBusy: 'Готовим…',
     notFound: 'Шкатулка не нашлась', loading: 'Открываем…', retry: 'Попробовать ещё раз',
   },
@@ -99,6 +112,19 @@ export const BOX_TEXTS = {
     guessNew: '30- va 31-dekabrda yangi maslahatlar chiqadi.', guessAsk: 'Sizningcha, bu kim?', guessPh: 'Ism', guessSave: 'Taxminni yozish', guessSaved: 'Yozib qo‘ydik. Yarim tunda tekshiramiz.', guessClear: 'Taxminni olib tashlash',
     clueInitial: (x) => `Ism «${x}» harfidan boshlanadi`, clueLast: (x) => `Ism «${x}» harfi bilan tugaydi`, clueLen: (n) => `Ismda ${n} ta belgi bor`,
     clueWords: (n) => `Xatda ${n} ta so‘z bor`, cluePart: { night: 'Tunda yozilgan', morning: 'Ertalab yozilgan', day: 'Kunduzi yozilgan', evening: 'Kechqurun yozilgan' }, clueLongest: 'Qutichadagi eng uzun xat',
+    kinds: { ny: 'Yangi yil', bday: 'Tug‘ilgan kun', group: 'Davra uchun' },
+    bdayDate: 'Tug‘ilgan kuningiz qachon?', bdayNew: 'Tug‘ilgan kun uchun quticha', groupNew: 'Sinf yoki oila uchun qutichalar',
+    groupTitle: 'Butun davra uchun qutichalar', groupSub: 'Umumiy chatga bitta havola. Har kimning o‘z qutichasi bor va hamma bir-biriga xat yozadi.',
+    groupName: 'Davrangiz nomi nima?', groupPh: '11-B, oila, ish', groupDate: 'Xatlar qachon ochiladi?', groupCreate: 'Davrani yig‘ish',
+    groupSteps: ['Havolani umumiy chatga yuboring', 'Har kim o‘z ismini yozadi', 'Hamma bir-biriga xat yozadi'],
+    groupOpens: (d) => `Xatlar ${d} soat 00:00 da ochiladi`, groupOpened: 'Xatlar allaqachon ochilgan', groupJoin: 'Men ham qatnashaman', groupMine: 'Mening quticham',
+    groupMembers: (n) => `${n} ishtirokchi`, groupNobody: 'Hozircha hech kim yo‘q. Birinchi bo‘lib ismingizni yozing.', groupWrite: 'Yozish', groupWritten: '✓ Yozildi', groupFirst: 'birinchi xatni kutmoqda',
+    groupShare: 'Umumiy chatga yuborish', groupShareText: (n) => `${n}: bir-birimizga xat yozamiz! Ismingizni yozing 💌`, groupBack: (n) => `Butun davra: ${n}`, groupMissing: 'Davra topilmadi',
+    replyTitle: 'Javob berish', replyPh: 'Bir-ikki so‘z javob', replySend: 'Javobni yuborish', replyDone: 'Sizning javobingiz', replyNote: 'Faqat bir marta javob berish mumkin.', replyFrom: (n) => `${n} sizga javob berdi`,
+    replyWait: 'Nima deb javob berishini bilmoqchimisiz?', replyWaitBtn: 'Telegramda xabar berilsin', replyWaitOn: 'Bot javobni Telegramda yuboradi.', replyOpened: (n) => `Quticha ochildi. ${n} javob bersa, u shu yerda chiqadi.`,
+    bridgeTitle: 'Siz ham kimnidir xursand qiling', bridgeSub: 'Do‘stlaringiz sizga yozdi. Endi chiroyli javob berish vaqti.', bridgeDate: 'Uchrashuvga taklif qilish', bridgeBday: 'Tug‘ilgan kun bilan tabriklash', sum: (n) => `${n.toLocaleString('ru-RU').replace(/\u00a0/g, ' ')} so‘m`,
+    photo: 'Rasm', voice: 'Ovoz', voiceStop: (s) => `To‘xtatish · ${s}`, removeMedia: 'Olib tashlash', micOff: 'Mikrofonga ruxsat yo‘q. Uni telefon sozlamalarida yoqing.', badPhoto: 'Bu rasm ochilmadi. Boshqasini tanlang.', mediaFail: 'Fayl yuklanmadi. Xat joyida, yana urinib ko‘ring.', mediaLoading: 'Yuklanmoqda…', mediaErr: 'Rasm yoki ovoz yuklanmadi.',
+    clueVoice: 'Ichida ovozli xabar bor', cluePhoto: 'Ichida rasm bor', myBoxes: 'Mening qutichalarim', newFor: 'Yana ochish', today: 'bugun',
     readIt: 'O‘qish', reread: 'O‘qildi', right: 'Topdingiz!', wrong: (g) => `Taxminingiz: ${g}`, unlock: 'Qutichani ochyapmiz…', skip: 'O‘tkazib yuborish',
     stats: (s) => [[s.letters, 'ta xat'], [s.words, 'ta so‘z'], ...(s.tried ? [[`${s.right} / ${s.tried}`, 'topildi']] : [])],
     storyGuess: (s) => `${s.words} ta so‘z${s.tried ? ` · ${s.tried} tadan ${s.right} tasini topdim` : ''}`, total: (n) => `${n.toLocaleString('ru-RU')} ta xat yozildi`,
@@ -114,8 +140,55 @@ export const BOX_TEXTS = {
     openedTitle: 'Yangi yil muborak!', openedSub: (n) => (n ? 'Konvertlarni bosing — xatlarni o‘qish mumkin.' : 'Bu safar xat kelmadi. 2027-yilda ular ko‘p bo‘lsin.'),
     showStory: 'Storisda ulashish', close: 'Yopish', hide: 'Xatni olib tashlash', report: 'Shikoyat qilish',
     hideAsk: 'Bu xat olib tashlansinmi? Uni qaytarib bo‘lmaydi.', yes: 'Ha, olib tashlansin', no: 'Qolsin',
-    err: { empty_name: 'Ismingizni yozing.', empty_body: 'Hech bo‘lmasa bir-ikki so‘z yozing.', closed: 'Yarim tun bo‘ldi, xatlar endi qabul qilinmaydi.', too_many: 'Ketma-ket juda ko‘p. Birozdan keyin urinib ko‘ring.', not_found: 'Bunday quticha yo‘q. Havolani tekshiring.', network: 'Aloqa yo‘q. Matn joyida, yana urinib ko‘ring.' },
+    err: { empty_name: 'Ismingizni yozing.', empty_body: 'Hech bo‘lmasa bir-ikki so‘z yozing.', closed: 'Yarim tun bo‘ldi, xatlar endi qabul qilinmaydi.', too_many: 'Ketma-ket juda ko‘p. Birozdan keyin urinib ko‘ring.', not_found: 'Bunday quticha yo‘q. Havolani tekshiring.', bad_date: 'Sanani tanlang: ertadan boshlab bir yilgacha.', bad_media: 'Fayl mos kelmadi. Uni olib tashlab, yana urinib ko‘ring.', network: 'Aloqa yo‘q. Matn joyida, yana urinib ko‘ring.' },
     back: 'Orqaga', backToLetter: 'Xatga qaytish', home: 'Bosh sahifa', draftSaved: 'Qoralama saqlandi', shareBusy: 'Tayyorlanmoqda…',
     notFound: 'Quticha topilmadi', loading: 'Ochilmoqda…', retry: 'Yana urinib ko‘rish',
   },
 };
+
+const MONTHS = {
+  ru: ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'],
+  uz: ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'],
+};
+/** «5 марта» / «5-mart» по ташкентскому времени */
+export function boxDate(openAt, lang) {
+  const d = new Date(new Date(openAt).getTime() + 5 * 3600e3);
+  const m = MONTHS[lang === 'uz' ? 'uz' : 'ru'][d.getUTCMonth()];
+  return lang === 'uz' ? `${d.getUTCDate()}-${m}` : `${d.getUTCDate()} ${m}`;
+}
+
+// Печати хранятся под старыми именами, у шкатулок не на Новый год — другой рисунок
+const SEALS = { heart: '❤️', snow: '❄️', star: '⭐', tree: '🎄', mandarin: '🍊', clover: '🍀' };
+const PARTY_SEALS = { ...SEALS, snow: '🎈', tree: '🎂', mandarin: '🌷' };
+
+const OTHER = {
+  ru: (d, bday) => ({
+    newTitle: bday ? 'Шкатулка на день рождения' : 'Заведи свою шкатулку', newSub: bday ? 'Друзья напишут тебе письма. Все они откроются в твой день рождения ровно в 00:00.' : `Друзья напишут тебе письма. Все они откроются ${d} ровно в 00:00.`,
+    storyNote: BOX_TEXTS.ru.storyNote, shareText: bday ? `Напиши мне письмо на день рождения 💌 Я прочитаю его ${d} в 00:00` : `Напиши мне письмо 💌 Я прочитаю его ${d} в 00:00`,
+    storyTitle: bday ? 'Напиши мне письмо на день рождения' : 'Напиши мне письмо', storySub: `Прочитаю ровно в 00:00 ${d}`, storyDoneSub: bday ? 'Спасибо за поздравления!' : 'Спасибо за письма!',
+    guestSub: (n) => `${n} прочитает его ${d} в 00:00. До этого оно запечатано.`, bodyPh: bday ? 'Что хочется пожелать?' : 'Что хочется сказать?',
+    ideas: [['Спасибо', 'Спасибо тебе за '], ['Помнишь?', 'Помнишь, как мы '], ['Желаю', 'Желаю тебе '], ['Секрет', 'Давно хочу тебе сказать: ']],
+    sentSub: (n) => `${n} прочитает его ${d} в 00:00.`, openedTitle: bday ? 'С днём рождения!' : 'Письма открыты!', openedSub: (n) => (n ? 'Нажимай на конверты — письма можно читать.' : 'В этот раз писем не было.'),
+    grow: ['замок засветится', 'зажжётся гирлянда', 'полетят золотые искры', 'шкатулка станет золотой', 'появится корона'], grown: ['Замок засветился!', 'Гирлянда зажглась!', 'Полетели золотые искры!', 'Шкатулка стала золотой!', 'У твоей шкатулки корона!'],
+    guessNew: 'За два дня и за день до открытия появятся новые подсказки.', cardTitle: bday ? 'Шкатулка на день рождения' : 'Шкатулка писем', opensAt: `Откроется ${d} в 00:00`,
+    err: { ...BOX_TEXTS.ru.err, closed: 'Шкатулка уже открылась, письма больше не принимаются.' },
+  }),
+  uz: (d, bday) => ({
+    newTitle: bday ? 'Tug‘ilgan kun uchun quticha' : 'O‘z qutichangizni oching', newSub: bday ? 'Do‘stlaringiz sizga xat yozadi. Hammasi tug‘ilgan kuningizda soat 00:00 da ochiladi.' : `Do‘stlaringiz sizga xat yozadi. Hammasi ${d} soat 00:00 da ochiladi.`,
+    storyNote: BOX_TEXTS.uz.storyNote, shareText: bday ? `Menga tug‘ilgan kunim uchun xat yozing 💌 Uni ${d} soat 00:00 da o‘qiyman` : `Menga xat yozing 💌 Uni ${d} soat 00:00 da o‘qiyman`,
+    storyTitle: bday ? 'Tug‘ilgan kunim uchun xat yozing' : 'Menga xat yozing', storySub: `${d} soat 00:00 da o‘qiyman`, storyDoneSub: bday ? 'Tabriklar uchun rahmat!' : 'Xatlar uchun rahmat!',
+    guestSub: () => `Xat ${d} soat 00:00 da ochiladi, ungacha u muhrlangan.`, bodyPh: bday ? 'Nima tilaysiz?' : 'Nima demoqchisiz?',
+    ideas: [['Rahmat', 'Sizga rahmat, chunki '], ['Esingizdami?', 'Esingizdami, biz '], ['Tilak', 'Sizga tilayman: '], ['Sir', 'Anchadan beri aytmoqchi edim: ']],
+    sentSub: (n) => `${n} uni ${d} soat 00:00 da o‘qiydi.`, openedTitle: bday ? 'Tug‘ilgan kuningiz bilan!' : 'Xatlar ochildi!', openedSub: (n) => (n ? 'Konvertlarni bosing — xatlarni o‘qish mumkin.' : 'Bu safar xat kelmadi.'),
+    grow: ['qulf yorishadi', 'girlyanda yonadi', 'oltin uchqunlar uchadi', 'quticha oltin bo‘ladi', 'toj paydo bo‘ladi'], grown: ['Qulf yorishdi!', 'Girlyanda yondi!', 'Oltin uchqunlar uchdi!', 'Qutichangiz oltin bo‘ldi!', 'Qutichangizda toj bor!'],
+    guessNew: 'Ochilishidan ikki kun va bir kun oldin yangi maslahatlar chiqadi.', cardTitle: bday ? 'Tug‘ilgan kun qutichasi' : 'Xatlar qutichasi', opensAt: `${d} soat 00:00 da ochiladi`,
+    err: { ...BOX_TEXTS.uz.err, closed: 'Quticha ochilib bo‘ldi, xatlar endi qabul qilinmaydi.' },
+  }),
+};
+
+/** Тексты под конкретную шкатулку: Новый год, день рождения или своя дата компании */
+export function boxTexts(langInput, kind = 'ny', openAt = null) {
+  const lang = langInput === 'uz' ? 'uz' : 'ru';
+  if (kind === 'ny') return { ...BOX_TEXTS[lang], seals: SEALS, ny: true, cardTitle: lang === 'uz' ? 'Yangi yil qutichasi' : 'Новогодняя шкатулка', opensAt: lang === 'uz' ? '1-yanvar soat 00:00 da ochiladi' : 'Откроется 1 января в 00:00' };
+  return { ...BOX_TEXTS[lang], ...OTHER[lang](openAt ? boxDate(openAt, lang) : '', kind === 'bday'), seals: PARTY_SEALS, ny: false };
+}

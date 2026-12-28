@@ -6,8 +6,6 @@
 
 import { levelOf } from '../lib/boxLevels.js';
 
-export const SEALS = { heart: '❤️', snow: '❄️', star: '⭐', tree: '🎄', mandarin: '🍊', clover: '🍀' };
-
 const HEART = 'M0 7C-9 0-11-4-9-8c2-4 7-4 9 0 2-4 7-4 9 0 2 4 0 8-9 15z';
 const PAPERS = ['#FFF3EC', '#FFDCE5', '#FFF8E3', '#E9E6FF', '#FFE9D6'];
 // x, y, наклон, масштаб — от дальних к ближним
