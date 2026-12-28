@@ -36,6 +36,26 @@
 .hm-cards{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:18px}.hm-card{grid-template-columns:200px 1fr;gap:24px;padding:28px}
 .hm-date{grid-column:2;grid-row:1/span 2;grid-template-columns:1fr;align-content:start;padding:30px 28px 22px}.hm-letters,.hm-congrats{grid-column:1}.hm-sample{max-width:300px}
 .hm-how ol{grid-template-columns:repeat(3,1fr);gap:28px}.hm-rows{grid-template-columns:1fr 1fr}}
-@media(hover:hover){.hm-card:not(.hm-date):hover,.hm-row:hover{transform:translateY(-3px)}.hm-row{transition:transform .2s}}
+@media(hover:hover){.hm-letters:hover,.hm-row:hover{transform:translateY(-3px)}.hm-row{transition:transform .2s}}
 @supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){.hm-how li{animation:hm-in linear both;animation-timeline:view();animation-range:entry 0% entry 45%}@keyframes hm-in{from{translate:0 40px}}}}
 @media(prefers-reduced-motion:reduce){.hm-flame{animation:none}}
+
+/* Образцы в карточке «Поздравить» */
+.hm-card.hm-congrats{display:block;padding:20px 16px 18px}.hm-congrats:active{transform:none}
+.hm-cap{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:14px;color:inherit;text-decoration:none}
+.hm-samples>p{margin:16px 0 10px!important;font-weight:700}
+.hm-samples ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.hm-samples ul.is-two{grid-template-columns:repeat(2,minmax(0,150px));justify-content:center;gap:16px}
+.hm-samples button{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:center;cursor:pointer}
+.hm-samples img{display:block;width:100%;height:auto;aspect-ratio:300/460;object-fit:cover;border-radius:16px;border:3px solid #fff;background:#fff;box-shadow:0 10px 20px -10px #6B402099;transition:transform .2s}
+.hm-samples button:active img{transform:scale(.97)}
+.hm-samples b{display:block;margin-top:8px;font-size:13.5px;line-height:1.25}.hm-samples small{display:block;margin-top:2px;font-size:12.5px;color:#6B4020}
+.hm-dialog{border:0;padding:0;margin:0;width:100%;max-width:none;height:100dvh;max-height:none;background:#120710;color:#fff}
+.hm-dialog::backdrop{background:#0E0714cc}
+.hm-dialog-in{height:100%;display:flex;flex-direction:column}
+.hm-dialog-bar{flex:none;display:flex;gap:10px;align-items:center;padding:10px 16px max(10px,env(safe-area-inset-bottom));background:#120710}
+.hm-dialog-bar>*{flex:1;min-height:50px;display:flex;align-items:center;justify-content:center;border:0;border-radius:99px;font:700 16px 'Comfortaa',sans-serif;text-decoration:none;cursor:pointer}
+.hm-dialog-bar button{background:#ffffff24;color:#fff}.hm-dialog-bar a{background:#F85589;color:#2A0C18}.hm-dialog-bar span{cursor:default;color:#E9C9D5}
+@media(min-width:860px){.hm-card.hm-congrats{padding:28px}.hm-cap{grid-template-columns:150px 1fr;gap:22px}.hm-cards{grid-template-rows:auto 1fr}.hm-samples ul{gap:16px}.hm-samples b{font-size:15px}
+.hm-dialog{width:400px;height:min(820px,94dvh);margin:auto;border-radius:32px;overflow:hidden}}
+@media(hover:hover){.hm-samples button:hover img{transform:translateY(-4px)}}
