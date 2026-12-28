@@ -7,7 +7,7 @@ const DATA = {
 export function demoBox(lang) {
   const [name, letters] = DATA[lang] || DATA.ru;
   const items = letters.map(([author, seal, body, guess], i) => ({
-    id: i + 1, seal, spot: [0, 2, 3, 7, 6][i], author, body, guess, initial: author[0], last: author.at(-1), name_len: author.length, words: body.split(/\s+/).length, part: ['night', 'evening', 'morning', 'day', 'evening'][i], longest: i === 0,
+    id: i + 1, seal, spot: [0, 2, 3, 7, 6][i], mood: ['thanks', null, 'proud', 'miss', null][i], author, body, guess, initial: author[0], last: author.at(-1), name_len: author.length, words: body.split(/\s+/).length, part: ['night', 'evening', 'morning', 'day', 'evening'][i], longest: i === 0,
   }));
   return { name, lang, items, letters: items.length, telegram: true, opened: false, now: new Date().toISOString(), open_at: new Date(Date.now() + 15000).toISOString() };
 }
