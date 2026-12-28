@@ -83,7 +83,7 @@ function wrap(ctx, text, maxWidth) {
 }
 
 /** Картинка 1080×1920. Верхние 250 и нижние 300 px пустые: там интерфейс сторис. */
-export async function storyBlob({ name, title, sub, note, hint, count, opened }) {
+export async function storyBlob({ name, title, sub, note, hint, count, opened, letters }) {
   const all = [name, title, sub, note, hint, 'senti.uz'].join(' ');
   await Promise.all(['400 90px "Yeseva One"', '700 44px Onest'].map((f) => document.fonts.load(f, all).catch(() => null)));
   const c = document.createElement('canvas');
@@ -114,7 +114,7 @@ export async function storyBlob({ name, title, sub, note, hint, count, opened })
   f = fit(title, 'Yeseva One', 96, 2);
   let y = 340 + f.size;
   f.lines.forEach((l) => { x.fillText(l, 540, y); y += f.size * 1.2; });
-  x.drawImage(await loadSvg(chestSvg(Math.max(3, count), { locked: !opened, level: levelOf(count) })), 170, 610, 740, 617);
+  if (letters) { const { treeSvg } = await import('./treeArt.js'); x.drawImage(await loadSvg(treeSvg(letters, { locked: !opened, ...(opened ? { star: true } : {}) })), 262, 592, 556, 650); } else x.drawImage(await loadSvg(chestSvg(Math.max(3, count), { locked: !opened, level: levelOf(count) })), 170, 610, 740, 617);
   x.font = '700 46px Onest, sans-serif'; x.fillStyle = '#FFF6F3';
   x.fillText(sub, 540, 1300, 940);
   if (note) { x.font = '700 42px Onest, sans-serif'; x.fillStyle = '#F2C46B'; x.fillText(note, 540, 1366, 940); }

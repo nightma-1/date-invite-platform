@@ -15,6 +15,7 @@ background-image:radial-gradient(circle at 40px 60px,#fff 2px,transparent 2.6px)
 .hm.hm-newyear .hm-congrats::before{background-position:-210px 0}.hm.hm-newyear .hm-date::before{background-position:-90px 0}
 .hm.hm-newyear .hm-date{color:#2D1926}.hm.hm-newyear .hm-congrats{color:#2D1926}
 .hm.hm-newyear .hm-letters{background:radial-gradient(90% 90% at 15% 0%,#3D4FA8,transparent 70%),linear-gradient(140deg,#1C2559,#57225F);box-shadow:inset 0 0 0 1px #ffffff1c}
+.hm-letters .hm-art svg svg{width:264px;height:220px;display:inline}
 .hm.hm-newyear .hm-letters p{color:#DDE0F4}
 .hm.hm-newyear .hm-box{background:#263273;box-shadow:inset 0 0 0 1px #ffffff24}
 .hm-count{display:block;margin:0 0 14px;color:#fff;font-weight:700}

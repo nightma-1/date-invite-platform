@@ -189,17 +189,36 @@
 .bx-del h2{font:700 21px/1.3 Onest,sans-serif;margin:0 0 10px;color:#2A0F20;overflow-wrap:anywhere}.bx-del p{color:#5E3A4C;margin:0 0 12px;font-size:16px}
 .bx-del .bx-btn{margin-top:18px}.bx-del-yes{display:block;width:100%;min-height:52px;margin-top:8px;border:0;background:none;color:#B3261E;font:700 16px Onest,sans-serif;cursor:pointer}
 
-/* Ёлка за шкатулкой: холст 428×494, шкатулка стоит на нём в своих 360×300 */
-.bx-chest.has-tree{max-width:384px;aspect-ratio:428/494;margin:-6px auto 14px}
-.bx-tree{position:absolute;inset:0}.bx-chest.has-tree .bx-tree svg{width:100%;height:100%;overflow:visible}
-.has-tree .bx-box{position:absolute;left:7.944%;top:39.27%;width:84.112%}
-.has-tree .bx-drop{top:39%}
-.bx-lit{opacity:0;transform-box:fill-box;transform-origin:center}.bx-lit.is-on{opacity:1;animation:bx-toy 3.2s calc(var(--i)*.37s) ease-in-out infinite}
-@keyframes bx-toy{50%{opacity:.72}}
-.is-hello .bx-lit.is-new{animation:bx-pop .9s .95s cubic-bezier(.3,1.7,.5,1) both}@keyframes bx-pop{0%{opacity:0;transform:scale(.1)}55%{opacity:1;transform:scale(1.7)}100%{opacity:1;transform:scale(1)}}
-.bx-wave{transform-origin:20px -14px;animation:bx-wave 6s ease-in-out infinite}.is-hello .bx-wave{animation:bx-wave 1.6s ease-in-out 2}
+/* Ёлка со шкатулкой: рисунок 428×500, поверх кнопки веток и игрушек */
+.bx-chest.has-tree{max-width:400px;aspect-ratio:428/500;margin:-4px auto 14px}
+.bx-tree{position:absolute;inset:0}.bx-chest.has-tree .bx-tree>svg{width:100%;height:100%;overflow:visible}
+.has-tree .bx-tree svg svg{width:264px;height:220px;display:inline}
+.has-tree .bx-drop{top:50%}
+.bx-spark{animation:bx-blink 2.3s ease-in-out infinite}
+.bx-toy{transform-box:fill-box;transform-origin:50% 10%;animation:bx-sway 4.6s calc(var(--i)*-.7s) ease-in-out infinite}@keyframes bx-sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+.bx-toy.is-new{animation:bx-pop .7s cubic-bezier(.3,1.7,.5,1) both,bx-sway 4.6s .7s ease-in-out infinite}@keyframes bx-pop{0%{opacity:0;transform:translateY(-46px) scale(1.5)}60%{opacity:1;transform:translateY(0) scale(1.15)}100%{transform:none}}
+.bx-star.is-on{transform-box:fill-box;transform-origin:center;animation:bx-star 3s ease-in-out infinite}@keyframes bx-star{50%{transform:scale(1.09)}}
+.bx-wave{transform-box:fill-box;transform-origin:0 100%;animation:bx-wave 6s ease-in-out infinite}.is-hello .bx-wave{animation:bx-wave 1.6s ease-in-out 2}
 @keyframes bx-wave{0%,60%,100%{transform:rotate(0)}68%,84%{transform:rotate(-26deg)}76%,92%{transform:rotate(14deg)}}
-.bx-burst .bx-lit{animation:bx-pop .5s calc(1.65s + var(--i)*.05s) ease-out both}.bx-burst .bx-lit.is-on{animation:none}
-.bx-burst .bx-green,.bx-burst .bx-aura{animation:bx-glow .6s 1.65s ease-out forwards}@keyframes bx-glow{to{opacity:1}}
-.bx-grow .bx-treenote{margin-top:4px;font-weight:400;font-size:14.5px;color:var(--soft,#C9CDE8)}
-@media(prefers-reduced-motion:reduce){.bx-lit.is-on,.is-hello .bx-lit.is-new,.bx-wave,.is-hello .bx-wave{animation:none}}
+.bx-spot,.bx-hang{position:absolute;width:42px;height:42px;margin:-21px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;touch-action:manipulation}
+.bx-spot::before{content:'';position:absolute;inset:12px;border-radius:50%;background:#FFF3CE;box-shadow:0 0 0 4px #FFE7A855,0 0 14px 4px #FFE7A8aa;animation:bx-spot 1.7s ease-in-out infinite}@keyframes bx-spot{50%{transform:scale(.66);opacity:.7}}
+.bx-spot[aria-pressed=true]::before{inset:-1px;background:none;box-shadow:0 0 0 3px #FFE27A;animation:none}
+.bx-tag{position:absolute;transform:translate(-50%,15px);max-width:58px;padding:1px 7px 2px;border-radius:99px;background:#0E1430e6;color:#FFF6F3;font-size:11.5px;font-weight:700;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.bx-toybtn svg{display:block;width:78%;height:auto;margin:auto}
+.bx-burst .bx-toy{animation:bx-boom .8s calc(1.65s + var(--i)*.04s) ease-out both}@keyframes bx-boom{0%,100%{transform:scale(1)}35%{transform:scale(1.7)}}
+.bx-burst .bx-star{animation:bx-glow .5s 1.65s ease-out forwards}.bx-burst .bx-aura{animation:bx-glow .6s 1.65s ease-out forwards}@keyframes bx-glow{to{opacity:1}}
+.bx-stage:has(.has-tree) .bx-flash,.bx-stage:has(.has-tree) .bx-fly{top:74%}
+.bx-grow .bx-treenote{margin-top:4px;font-weight:400;font-size:14.5px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.bx-spark,.bx-toy,.bx-toy.is-new,.bx-star.is-on,.bx-wave,.is-hello .bx-wave,.bx-spot::before{animation:none}}
+/* Игрушка переворачивается: на обороте имя */
+.bx-flip{border:0;background:none;padding:20px;margin:auto;color:var(--ink,#FFF6F3);max-width:340px;width:100%;overflow:visible;text-align:center}.bx-flip>div{perspective:900px}.bx-flip .bx-link{display:block;margin:6px auto 0}
+.bx-flip::backdrop{background:#0A0F28e0}
+.bx-flipper{position:relative;width:210px;height:210px;margin:0 auto 26px;transform-style:preserve-3d;transform:rotateY(180deg);animation:bx-flip 1.7s cubic-bezier(.35,0,.25,1) both}
+@keyframes bx-flip{0%{transform:translateY(-60px) scale(.25)}38%{transform:translateY(0) scale(1.08)}50%{transform:rotateY(0)}100%{transform:rotateY(180deg)}}
+.bx-flip-front,.bx-flip-back{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.bx-flip-front svg{width:100%;height:100%;filter:drop-shadow(0 0 26px #FFE7A877)}
+.bx-flip-back{transform:rotateY(180deg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:50%;padding:18px;background:radial-gradient(circle at 35% 28%,#FFF6DC,#F2C46B 78%);box-shadow:inset 0 0 0 5px #FFF3CE,inset 0 0 0 7px #C98F35,0 0 40px #FFE7A855;color:#5A163E}
+.bx-flip-back small{font-size:15px;font-weight:600}.bx-flip-back b{line-height:1.12;overflow-wrap:anywhere;font-family:'Yeseva One',Georgia,serif;font-weight:400}
+.bx-flip-after{animation:bx-later .4s 1.5s ease-out both}@keyframes bx-later{from{opacity:0;transform:translateY(10px)}}
+.bx-flip-after p{margin:0 0 14px;font-weight:600;color:#F2C46B}
+@media(prefers-reduced-motion:reduce){.bx-flipper,.bx-flip-after{animation:none}}

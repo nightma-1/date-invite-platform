@@ -1,36 +1,72 @@
 /**
  * © 2026 Senti. Все права защищены.
- * Новогодняя сцена шкатулки: ёлка за ней зажигается от писем, сбоку снеговик.
- * Координаты те же, что у шкатулки (0 0 360 300), просто холст шире и выше.
+ * Новогодняя сцена: сияющая ёлка, под ней шкатулка и снеговик. Каждое письмо —
+ * игрушка, которую друг сам повесил на ветку. SVG строкой: одна сцена идёт на
+ * страницу, в картинку для сторис и на сервер (ogCards.js).
  */
+import { chestSvg } from './boxArt.js';
+
 export const STAR_AT = 10;
-// Порядок = порядок писем: первые видны лучше всего, дальше добираем края
-const SPOTS = [[180, -88, 9], [142, -34, 10], [221, -38, 10], [180, -14, 9], [98, 28, 11], [264, 24, 11], [205, 12, 8], [152, 14, 8], [42, 98, 12], [318, 95, 12],
-  [160, -66, 6], [202, -66, 6], [122, 6, 6], [240, 0, 6], [74, 64, 7], [288, 62, 7], [22, 166, 8], [338, 160, 8], [128, -8, 6], [234, -16, 6]];
-const COLORS = ['#FF7A9C', '#FFE27A', '#7FE0C4', '#8FD3FF', '#FFB067'];
-const TIERS = [[186, 40, 204], [114, -24, 164], [32, -84, 108], [-42, -150, 62]]; // низ, верх, полуширина
+export const SCENE = [428, 500];
+// Номер ветки = индекс. Их столько же, сколько в базе (ny_free_spot): 20.
+export const SPOTS = [[214, 176], [182, 138], [248, 132], [150, 192], [280, 188], [214, 98], [152, 262], [278, 258], [184, 224], [246, 220],
+  [116, 230], [312, 226], [102, 286], [326, 282], [214, 264], [106, 330], [324, 328], [62, 366], [366, 362], [38, 389]];
+const TIERS = [[398, 244, 206], [316, 168, 168], [232, 100, 126], [154, 44, 78]]; // низ, верх, полуширина
+const LIGHTS = ['#FFE27A', '#FF7A9C', '#7FE0C4', '#8FD3FF', '#FFB067'];
 
 function tier([bottom, top, w]) {
-  const n = 6; const step = (w * 2) / n;
-  let d = `M180 ${top}Q${180 + w * 0.56} ${top + (bottom - top) * 0.5} ${180 + w} ${bottom}`;
+  const n = 6; const step = (w * 2) / n; const mid = (top + bottom) / 2;
+  let d = `M214 ${top}Q${214 + w * 0.56} ${mid} ${214 + w} ${bottom}`;
   for (let i = 0; i < n; i += 1) d += `q${-step / 2} ${i % 2 ? 15 : 19} ${-step} 0`;
-  return `${d}Q${180 - w * 0.56} ${top + (bottom - top) * 0.5} 180 ${top}Z`;
+  return `${d}Q${214 - w * 0.56} ${mid} 214 ${top}Z`;
 }
-const star = (r) => Array.from({ length: 10 }, (_, i) => {
-  const a = -Math.PI / 2 + (i * Math.PI) / 5; const k = i % 2 ? r * 0.46 : r;
-  return `${i ? 'L' : 'M'}${(Math.cos(a) * k).toFixed(1)} ${(Math.sin(a) * k).toFixed(1)}`;
+const starPath = (r, k = 0.46) => Array.from({ length: 10 }, (_, i) => {
+  const a = -Math.PI / 2 + (i * Math.PI) / 5; const q = i % 2 ? r * k : r;
+  return `${i ? 'L' : 'M'}${(Math.cos(a) * q).toFixed(1)} ${(Math.sin(a) * q).toFixed(1)}`;
+}).join('') + 'Z';
+
+// Гирлянда горит всегда: огоньки идут по дугам, между игрушками
+const SWAGS = [[176, 116, 252, 112, 16], [134, 210, 296, 204, 30], [92, 300, 336, 296, 14], [40, 380, 388, 378, 8]];
+const garland = () => SWAGS.map(([x1, y1, x2, y2, sag], s) => {
+  const n = 4 + s * 2; const cx = (x1 + x2) / 2; const cy = (y1 + y2) / 2 + sag * 2;
+  const at = (t) => [(1 - t) ** 2 * x1 + 2 * t * (1 - t) * cx + t * t * x2, (1 - t) ** 2 * y1 + 2 * t * (1 - t) * cy + t * t * y2];
+  return `<path d="M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}" fill="none" stroke="#F2C46B" stroke-width="1.6" stroke-opacity=".5"/>${Array.from({ length: n + 1 }, (_, i) => {
+    const [x, y] = at(i / n).map((v) => v.toFixed(1)); const c = LIGHTS[(i + s) % 5];
+    return `<g class="bx-spark" style="animation-delay:${((i * 7 + s * 3) % 10) * 0.23}s"><circle cx="${x}" cy="${y}" r="7" fill="${c}" opacity=".28"/><circle cx="${x}" cy="${y}" r="2.8" fill="${c}"/></g>`;
+  }).join('')}`;
 }).join('');
 
-function toy([x, y, r], i, count) {
-  const on = i < count; const color = COLORS[i % 5];
-  return `<g transform="translate(${x} ${y})"><circle r="${r}" fill="#24446A" stroke="#4B6C96" stroke-width="1.2"/>
-    <g class="bx-lit${on ? ' is-on' : ''}${i === count - 1 ? ' is-new' : ''}" style="--i:${i}"><circle r="${r * 2.3}" fill="${color}" opacity=".26"/><circle r="${r}" fill="${color}"/><ellipse cx="${-r * 0.32}" cy="${-r * 0.36}" rx="${r * 0.3}" ry="${r * 0.22}" fill="#fff" opacity=".85"/></g>
-    <path d="M-2.4 ${-r - 3}h4.8v4h-4.8z" fill="#F2C46B"/></g>`;
+const HEART = 'M0 12C-15 1-17-7-14-12c4-6 11-5 14 1 3-6 10-7 14-1 3 5 1 13-14 24z';
+const ball = (fill, edge) => `<circle r="13.5" fill="${fill}" stroke="${edge}" stroke-width="1.5"/>`;
+const shine = '<ellipse cx="-5" cy="-6" rx="4" ry="2.6" transform="rotate(-35 -5 -6)" fill="#fff" opacity=".8"/>';
+const TOYS = {
+  heart: `<path d="${HEART}" fill="#F0386B" stroke="#FFB3C6" stroke-width="1.5"/><ellipse cx="-7" cy="-7" rx="3.5" ry="2.4" transform="rotate(-35 -7 -7)" fill="#fff" opacity=".85"/>`,
+  snow: `${ball('#5AA8F2', '#D6ECFF')}<g stroke="#fff" stroke-width="2" stroke-linecap="round">${[0, 60, 120].map((a) => `<path transform="rotate(${a})" d="M0-9V9M-3-7L0-4.5 3-7M-3 7L0 4.5 3 7"/>`).join('')}</g>`,
+  star: `<path d="${starPath(16.5, 0.52)}" fill="#FFD84D" stroke="#FFF3B8" stroke-width="1.8" stroke-linejoin="round"/><ellipse cx="-4" cy="-4" rx="2.6" ry="1.8" fill="#fff" opacity=".9"/>`,
+  tree: `${ball('#C9285A', '#FFC2D2')}<path d="M0-9.500L7-1H3.500L8.5 6H-8.500L-3.5-1H-7Z" fill="#E9FFF4"/><path d="M-1.5 6h3v3h-3z" fill="#E9FFF4"/>`,
+  mandarin: `${ball('#FF8F2B', '#FFD0A0')}<path d="M0-10q7-7 12-2-5 5-12 2z" fill="#5CC97B"/><g fill="#D96A10"><circle cx="4" cy="3" r="1"/><circle cx="-2" cy="7" r="1"/><circle cx="-6" cy="2" r="1"/></g>${shine}`,
+  clover: `${ball('#FFF7E3', '#F2C46B')}<g fill="#2FA35F">${[0, 90, 180, 270].map((a) => `<path transform="rotate(${a})" d="M0 0C-7-2-6-9-2.5-8.5-1-8.3 0-7 0-7s1-1.3 2.5-1.500C6-9 7-2 0 0z"/>`).join('')}</g>`,
+};
+const toyArt = (seal) => TOYS[seal] || TOYS.heart;
+/** Одна игрушка отдельной картинкой: кнопки выбора */
+export const toySvg = (seal) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-19 -20 38 38" width="38" height="38">${toyArt(seal)}</svg>`;
+
+/** Письма → игрушки: у каждой своя ветка, кому не хватило — подарки под ёлкой */
+export function placeToys(list) {
+  const taken = new Set(); const toys = []; const rest = [];
+  list.forEach((l) => { if (SPOTS[l.spot] && !taken.has(l.spot)) { taken.add(l.spot); toys.push(l); } else rest.push(l); });
+  return { toys, gifts: rest.length, taken };
 }
 
-const snowman = () => `<g transform="translate(352 252)">
-  <ellipse cy="31" rx="38" ry="7" fill="#070B20" opacity=".4"/>
-  <g stroke="#6B4630" stroke-width="3.4" stroke-linecap="round" fill="none"><path d="M-20-12l-15-9M-31-19l-2-8"/><g class="bx-wave"><path d="M20-14l16-17M31-26l-1-9M33-28l9-1"/></g></g>
+const toy = ({ seal, spot }, isNew) => `<g transform="translate(${SPOTS[spot].join(' ')})"><path d="M0-22V-12" stroke="#F2C46B" stroke-width="1.6"/><g class="bx-toy${isNew ? ' is-new' : ''}" style="--i:${spot}"><circle class="bx-halo" r="27" fill="url(#bxAura)"/>${toyArt(seal)}</g></g>`;
+
+const GIFTS = [['#8E2A5B', '#FFE7A8', 46, 462, 1], ['#2F6FB8', '#FFF3EC', 24, 474, 0.72], ['#2C8F6B', '#FF8DAD', 68, 476, 0.66]];
+const giftsSvg = (n) => GIFTS.slice(0, n).map(([a, b, x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-24-14h48v32h-48z" fill="${a}"/><path d="M-27-22h54v10h-54z" fill="${a}"/><path d="M-27-13h54" stroke="#0004" stroke-width="2"/><path d="M-4-22h8v40h-8z" fill="${b}"/><path d="M0-22c-16-2-16-16-6-14 5 1 6 14 6 14s1-13 6-14c10-2 10 12-6 14z" fill="none" stroke="${b}" stroke-width="4"/></g>`).join('')
+  + (n > 3 ? `<text x="46" y="438" text-anchor="middle" font-family="Onest,Manrope,sans-serif" font-weight="700" font-size="15" fill="#FFE7A8">+${n}</text>` : '');
+
+const snowman = () => `<g transform="translate(384 450)">
+  <ellipse cy="31" rx="36" ry="7" fill="#070B20" opacity=".4"/>
+  <g stroke="#6B4630" stroke-width="3.4" stroke-linecap="round" fill="none"><path d="M-20-12l-13-8M-29-18l-2-8"/><g class="bx-wave"><path d="M20-14l14-17M29-26l-1-9M31-28l8-1"/></g></g>
   <circle cy="7" r="26" fill="#EEF3FF"/><path d="M-22 21a26 26 0 0 0 44 0q-22 10-44 0z" fill="#C3CFEE"/>
   <circle cy="-29" r="19" fill="#fff"/><path d="M-16-18a19 19 0 0 0 32 0q-16 7-32 0z" fill="#D5DEF6"/>
   <path d="M-19-17q19 9 38 0l2 7q-21 10-42 0z" fill="#E33E6D"/><path d="M8-9l11 20-9 3-9-20z" fill="#C42A58"/>
@@ -38,21 +74,22 @@ const snowman = () => `<g transform="translate(352 252)">
   <circle cx="-11" cy="-27" r="3" fill="#FFB9CB" opacity=".8"/><circle cy="4" r="2.3" fill="#1B2350"/><circle cy="14" r="2.3" fill="#1B2350"/>
   <path d="M-15-43q15 6 30 0l-3-21q-12-4-24 0z" fill="#2A3478"/><path d="M-22-44q22 9 44 0" fill="none" stroke="#2A3478" stroke-width="6" stroke-linecap="round"/><path d="M-14-49q14 5 28 0" fill="none" stroke="#F2C46B" stroke-width="4"/></g>`;
 
-/** full — вся ёлка горит (после полуночи) */
-export function treeSvg(letters = 0, { full = false } = {}) {
-  const count = full ? SPOTS.length : Math.max(0, Math.min(SPOTS.length, Number(letters) || 0));
-  const light = Math.min(1, count / STAR_AT);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-34 -194 428 494" width="428" height="494">
-  <defs>
-    <linearGradient id="bxTree" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2FA57C"/><stop offset="1" stop-color="#0F5A4C"/></linearGradient>
-    <linearGradient id="bxTreeDim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#29567A"/><stop offset="1" stop-color="#17355A"/></linearGradient>
-    <radialGradient id="bxAura"><stop offset="0" stop-color="#FFE7A8" stop-opacity=".5"/><stop offset="1" stop-color="#F2C46B" stop-opacity="0"/></radialGradient>
-  </defs>
-  <ellipse class="bx-aura" cx="180" cy="0" rx="210" ry="196" fill="url(#bxAura)" opacity="${light.toFixed(2)}"/>
-  ${TIERS.map((x) => { const d = tier(x); return `<path d="${d}" fill="url(#bxTreeDim)"/><path class="bx-green" d="${d}" fill="url(#bxTree)" opacity="${(0.25 + light * 0.75).toFixed(2)}"/><path d="${d}" fill="none" stroke="#0A2A3A" stroke-opacity=".35" stroke-width="2"/>`; }).join('')}
-  <g fill="none" stroke="#F2C46B" stroke-width="2" stroke-opacity=".55" stroke-linecap="round"><path d="M147-60q34 20 68-3M104 8q74 44 154-6M54 74q30 22 40 20M306 72q-28 22-38 20"/></g>
-  ${SPOTS.map((s, i) => toy(s, i, count)).join('')}
-  <g transform="translate(180 -158)"><path d="${star(21)}" fill="#24446A" stroke="#4B6C96" stroke-width="2" stroke-linejoin="round"/>
-    <g class="bx-lit bx-star${count >= STAR_AT ? ' is-on' : ''}${count === STAR_AT && !full ? ' is-new' : ''}" style="--i:0"><circle r="34" fill="url(#bxAura)"/><path d="${star(22)}" fill="#FFE27A" stroke="#F2A93B" stroke-width="2.5" stroke-linejoin="round"/></g></g>
-  ${snowman()}</svg>`;
+/**
+ * letters — [{ seal, spot }]; star — горит ли звезда; locked — замок на шкатулке;
+ * fresh — ветка только что повешенной игрушки; count — сколько писем внутри.
+ */
+export function treeSvg(letters = [], { count = letters.length, star = count >= STAR_AT, locked = true, fresh = null } = {}) {
+  const { toys, gifts } = placeToys(letters);
+  // шкатулку вкладываем вложенным svg: рисунок и id у неё свои
+  const chest = chestSvg(count, { locked }).replace(/^<svg [^>]*>/, '<svg class="bx-box" x="82" y="278" width="264" height="220" viewBox="0 0 360 300">');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 428 500" width="428" height="500">
+  <defs><linearGradient id="bxTree" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2FA57C"/><stop offset="1" stop-color="#0F5A4C"/></linearGradient>
+    <radialGradient id="bxAura"><stop offset="0" stop-color="#FFE7A8" stop-opacity=".5"/><stop offset="1" stop-color="#F2C46B" stop-opacity="0"/></radialGradient></defs>
+  <ellipse class="bx-aura" cx="214" cy="210" rx="214" ry="210" fill="url(#bxAura)" opacity=".8"/>
+  ${TIERS.map((x) => { const d = tier(x); return `<path d="${d}" fill="url(#bxTree)"/><path d="${d}" fill="none" stroke="#0A2A3A" stroke-opacity=".35" stroke-width="2"/>`; }).join('')}
+  ${garland()}
+  <g transform="translate(214 34)"><path d="${starPath(21)}" fill="#3B6A78" stroke="#7FA9AE" stroke-width="2" stroke-linejoin="round"/>
+    <g class="bx-star${star ? ' is-on' : ''}" opacity="${star ? 1 : 0}"><circle r="34" fill="url(#bxAura)"/><path d="${starPath(23)}" fill="#FFE27A" stroke="#F2A93B" stroke-width="2.5" stroke-linejoin="round"/></g></g>
+  ${toys.map((l) => toy(l, fresh !== null && l.spot === fresh)).join('')}
+  ${chest}${giftsSvg(gifts)}${snowman()}</svg>`;
 }
