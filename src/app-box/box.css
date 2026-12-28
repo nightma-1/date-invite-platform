@@ -181,3 +181,5 @@
 .bx-auth input{background:#fff!important;color:#2D1926}
 .bx-order{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--ink)!important}.bx-order button{margin-left:auto;min-height:44px;border:0;background:none;color:var(--gold);font:600 14.5px Onest,sans-serif;cursor:pointer}
 .bx-list-plain{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:8px}.bx-list-plain li{display:flex;gap:10px;font-weight:600}.bx-list-plain li::before{content:'✓';color:var(--gold)}
+
+.bx-tgcard{border-color:#5BB8EC88}.bx .bx-btn-tg{background:#1773A8;color:#fff;box-shadow:none}

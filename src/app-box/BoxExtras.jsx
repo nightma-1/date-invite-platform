@@ -82,7 +82,7 @@ export function MyBoxes({ slug, t, lang }) {
     <section className="bx-more">
       {list.length > 0 && <><h2>{t.myBoxes}</h2><ul>{list.map((b) => <li key={b.slug}><Link to={`/b/${b.slug}`}><b>{b.group ? `${b.name} · ${b.group.name}` : b.name}</b><span>{boxDate(b.open_at, lang)}</span></Link></li>)}</ul></>}
       <h2>{t.newFor}</h2>
-      <div className="bx-tabs">{['ny', 'bday', 'group'].filter((k) => k !== 'ny' || isBoxSeason()).map((k) => <Link key={k} to={`/box?kind=${k}`}>{t.kinds[k]}</Link>)}</div>
+      <div className="bx-tabs">{['ny', 'bday', 'group'].filter((k) => k !== 'ny' || (isBoxSeason() && !t.ny)).map((k) => <Link key={k} to={`/box?kind=${k}&new=1`}>{t.kinds[k]}</Link>)}</div>
     </section>
   );
 }
