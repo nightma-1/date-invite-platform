@@ -3,6 +3,7 @@
  * Все письма одним PDF: обложка и по странице на письмо. Страницы рисуем на
  * canvas и кладём в файл картинками — так кириллица и эмодзи выглядят как на сайте.
  */
+import { ownEmoji } from '../lib/boxFeelings.js';
 import { chestSvg } from './boxArt.js';
 
 const W = 1240; const H = 1754;
@@ -67,7 +68,7 @@ export async function lettersPdf({ title, date, items, seals, voiceNote, loadMed
   pages.push(await jpeg(cover));
   for (const l of items) {
     const [c, p] = sheet(); let y = 210;
-    p.textAlign = 'center'; p.font = '84px serif'; p.fillText(seals[l.seal] || '💌', W / 2, y); y += 100;
+    p.textAlign = 'center'; p.font = '84px serif'; p.fillText(ownEmoji(l.seal) || seals[l.seal] || '💌', W / 2, y); y += 100;
     if (l.photo && loadMedia) {
       const media = await loadMedia(l.id);
       if (media?.photo) { const img = await loadImage(media.photo); const k = Math.min(940 / img.width, 640 / img.height); p.drawImage(img, (W - img.width * k) / 2, y - 30, img.width * k, img.height * k); y += img.height * k + 50; }

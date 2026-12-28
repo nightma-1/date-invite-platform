@@ -5,6 +5,7 @@
  * t.me/sentiuz_bot?start=box-<slug>-<ключ> и уведомления хозяину.
  */
 
+import { mood } from '../../src/lib/boxFeelings.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { safeEqual } from './telegramLink.js';
 import { boxTexts, boxDate } from '../../src/app-box/boxTexts.js';
@@ -82,11 +83,13 @@ export async function deleteBox(admin, { slug, key } = {}) {
   return { status: 200 };
 }
 
-export function boxMessage(kind, box) {
+export function boxMessage(kind, box, feeling = null) {
   const uz = box.lang === 'uz';
   const n = box.letters;
   const ny = (box.kind || 'ny') === 'ny';
   const day = ny ? (uz ? '1-yanvar' : '1 января') : boxDate(box.open_at, box.lang);
+  const m = mood(feeling, box.lang);
+  const says = m ? `\n${m.icon} <b>${esc(m.says)}</b>.\n` : '';
   const button = {
     text: kind === 'opened' ? (uz ? '💌 Xatlarni o‘qish' : '💌 Читать письма') : (uz ? '🎁 Qutichamni ochish' : '🎁 Моя шкатулка'),
     url: `${origin()}/b/${box.slug}?k=${box.owner_key}`,
@@ -96,10 +99,10 @@ export function boxMessage(kind, box) {
       ? `✅ <b>${esc(box.name)}</b>, qutichangiz saqlandi.${n ? ` Ichida allaqachon <b>${n}</b> ta xat bor.` : ''}\n\nYangi xatlar haqida aytaman va ${day} soat 00:00 da ularni ochishga chaqiraman.`
       : `✅ <b>${esc(box.name)}</b>, шкатулка сохранена.${n ? ` Писем внутри уже: <b>${n}</b>.` : ''}\n\nСкажу о новых письмах и позову открыть их ${day} в 00:00.`,
     letter: ny ? (uz
-      ? `🎄 Archangizda yangi o‘yinchoq! Qutichadagi xatlar: <b>${n}</b>.\nKim osganini toping, javobi yarim tunda.`
-      : `🎄 На твоей ёлке новая игрушка! Писем в шкатулке: <b>${n}</b>.\nУгадай, кто её повесил. Ответ узнаешь в полночь.`) : uz
-      ? `💌 Qutichangizga yangi xat tushdi. Ichida: <b>${n}</b>.\nKim yozgani yarim tunda ma’lum bo‘ladi.`
-      : `💌 В твоей шкатулке новое письмо. Всего внутри: <b>${n}</b>.\nКто написал, узнаешь в полночь.`,
+      ? `🎄 Archangizda yangi o‘yinchoq!${says} Qutichadagi xatlar: <b>${n}</b>.\nKim osganini toping, javobi yarim tunda.`
+      : `🎄 На твоей ёлке новая игрушка!${says} Писем в шкатулке: <b>${n}</b>.\nУгадай, кто её повесил. Ответ узнаешь в полночь.`) : uz
+      ? `💌 Qutichangizga yangi xat tushdi.${says} Ichida: <b>${n}</b>.\nKim yozgani yarim tunda ma’lum bo‘ladi.`
+      : `💌 В твоей шкатулке новое письмо.${says} Всего внутри: <b>${n}</b>.\nКто написал, узнаешь в полночь.`,
     opened: uz
       ? `${ny ? '🎆' : '🎉'} <b>${esc(box.name)}</b>, ${ny ? 'Yangi yil muborak!' : box.kind === 'bday' ? 'tug‘ilgan kuningiz bilan!' : 'xatlaringizni o‘qish vaqti keldi!'}\n\nQutichangiz ochildi. Ichida xatlar: <b>${n}</b>.${ny && n ? '\nArchadagi o‘yinchoqlarni aylantiring va kimdan ekanini bilib oling.' : ''}`
       : `${ny ? '🎆' : '🎉'} <b>${esc(box.name)}</b>, ${ny ? 'с Новым годом!' : box.kind === 'bday' ? 'с днём рождения!' : 'пора читать письма!'}\n\nТвоя шкатулка открылась. Писем внутри: <b>${n}</b>.${ny && n ? '\nПереверни игрушки на ёлке и узнаешь, от кого они.' : ''}`,
@@ -120,7 +123,9 @@ export async function linkBox(admin, { slug, key }, chatId) {
 export async function boxNotification(admin, { slug, kind, letter } = {}) {
   if (kind === 'reply') return replyNotification(admin, letter);
   const { data: box } = await admin.from('ny_boxes').select(FIELDS).eq('slug', String(slug || '')).maybeSingle();
-  const message = box?.chat_id ? boxMessage(kind, box) : null;
+  // чувство к последнему письму: «Кто-то по тебе скучает»
+  const { data: last } = box?.chat_id && kind === 'letter' ? await admin.from('ny_letters').select('mood').eq('box_slug', box.slug).is('hidden_at', null).order('id', { ascending: false }).limit(1).maybeSingle() : {};
+  const message = box?.chat_id ? boxMessage(kind, box, last?.mood) : null;
   return message ? { chatId: box.chat_id, ...message } : null;
 }
 

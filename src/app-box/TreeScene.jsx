@@ -10,8 +10,8 @@ const at = (spot) => ({ left: `${(SPOTS[spot][0] / SCENE[0]) * 100}%`, top: `${(
 
 export default function TreeScene({ letters, locked = true, star, fresh = null, drop, dropKey, pick, onPick, onOpen, known, tags, t, className = '' }) {
   // список приходит заново при каждом обновлении — перерисовываем, только если он правда другой
-  const key = JSON.stringify(letters.map((l) => [l.seal, l.spot ?? null]));
-  const html = useMemo(() => treeSvg(JSON.parse(key).map(([seal, spot]) => ({ seal, spot })), { locked, star, fresh }), [key, locked, star, fresh]);
+  const key = JSON.stringify(letters.map((l) => [l.seal, l.spot ?? null, Boolean(l.gift || l.photo || l.voice)]));
+  const html = useMemo(() => treeSvg(JSON.parse(key).map(([seal, spot, gift]) => ({ seal, spot, gift })), { locked, star, fresh }), [key, locked, star, fresh]);
   const { toys, taken } = placeToys(letters);
   return (
     <div className={`bx-chest has-tree ${drop ? 'is-hello' : ''} ${className}`}>

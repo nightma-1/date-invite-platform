@@ -18,6 +18,7 @@ import { SHOP_TEXTS } from './shopTexts.js';
 import { isNewYearSeason } from '../lib/newyearSeason.js';
 import { boxStats, isRightGuess, LEVELS, levelOf, lettersToNext } from '../lib/boxLevels.js';
 import { demoBox } from './boxDemo.js';
+import { EMOJI_IDEAS, MOODS, mood, ownEmoji, pickEmoji } from '../lib/boxFeelings.js';
 import { DeleteBox } from './DeleteBox.jsx';
 import { chestSvg, storyBlob } from './boxArt.js';
 import { placeToys, SPOTS, toySvg } from './treeArt.js';
@@ -54,7 +55,8 @@ export function Page({ lang, setLang, back, group, home = true, party, theme, ch
   );
 }
 
-const SAMPLE_TOYS = [['heart', 0], ['mandarin', 2], ['snow', 3], ['star', 7], ['clover', 6], ['tree', 11]].map(([seal, spot]) => ({ seal, spot }));
+const sealIcon = (t, seal) => ownEmoji(seal) || t.seals[seal] || '💌';
+const SAMPLE_TOYS = [['heart', 0], ['mandarin', 2], ['snow', 3], ['star', 7], ['own:🐱', 6], ['tree', 11]].map(([seal, spot]) => ({ seal, spot, gift: spot === 7 }));
 
 /** letters — новогодняя шкатулка: вместо простого сундука ёлка с игрушками */
 export function Chest({ count, locked = true, drop, dropKey, letters, className = '', ...tree }) {
@@ -140,7 +142,7 @@ function StoryDialog({ letters, slug, boxKey, name, t, lang, count, opened, stat
   const [chat, setChat] = useState('');
   const guess = stats ? `${stats.right}-${stats.tried}-${stats.words}` : '';
   const guessNote = stats ? t.storyGuess(stats) : '';
-  const toysKey = letters ? JSON.stringify(letters.map((l) => ({ seal: l.seal, spot: l.spot }))) : '';
+  const toysKey = letters ? JSON.stringify(letters.map((l) => ({ seal: l.seal, spot: l.spot, gift: Boolean(l.gift || l.photo || l.voice) }))) : '';
   const remote = storyImageUrl(slug, lang, count, opened, guess);
   useEffect(() => { ref.current?.showModal(); }, []);
   useEffect(() => { setLinkOk(copied); }, [copied]);
@@ -344,16 +346,23 @@ function CreatePage({ params }) {
 // письмо без слов: в тексте только значок
 const isMark = (body) => body === '🎤' || body === '📷';
 
-function LetterDialog({ item, t, onClose, onHide, onReply, loadMedia }) {
+/** Чувство автора: «🥺 скучаю» */
+function Mood({ value, lang }) {
+  const m = mood(value, lang);
+  return m && <p className="bx-mood"><span aria-hidden="true">{m.icon}</span> {m.label}</p>;
+}
+
+function LetterDialog({ item, t, lang, onClose, onHide, onReply, loadMedia }) {
   const [ask, setAsk] = useState(null);
   const ref = useRef(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
     <dialog ref={ref} className="bx-letter" onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}>
       <div tabIndex={-1}>
-        <span className="bx-wax" aria-hidden="true">{t.seals[item.seal]}</span>
+        <span className="bx-wax" aria-hidden="true">{sealIcon(t, item.seal)}</span>
         {!isMark(item.body) && <p className="bx-body">{item.body}</p>}
         {(item.photo || item.voice) && loadMedia && <LetterMedia load={loadMedia} t={t} />}
+        {item.mood && <Mood value={item.mood} lang={lang} />}
         <p className="bx-author">{item.author}</p>
         {item.reply ? <p className="bx-myreply"><b>{t.replyDone}</b>{item.reply}</p> : item.can_reply && <ReplyForm t={t} onSend={(text) => onReply(item.id, text)} />}
         {ask ? (
@@ -371,8 +380,16 @@ function LetterDialog({ item, t, onClose, onHide, onReply, loadMedia }) {
 }
 
 /** После полуночи: игрушка переворачивается, на обороте — от кого она */
-function ToyDialog({ item, t, onRead, onClose }) {
+function ToyDialog({ item, t, lang, loadMedia, onRead, onClose }) {
   const ref = useRef(null);
+  const [gift, setGift] = useState(null);
+  const loader = useRef(loadMedia);
+  const hasGift = item.photo || item.voice;
+  useEffect(() => {
+    let live = true;
+    if (hasGift && loader.current) loader.current().then((m) => { if (live) setGift(m); }).catch((e) => console.error('box: gift failed', e));
+    return () => { live = false; };
+  }, [hasGift]);
   useEffect(() => {
     ref.current?.showModal();
     const id = setTimeout(() => haptic('success'), calm() ? 0 : 900);
@@ -383,9 +400,11 @@ function ToyDialog({ item, t, onRead, onClose }) {
       <div>
         <div className="bx-flipper" aria-hidden="true">
           <span className="bx-flip-front" dangerouslySetInnerHTML={{ __html: toySvg(item.seal) }} />
-          <span className="bx-flip-back"><small>{t.toyFrom}</small><b style={{ fontSize: item.author.length > 9 ? 22 : 32 }}>{item.author}</b></span>
+          <span className={`bx-flip-back${gift?.photo ? ' has-photo' : ''}`} style={gift?.photo ? { backgroundImage: `linear-gradient(#0000 45%, #2A0F20d9 82%), url("${gift.photo}")` } : undefined}><small>{t.toyFrom}</small><b style={{ fontSize: item.author.length > 9 ? 22 : 32 }}>{item.author}</b></span>
         </div>
         <div className="bx-flip-after">
+          {item.mood && <Mood value={item.mood} lang={lang} />}
+          {gift?.voice && <audio controls src={gift.voice} aria-label={t.voice} />}
           {item.guess && <p>{isRightGuess(item.guess, item.author) ? `✓ ${t.right}` : t.wrong(item.guess)}</p>}
           <button type="button" className="bx-btn" onClick={onRead}>{t.readLetter}</button>
           <button type="button" className="bx-link" onClick={() => ref.current.close()}>{t.close}</button>
@@ -411,7 +430,7 @@ function Growth({ count, t }) {
 }
 
 /** Подсказки об авторе и догадка хозяина. Имя и текст сюда до полуночи не приходят. */
-function GuessDialog({ item, t, onSave, onClose }) {
+function GuessDialog({ item, t, lang, onSave, onClose }) {
   const ref = useRef(null);
   const [value, setValue] = useState(item.guess || '');
   const [state, setState] = useState('');
@@ -425,7 +444,8 @@ function GuessDialog({ item, t, onSave, onClose }) {
   return (
     <dialog ref={ref} className="bx-letter bx-guess" aria-labelledby="bx-guess-h" onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current.close(); }}>
       <div tabIndex={-1}>
-        <span className="bx-wax bx-shake" aria-hidden="true">{t.seals[item.seal]}</span>
+        <span className="bx-wax bx-shake" aria-hidden="true">{sealIcon(t, item.seal)}</span>
+        {item.mood && <p className="bx-says">{mood(item.mood, lang)?.says}</p>}
         <ul>{clues.map((c) => <li key={c}>{c}</li>)}</ul>
         {state === 'saved' ? <p className="bx-saved" role="status"><b>{value}</b>{t.guessSaved}</p> : (
           <form onSubmit={(e) => { e.preventDefault(); if (value.trim()) save(value.trim()); }}>
@@ -511,10 +531,10 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
   useEffect(() => {
     if (box.opened || flying || !fresh.length) return;
     const before = levelOf(total - fresh.length); const now = levelOf(total);
-    setToast(now > before ? t.grown[now - 1] : t.arrived(fresh.length));
+    setToast(now > before ? t.grown[now - 1] : (fresh.length === 1 && mood(fresh[0].mood, lang)?.says) || t.arrived(fresh.length));
     if (now > before) { setParty((n) => n + 1); haptic('success'); track('box_level', { level: now }); }
     saveSeen(slug, { id: lastId }); setSeenId(lastId); setFlown(0);
-  }, [box.opened, flying, fresh.length, total, lastId, slug, t]);
+  }, [box.opened, flying, fresh.length, total, lastId, slug, t, lang]);
 
   async function saveGuess(id, text) {
     if (!demo && !(await guessAuthor(slug, boxKey, id, text))) throw new Error('closed');
@@ -552,7 +572,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
         <ul className="bx-list bx-open">
           {box.items.map((l, i) => (
             <li key={l.id} style={{ animationDelay: `${Math.min(i, 12) * 0.06}s` }}><button type="button" className={read.has(l.id) ? 'is-read' : ''} onClick={() => { openLetter(l.id); }}>
-              <span aria-hidden="true">{t.seals[l.seal]}</span><b>{known(l) ? l.author : t.whoIs}</b>
+              <span aria-hidden="true">{sealIcon(t, l.seal)}</span><b>{known(l) ? l.author : t.whoIs}</b>
               {known(l) && l.guess && (isRightGuess(l.guess, l.author) ? <em className="is-right">✓ {t.right}</em> : <em>{t.wrong(l.guess)}</em>)}
               {known(l) && <q>{l.photo && '📷 '}{l.voice && '🎤 '}{!isMark(l.body) && l.body}</q>}<i>{!known(l) ? t.turnIt : read.has(l.id) ? t.reread : t.readIt}</i></button></li>
           ))}
@@ -562,12 +582,13 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
         {total > 0 && <Bridge t={t} place="owner" />}
         {t.ny && isNewYearSeason() && <Link className="bx-btn2" to="/builder/occasion?scn=newyear">{t.greet}</Link>}
         {!demo && <><MyBoxes slug={slug} t={t} lang={lang} kind={box.group || box.host ? null : box.kind} /><DeleteBox slug={slug} boxKey={boxKey} box={box} t={t} lang={lang} /></>}
-        {flipped && <ToyDialog key={`flip${flip}`} item={flipped} t={t} onRead={() => readLetter(flip)} onClose={() => setFlip(null)} />}
-        {item && <LetterDialog key={item.id} item={item} t={t} loadMedia={demo ? null : () => letterMedia(slug, boxKey, item.id)} onReply={saveReply} onClose={() => setReading(null)} onHide={async (id, report) => { if (!demo) await hideLetter(slug, boxKey, id, report).catch(() => null); setReading(null); reload(); }} />}
+        {flipped && <ToyDialog key={`flip${flip}`} item={flipped} t={t} lang={lang} loadMedia={demo ? null : () => letterMedia(slug, boxKey, flip)} onRead={() => readLetter(flip)} onClose={() => setFlip(null)} />}
+        {item && <LetterDialog key={item.id} item={item} t={t} lang={lang} loadMedia={demo ? null : () => letterMedia(slug, boxKey, item.id)} onReply={saveReply} onClose={() => setReading(null)} onHide={async (id, report) => { if (!demo) await hideLetter(slug, boxKey, id, report).catch(() => null); setReading(null); reload(); }} />}
       </>
     );
   }
   const guessed = box.items.filter((l) => l.guess).length;
+  const feelings = box.items.slice(0, count).filter((l) => mood(l.mood, lang)).slice(-3).reverse();
   return (
     <>
       {party > 0 && <Fireworks key={party} />}
@@ -575,7 +596,8 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
       {box.host && <p className="bx-sub">{SHOP_TEXTS[lang].ownerSub(box.host)}</p>}
       <p className="bx-sub" aria-live="polite">{count ? t.ownerCount(count) : t.ownerEmpty}</p>
       {toast && !flying && <p className="bx-toast" role="status" key={toast}>{toast}</p>}
-      <Chest count={count} drop={flying ? t.seals[fresh[flown]?.seal] : null} dropKey={flown} letters={t.ny ? box.items.slice(0, count) : undefined} fresh={hung} onOpen={setReading} tags={(l) => l.guess && `${l.guess}?`} t={t} />
+      <Chest count={count} drop={flying ? fresh[flown] && sealIcon(t, fresh[flown].seal) : null} dropKey={flown} letters={t.ny ? box.items.slice(0, count) : undefined} fresh={hung} onOpen={setReading} tags={(l) => l.guess && `${l.guess}?`} t={t} />
+      {feelings.length > 0 && <ul className="bx-feel" aria-label={t.feelTitle}>{feelings.map((l) => <li key={l.id}><button type="button" onClick={() => setReading(l.id)}><span aria-hidden="true">{mood(l.mood, lang).icon}</span>{mood(l.mood, lang).says}</button></li>)}</ul>}
       <Growth count={count} t={t} />
       <Countdown openAt={Date.parse(box.open_at)} offset={offset} t={t} onDone={() => { [600, 2500, 6000].forEach((ms) => setTimeout(reload, ms + Math.random() * 400)); }} />
       {/* Сайт сам написать человеку не может: без бота он не узнает о письмах. Поэтому это первым, до «Поделиться» */}
@@ -592,7 +614,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
           <p className="bx-hintp">{t.guessHow} {Date.parse(box.open_at) - Date.now() - offset > 864e5 && t.guessNew}</p>
           <ul className="bx-list bx-sealed">{box.items.map((l) => (
             <li key={l.id}><button type="button" onClick={() => setReading(l.id)}>
-              <span aria-hidden="true">{t.seals[l.seal]}</span><b>{l.guess ? `${l.guess}?` : `${l.initial}…`}</b></button></li>))}</ul>
+              <span aria-hidden="true">{sealIcon(t, l.seal)}</span><b>{l.guess ? `${l.guess}?` : `${l.initial}…`}</b></button></li>))}</ul>
           <p className="bx-small">{guessed > 0 && `${t.guessCount(guessed, total)}. `}{t.hintsNote}</p>
         </section>
       )}
@@ -600,7 +622,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
       {!demo && box.telegram && <p className="bx-small">{t.tgOn}</p>}
       {!demo && box.telegram && !isDeviceLinked() && <JoinCard t={t} />}
       {demo ? <Link className="bx-link" to="/box?new=1">{t.makeOwn}</Link> : <><MyBoxes slug={slug} t={t} lang={lang} kind={box.group || box.host ? null : box.kind} /><DeleteBox slug={slug} boxKey={boxKey} box={box} t={t} lang={lang} /></>}
-      {item && <GuessDialog key={item.id} item={item} t={t} onSave={saveGuess} onClose={() => setReading(null)} />}
+      {item && <GuessDialog key={item.id} item={item} t={t} lang={lang} onSave={saveGuess} onClose={() => setReading(null)} />}
     </>
   );
 }
@@ -619,6 +641,42 @@ function DemoPage() {
   return <Page lang={lang} setLang={setLang}><OwnerView demo slug="primer00" box={box} reload={reload} t={t} lang={lang} /></Page>;
 }
 
+/** Чувство к письму: одно из готовых или своё слово. Можно не выбирать */
+function FeelPicker({ value, onChange, t, lang }) {
+  const own = value?.startsWith('own:');
+  return (
+    <fieldset><legend className="bx-label">{t.feelAsk} <small>{t.optional}</small></legend>
+      <div className="bx-ideas bx-feels">
+        {MOODS.map((id) => { const m = mood(id, lang); return <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(value === id ? null : id)}><span aria-hidden="true">{m.icon}</span> {m.label}</button>; })}
+        <button type="button" aria-pressed={Boolean(own)} onClick={() => onChange(own ? null : 'own:')}>💭 {t.feelOwn}</button>
+      </div>
+      {own && <input value={value.slice(4)} onChange={(e) => onChange(`own:${e.target.value}`)} maxLength={24} placeholder={t.feelPh} aria-label={t.feelOwn} />}
+    </fieldset>
+  );
+}
+
+/** Своя игрушка: любой эмодзи в стеклянном шаре */
+function OwnToy({ value, onChange, t }) {
+  const emoji = ownEmoji(value);
+  const [open, setOpen] = useState(Boolean(emoji));
+  const [bad, setBad] = useState(false);
+  const active = open && Boolean(emoji);
+  function type(e) {
+    const next = pickEmoji(e.target.value);
+    setBad(!next && Boolean(e.target.value.trim()));
+    if (next) onChange(`own:${next}`);
+  }
+  if (!open) return <button type="button" className="bx-ownbtn" onClick={() => setOpen(true)}>＋ {t.ownToy}</button>;
+  return (
+    <div className="bx-own">
+      <div><span className={`bx-ownball${active ? ' is-on' : ''}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: toySvg(emoji ? value : 'own:✨') }} />
+        <input value={emoji} onChange={type} onFocus={(e) => e.target.select()} placeholder={t.ownPh} aria-label={t.ownToy} autoComplete="off" /></div>
+      <div className="bx-emo">{EMOJI_IDEAS.map((e) => <button key={e} type="button" aria-pressed={emoji === e} onClick={() => { setBad(false); onChange(`own:${e}`); }}>{e}</button>)}</div>
+      <p className="bx-fieldnote" role={bad ? 'alert' : undefined}>{bad ? t.ownBad : t.ownNote}</p>
+    </div>
+  );
+}
+
 function GuestView({ slug, box, t, lang }) {
   const top = useRef(null);
   const [error, setError] = useState('');
@@ -626,6 +684,7 @@ function GuestView({ slug, box, t, lang }) {
   const [body, setBody] = useState(draft?.body || '');
   const [author, setAuthor] = useState(() => draft?.author || readAuthor() || telegramFirstName());
   const [seal, setSeal] = useState(draft?.seal || 'heart');
+  const [feel, setFeel] = useState(draft?.feel || null);
   // Уже отправил и вернулся (например, из своей шкатулки) — показываем, что письмо внутри
   const [state, setState] = useState(() => (wasSent(slug) && !draft ? 'sent' : 'write'));
   const [justSent, setJustSent] = useState(0);
@@ -646,7 +705,7 @@ function GuestView({ slug, box, t, lang }) {
     const now = await getBox(slug).catch(() => null);
     if (now?.toys) { setToys(now.toys); const { taken } = placeToys(now.toys); setSpot((s) => (taken.has(s) ? free(now.toys) : s)); }
   }
-  useEffect(() => { if (state === 'write') saveDraft(slug, { body, author, seal }); }, [slug, state, body, author, seal]);
+  useEffect(() => { if (state === 'write') saveDraft(slug, { body, author, seal, feel }); }, [slug, state, body, author, seal, feel]);
   const toSent = useCallback(() => setState('sent'), []);
   const canGoBack = state === 'write' && wasSent(slug);
   useEffect(() => (canGoBack ? showBackButton(toSent) : undefined), [canGoBack, toSent]);
@@ -676,12 +735,12 @@ function GuestView({ slug, box, t, lang }) {
         if (media.photo) photo = await uploadMedia(slug, media.photo.blob, 'photo');
         if (media.voice) voice = await uploadMedia(slug, media.voice.blob, media.voice.type);
       } catch (err) { console.error('box: media upload failed', err); setError(t.mediaFail); setState('write'); return; }
-      const sent = await writeLetter(slug, { author, body, seal, photo, voice, spot: t.ny && hang ? spot : null });
+      const sent = await writeLetter(slug, { author, body, seal, photo, voice, spot: t.ny && hang ? spot : null, mood: feel === 'own:' ? null : feel });
       track('box_letter_sent', { lang, seal, length: body.length, photo: Boolean(photo), voice: Boolean(voice) });
       setMedia({ photo: null, voice: null });
       saveDraft(slug, null); saveAuthor(author); markSent(slug);
-      if (t.ny) { const put = { seal, spot: sent.spot ?? null }; setToys((list) => [...list, put]); setHung(put.spot); if (put.spot !== null) setMine((m) => [...m, put]); setHang(false); haptic('success'); }
-      setJustSent((n) => n + 1); setBody('');
+      if (t.ny) { const put = { seal, spot: sent.spot ?? null, gift: Boolean(photo || voice) }; setToys((list) => [...list, put]); setHung(put.spot); if (put.spot !== null) setMine((m) => [...m, put]); setHang(false); haptic('success'); }
+      setJustSent((n) => n + 1); setBody(''); setFeel(null);
       setState('sent');
       top.current?.scrollIntoView({ behavior: 'smooth' });
     } catch (err) { setError(t.err[err.message] || t.err.network); setState('write'); }
@@ -707,7 +766,7 @@ function GuestView({ slug, box, t, lang }) {
       <div ref={top}>
         <button type="button" className="bx-back" onClick={toWrite}>← {t.backToLetter}</button>
         <h1>{t.hangTitle}</h1><p className="bx-sub">{t.hangSub(box.name)}</p>
-        <Chest letters={[...toys, { seal, spot }]} fresh={spot} pick={spot} onPick={(i) => { setSpot(i); haptic('light'); }} t={t} />
+        <Chest letters={[...toys, { seal, spot, gift: Boolean(media.photo || media.voice) }]} fresh={spot} pick={spot} onPick={(i) => { setSpot(i); haptic('light'); }} t={t} />
         {error && <p className="bx-err" role="alert">{error}</p>}
         <button type="button" className="bx-btn" disabled={state === 'busy'} onClick={submit}>{state === 'busy' ? t.hanging : t.hangBtn}</button>
         <p className="bx-small">{t.hangNote}</p>
@@ -724,11 +783,15 @@ function GuestView({ slug, box, t, lang }) {
           <button key={label} type="button" onClick={() => { setBody((v) => (v.trim() ? `${v.trimEnd()}\n${start}` : start).slice(0, 500)); area.current?.focus(); }}>{label}</button>))}</div>
         <textarea ref={area} value={body} onChange={(e) => setBody(e.target.value)} maxLength={500} rows={6} placeholder={t.bodyPh} aria-label={t.bodyPh} />
         <span className="bx-len">{body.trim() && `${t.draftSaved} · `}{body.length}/500</span>
-        {box.kit && <MediaPicker value={media} onChange={setMedia} t={t} />}
         <label className="bx-label" htmlFor="bx-from">{t.from}</label>
         <input id="bx-from" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={30} placeholder={t.fromPh} autoComplete="given-name" />
         <fieldset><legend className="bx-label">{t.ny ? t.chooseToy : t.chooseSeal}</legend>
-          <div className="bx-seals">{Object.entries(t.seals).map(([id, e]) => <button key={id} type="button" aria-pressed={seal === id} aria-label={t.sealNames[id]} onClick={() => setSeal(id)}>{t.ny ? <span className="bx-toybtn" dangerouslySetInnerHTML={{ __html: toySvg(id) }} /> : e}</button>)}</div></fieldset>
+          <div className="bx-seals">{Object.entries(t.seals).map(([id, e]) => <button key={id} type="button" aria-pressed={seal === id} aria-label={t.sealNames[id]} onClick={() => setSeal(id)}>{t.ny ? <span className="bx-toybtn" dangerouslySetInnerHTML={{ __html: toySvg(id) }} /> : e}</button>)}</div>
+          {t.ny && <OwnToy value={seal} onChange={setSeal} t={t} />}</fieldset>
+        <FeelPicker value={feel} onChange={setFeel} t={t} lang={lang} />
+        {box.kit && (t.ny
+          ? <fieldset><legend className="bx-label">{t.giftTitle} <small>{t.optional}</small></legend><p className="bx-fieldnote">{t.giftNote}</p><MediaPicker value={media} onChange={setMedia} t={t} /></fieldset>
+          : <MediaPicker value={media} onChange={setMedia} t={t} />)}
         {error && <p className="bx-err" role="alert">{error}</p>}
         <button className="bx-btn" disabled={state === 'busy'}>{state === 'busy' ? t.sealing : t.ny && free(toys) >= 0 ? t.toTree : t.seal}</button>
         {!t.ny && <p className="bx-small">{t.cantEdit}</p>}
