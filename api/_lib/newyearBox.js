@@ -107,7 +107,7 @@ export function boxMessage(kind, box, feeling = null) {
       ? `${ny ? '🎆' : '🎉'} <b>${esc(box.name)}</b>, ${ny ? 'Yangi yil muborak!' : box.kind === 'bday' ? 'tug‘ilgan kuningiz bilan!' : 'xatlaringizni o‘qish vaqti keldi!'}\n\nQutichangiz ochildi. Ichida xatlar: <b>${n}</b>.${ny && n ? '\nArchadagi o‘yinchoqlarni aylantiring va kimdan ekanini bilib oling.' : ''}`
       : `${ny ? '🎆' : '🎉'} <b>${esc(box.name)}</b>, ${ny ? 'с Новым годом!' : box.kind === 'bday' ? 'с днём рождения!' : 'пора читать письма!'}\n\nТвоя шкатулка открылась. Писем внутри: <b>${n}</b>.${ny && n ? '\nПереверни игрушки на ёлке и узнаешь, от кого они.' : ''}`,
   }[kind];
-  return text ? { text, button } : null;
+  return text ? { text: text.replaceAll('\n ', '\n'), button } : null;
 }
 
 const FIELDS = 'slug, owner_key, name, lang, letters, chat_id, kind, open_at';
