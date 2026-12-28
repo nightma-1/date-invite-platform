@@ -49,6 +49,6 @@
 .hm-how ol{grid-template-columns:repeat(3,1fr);gap:28px}.hm-rows{grid-template-columns:1fr 1fr}}
 @media(min-width:860px){.hm-hero{display:grid;align-items:center;min-height:430px;margin-bottom:46px}.hm-hero>*{grid-area:1/1}.hm-sky{height:100%;width:54%;justify-self:end}.hm-hero-in{padding:44px 0 44px 48px;max-width:500px}.hm-hero p{font-size:18px}.hm-hero form{grid-template-columns:1fr auto}.hm .hm-ask{margin-bottom:22px}.hm main{padding:20px 20px 60px}}
 @media(hover:hover){.hm-card:not(.hm-date):hover,.hm-row:hover{transform:translateY(-3px)}.hm-row{transition:transform .2s}}
-@supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){.hm-card,.hm-how li{animation:hm-in linear both;animation-timeline:view();animation-range:entry 0% entry 45%}@keyframes hm-in{from{translate:0 40px}}}}
+@supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){.hm-how li{animation:hm-in linear both;animation-timeline:view();animation-range:entry 0% entry 45%}@keyframes hm-in{from{translate:0 40px}}}}
 .hm-hero :focus-visible{outline-color:#F2C46B}
 @media(prefers-reduced-motion:reduce){.hm-flame{animation:none}}
