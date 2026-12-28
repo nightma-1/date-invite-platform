@@ -229,7 +229,7 @@
 .bx-own{margin-top:10px;padding:12px;border-radius:18px;background:#FFE9EF}.bx-own>div:first-child{display:flex;gap:12px;align-items:center}
 .bx-own input{flex:1;min-width:0;margin:0!important;font-size:20px!important}
 .bx-ownball{flex:none;width:56px;height:56px;border-radius:50%;background:#1D5A4E;display:grid;place-items:center;border:3px solid #fff}.bx-ownball.is-on{box-shadow:0 0 0 3px #8E2A5B}.bx-ownball svg{width:46px;height:46px}
-.bx-emo{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:12px 0 8px}.bx-emo button{min-height:42px;padding:0;border:2px solid transparent;border-radius:12px;background:#fff;font-size:22px;line-height:1;cursor:pointer}.bx-emo button[aria-pressed=true]{border-color:#8E2A5B}.bx-own .bx-fieldnote{margin:0}
+.bx-own .bx-fieldnote{margin:10px 0 0}
 .bx-feel{list-style:none;margin:0 0 18px;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .bx-feel button{display:flex;gap:7px;align-items:center;min-height:42px;padding:6px 14px;border:1px solid #F2C46B66;border-radius:99px;background:#F2C46B1f;color:var(--ink);font:600 15px Onest,sans-serif;cursor:pointer;text-align:left}
 .bx-says{margin:0 0 14px;text-align:center;font-family:'Yeseva One',Georgia,serif;font-size:22px;line-height:1.25;color:#8E2A5B;overflow-wrap:anywhere}

@@ -47,7 +47,7 @@ export const BOX_TEXTS = {
     chooseToy: 'Какую игрушку повесишь на ёлку?', toTree: 'Дальше: повесить на ёлку', hangTitle: 'Выбери ветку', hangSub: (name) => `Нажми на огонёк, и игрушка окажется там. ${name} увидит её сразу.`,
     hangBtn: 'Повесить и отправить', hanging: 'Вешаем…', hangNote: 'Твоё имя будет на обороте игрушки. Оно и письмо откроются только в полночь. После отправки письмо уже не изменить.', yours: 'Твоя',
     hungTitle: 'Игрушка на ёлке!', hungSub: (name) => `${name} прочитает письмо в полночь, а пока будет гадать, кто повесил игрушку.`,
-    sealNames: { heart: 'Сердце', snow: 'Снежинка', star: 'Звезда', tree: 'Ёлочка', mandarin: 'Мандарин', clover: 'Клевер' },
+    sealNames: { heart: 'Сердце', snow: 'Снежинка', star: 'Звезда', tree: 'Ёлочка', mandarin: 'Мандарин', clover: 'Клевер', bell: 'Колокольчик', candy: 'Леденец', ginger: 'Пряничный человечек', penguin: 'Пингвин', mitten: 'Варежка', rocket: 'Ракета' },
     grown: ['Замок засветился!', 'Гирлянда зажглась!', 'Пошёл золотой снег!', 'На ёлке загорелась звезда!', 'У твоей шкатулки корона!'],
     growNext: (n, what) => `Ещё ${n} ${plural(n, 'письмо', 'письма', 'писем')}, и ${what}`, growMax: 'Это самая богатая шкатулка',
     arrived: (n) => (n === 1 ? 'Пришло новое письмо!' : `Пока тебя не было, пришло ${n} ${plural(n, 'письмо', 'письма', 'писем')}`),
@@ -128,7 +128,7 @@ export const BOX_TEXTS = {
     chooseToy: 'Archaga qaysi o‘yinchoqni osasiz?', toTree: 'Davom etish: archaga osish', hangTitle: 'Shoxni tanlang', hangSub: (name) => `Chiroqchani bosing, o‘yinchoq o‘sha yerga osiladi. ${name} uni darhol ko‘radi.`,
     hangBtn: 'Osish va yuborish', hanging: 'Osilmoqda…', hangNote: 'Ismingiz o‘yinchoqning orqasida bo‘ladi. U va xatingiz faqat yarim tunda ochiladi. Yuborilgan xatni o‘zgartirib bo‘lmaydi.', yours: 'Sizniki',
     hungTitle: 'O‘yinchoq archada!', hungSub: (name) => `${name} xatni yarim tunda o‘qiydi, ungacha o‘yinchoqni kim osganini topishga urinadi.`,
-    sealNames: { heart: 'Yurak', snow: 'Qor parchasi', star: 'Yulduz', tree: 'Archa', mandarin: 'Mandarin', clover: 'Sebarga' },
+    sealNames: { heart: 'Yurak', snow: 'Qor parchasi', star: 'Yulduz', tree: 'Archa', mandarin: 'Mandarin', clover: 'Sebarga', bell: 'Qo‘ng‘iroqcha', candy: 'Konfet', ginger: 'Zanjabilli odamcha', penguin: 'Pingvin', mitten: 'Qo‘lqop', rocket: 'Raketa' },
     grown: ['Qulf yorishdi!', 'Girlyanda yondi!', 'Oltin qor yog‘di!', 'Archada yulduz yondi!', 'Qutichangizda toj bor!'],
     growNext: (n, what) => `Yana ${n} ta xat — va ${what}`, growMax: 'Bu eng boy quticha',
     arrived: (n) => (n === 1 ? 'Yangi xat keldi!' : `Siz yo‘qligingizda ${n} ta xat keldi`),
@@ -183,6 +183,8 @@ export function boxDate(openAt, lang) {
 
 // Печати хранятся под старыми именами, у шкатулок не на Новый год — другой рисунок
 const SEALS = { heart: '❤️', snow: '❄️', star: '⭐', tree: '🎄', mandarin: '🍊', clover: '🍀' };
+// ещё шесть игрушек, только для новогодней ёлки
+const NY_SEALS = { ...SEALS, bell: '🔔', candy: '🍭', ginger: '🍪', penguin: '🐧', mitten: '🧤', rocket: '🚀' };
 const PARTY_SEALS = { ...SEALS, snow: '🎈', tree: '🎂', mandarin: '🌷' };
 
 const OTHER = {
@@ -213,6 +215,6 @@ const OTHER = {
 /** Тексты под конкретную шкатулку: Новый год, день рождения или своя дата компании */
 export function boxTexts(langInput, kind = 'ny', openAt = null) {
   const lang = langInput === 'uz' ? 'uz' : 'ru';
-  if (kind === 'ny') return { ...BOX_TEXTS[lang], seals: SEALS, ny: true, cardTitle: lang === 'uz' ? 'Yangi yil qutichasi' : 'Новогодняя шкатулка', opensAt: lang === 'uz' ? '1-yanvar soat 00:00 da ochiladi' : 'Откроется 1 января в 00:00' };
+  if (kind === 'ny') return { ...BOX_TEXTS[lang], seals: NY_SEALS, ny: true, cardTitle: lang === 'uz' ? 'Yangi yil qutichasi' : 'Новогодняя шкатулка', opensAt: lang === 'uz' ? '1-yanvar soat 00:00 da ochiladi' : 'Откроется 1 января в 00:00' };
   return { ...BOX_TEXTS[lang], ...OTHER[lang](openAt ? boxDate(openAt, lang) : '', kind === 'bday'), seals: PARTY_SEALS, sealNames: PARTY_SEALS, ny: false };
 }
