@@ -225,7 +225,6 @@
 /* Своя игрушка, чувства и подарок внутри */
 .bx-glint{animation:bx-twinkle 1.8s ease-in-out infinite}
 .bx-label small{font-weight:500;opacity:.7;font-size:13px}.bx-fieldnote{margin:0 0 10px;font-size:14px;line-height:1.45;color:#7A5E6C}
-.bx-feels{margin-bottom:0}.bx-feels button[aria-pressed=true]{background:#8E2A5B;color:#fff;border-color:#8E2A5B}.bx-feels+input{margin-top:10px}
 .bx-ownbtn{width:100%;min-height:46px;margin-top:10px;border:2px dashed #D9A9B5;border-radius:16px;background:none;color:#8E2A5B;font:700 15.5px Onest,sans-serif;cursor:pointer}
 .bx-own{margin-top:10px;padding:12px;border-radius:18px;background:#FFE9EF}.bx-own>div:first-child{display:flex;gap:12px;align-items:center}
 .bx-own input{flex:1;min-width:0;margin:0!important;font-size:20px!important}

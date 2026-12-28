@@ -18,7 +18,7 @@ import { SHOP_TEXTS } from './shopTexts.js';
 import { isNewYearSeason } from '../lib/newyearSeason.js';
 import { boxStats, isRightGuess, LEVELS, levelOf, lettersToNext } from '../lib/boxLevels.js';
 import { demoBox } from './boxDemo.js';
-import { EMOJI_IDEAS, MOODS, mood, ownEmoji, pickEmoji } from '../lib/boxFeelings.js';
+import { EMOJI_IDEAS, mood, ownEmoji, pickEmoji } from '../lib/boxFeelings.js';
 import { DeleteBox } from './DeleteBox.jsx';
 import { chestSvg, storyBlob } from './boxArt.js';
 import { placeToys, SPOTS, toySvg } from './treeArt.js';
@@ -641,20 +641,6 @@ function DemoPage() {
   return <Page lang={lang} setLang={setLang}><OwnerView demo slug="primer00" box={box} reload={reload} t={t} lang={lang} /></Page>;
 }
 
-/** Чувство к письму: одно из готовых или своё слово. Можно не выбирать */
-function FeelPicker({ value, onChange, t, lang }) {
-  const own = value?.startsWith('own:');
-  return (
-    <fieldset><legend className="bx-label">{t.feelAsk} <small>{t.optional}</small></legend>
-      <div className="bx-ideas bx-feels">
-        {MOODS.map((id) => { const m = mood(id, lang); return <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(value === id ? null : id)}><span aria-hidden="true">{m.icon}</span> {m.label}</button>; })}
-        <button type="button" aria-pressed={Boolean(own)} onClick={() => onChange(own ? null : 'own:')}>💭 {t.feelOwn}</button>
-      </div>
-      {own && <input value={value.slice(4)} onChange={(e) => onChange(`own:${e.target.value}`)} maxLength={24} placeholder={t.feelPh} aria-label={t.feelOwn} />}
-    </fieldset>
-  );
-}
-
 /** Своя игрушка: любой эмодзи в стеклянном шаре */
 function OwnToy({ value, onChange, t }) {
   const emoji = ownEmoji(value);
@@ -684,7 +670,6 @@ function GuestView({ slug, box, t, lang }) {
   const [body, setBody] = useState(draft?.body || '');
   const [author, setAuthor] = useState(() => draft?.author || readAuthor() || telegramFirstName());
   const [seal, setSeal] = useState(draft?.seal || 'heart');
-  const [feel, setFeel] = useState(draft?.feel || null);
   // Уже отправил и вернулся (например, из своей шкатулки) — показываем, что письмо внутри
   const [state, setState] = useState(() => (wasSent(slug) && !draft ? 'sent' : 'write'));
   const [justSent, setJustSent] = useState(0);
@@ -705,7 +690,7 @@ function GuestView({ slug, box, t, lang }) {
     const now = await getBox(slug).catch(() => null);
     if (now?.toys) { setToys(now.toys); const { taken } = placeToys(now.toys); setSpot((s) => (taken.has(s) ? free(now.toys) : s)); }
   }
-  useEffect(() => { if (state === 'write') saveDraft(slug, { body, author, seal, feel }); }, [slug, state, body, author, seal, feel]);
+  useEffect(() => { if (state === 'write') saveDraft(slug, { body, author, seal }); }, [slug, state, body, author, seal]);
   const toSent = useCallback(() => setState('sent'), []);
   const canGoBack = state === 'write' && wasSent(slug);
   useEffect(() => (canGoBack ? showBackButton(toSent) : undefined), [canGoBack, toSent]);
@@ -735,12 +720,12 @@ function GuestView({ slug, box, t, lang }) {
         if (media.photo) photo = await uploadMedia(slug, media.photo.blob, 'photo');
         if (media.voice) voice = await uploadMedia(slug, media.voice.blob, media.voice.type);
       } catch (err) { console.error('box: media upload failed', err); setError(t.mediaFail); setState('write'); return; }
-      const sent = await writeLetter(slug, { author, body, seal, photo, voice, spot: t.ny && hang ? spot : null, mood: feel === 'own:' ? null : feel });
+      const sent = await writeLetter(slug, { author, body, seal, photo, voice, spot: t.ny && hang ? spot : null });
       track('box_letter_sent', { lang, seal, length: body.length, photo: Boolean(photo), voice: Boolean(voice) });
       setMedia({ photo: null, voice: null });
       saveDraft(slug, null); saveAuthor(author); markSent(slug);
       if (t.ny) { const put = { seal, spot: sent.spot ?? null, gift: Boolean(photo || voice) }; setToys((list) => [...list, put]); setHung(put.spot); if (put.spot !== null) setMine((m) => [...m, put]); setHang(false); haptic('success'); }
-      setJustSent((n) => n + 1); setBody(''); setFeel(null);
+      setJustSent((n) => n + 1); setBody('');
       setState('sent');
       top.current?.scrollIntoView({ behavior: 'smooth' });
     } catch (err) { setError(t.err[err.message] || t.err.network); setState('write'); }
@@ -788,7 +773,6 @@ function GuestView({ slug, box, t, lang }) {
         <fieldset><legend className="bx-label">{t.ny ? t.chooseToy : t.chooseSeal}</legend>
           <div className="bx-seals">{Object.entries(t.seals).map(([id, e]) => <button key={id} type="button" aria-pressed={seal === id} aria-label={t.sealNames[id]} onClick={() => setSeal(id)}>{t.ny ? <span className="bx-toybtn" dangerouslySetInnerHTML={{ __html: toySvg(id) }} /> : e}</button>)}</div>
           {t.ny && <OwnToy value={seal} onChange={setSeal} t={t} />}</fieldset>
-        <FeelPicker value={feel} onChange={setFeel} t={t} lang={lang} />
         {box.kit && (t.ny
           ? <fieldset><legend className="bx-label">{t.giftTitle} <small>{t.optional}</small></legend><p className="bx-fieldnote">{t.giftNote}</p><MediaPicker value={media} onChange={setMedia} t={t} /></fieldset>
           : <MediaPicker value={media} onChange={setMedia} t={t} />)}
