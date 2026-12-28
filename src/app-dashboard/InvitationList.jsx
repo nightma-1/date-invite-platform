@@ -344,8 +344,8 @@ export default function InvitationList() {
       <div style={{ ...PAGE_BG_STYLE, minHeight: '100vh', position: 'relative' }}>
         <DecorativeBlobs />
         <div className="mx-auto max-w-4xl px-4 py-8" style={{ position: 'relative', zIndex: 1 }}>
-          <div className="mx-auto max-w-2xl"><Link to="/" className="inline-flex text-sm no-underline" style={{ color: T.muted, fontFamily: T.font, padding: '10px 0', marginBottom: 8 }}>{tr('dashboard.backHome')}</Link><MyBoxesPanel signedIn={false} /></div>
-          <AuthGate context="dashboard" onAuthenticated={() => {}} />
+          <div className="mx-auto" style={{ maxWidth: 380 }}><Link to="/" className="inline-flex text-sm no-underline" style={{ color: T.muted, fontFamily: T.font, padding: '10px 0', marginBottom: 8 }}>{tr('dashboard.backHome')}</Link><MyBoxesPanel signedIn={false} />
+          <AuthGate context="dashboard" onAuthenticated={() => {}} /></div>
         </div>
       </div>
     );
