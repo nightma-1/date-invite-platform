@@ -17,6 +17,7 @@ import { BIRTHDAY_PRICE } from '../lib/occasions.js';
 import { INVITATION_PRICE } from '../lib/promo.js';
 import LanguageSwitcher from '../components/ui/LanguageSwitcher.jsx';
 import { SupportTrigger } from '../components/ui/SupportDialog.jsx';
+import InvitationSample from './InvitationSample.jsx';
 import { HOME_TEXTS } from './homeTexts.js';
 import './home.css';
 
@@ -67,10 +68,10 @@ export default function Home() {
   const go = (to) => () => track('home_click', { to });
   const cards = {
     date: (
-      <Link key="date" to="/date" className="hm-card hm-date" onClick={go('date')}>
-        <span className="hm-art" aria-hidden="true"><i className="hm-yes">{t.yes}</i><i className="hm-no">{t.no}</i></span>
-        <span className="hm-body"><h2>{t.date[0]}</h2><p>{t.date[1]}</p><em>{t.from(money(INVITATION_PRICE))}</em></span>
-      </Link>
+      <div key="date" className="hm-card hm-date">
+        <Link to="/date" className="hm-body" onClick={go('date')}><h2>{t.date[0]}</h2><p>{t.date[1]}</p><em>{t.from(money(INVITATION_PRICE))}</em></Link>
+        <div className="hm-sample"><InvitationSample /></div>
+      </div>
     ),
     congrats: (
       <Link key="congrats" to="/congrats" className="hm-card hm-congrats" onClick={go('congrats')}>
