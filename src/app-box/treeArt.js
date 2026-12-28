@@ -4,6 +4,7 @@
  * игрушка, которую друг сам повесил на ветку. SVG строкой: одна сцена идёт на
  * страницу, в картинку для сторис и на сервер (ogCards.js).
  */
+import { ownEmoji } from '../lib/boxFeelings.js';
 import { chestSvg } from './boxArt.js';
 
 export const STAR_AT = 10;
@@ -47,7 +48,11 @@ const TOYS = {
   mandarin: `${ball('#FF8F2B', '#FFD0A0')}<path d="M0-10q7-7 12-2-5 5-12 2z" fill="#5CC97B"/><g fill="#D96A10"><circle cx="4" cy="3" r="1"/><circle cx="-2" cy="7" r="1"/><circle cx="-6" cy="2" r="1"/></g>${shine}`,
   clover: `${ball('#FFF7E3', '#F2C46B')}<g fill="#2FA35F">${[0, 90, 180, 270].map((a) => `<path transform="rotate(${a})" d="M0 0C-7-2-6-9-2.5-8.5-1-8.3 0-7 0-7s1-1.3 2.5-1.500C6-9 7-2 0 0z"/>`).join('')}</g>`,
 };
-const toyArt = (seal) => TOYS[seal] || TOYS.heart;
+// своя игрушка: эмодзи в стеклянном шаре. plain — без самого эмодзи (сервер кладёт его поверх)
+const glass = (e, plain) => `<circle r="15" fill="#DDEBFF" fill-opacity=".3" stroke="#F4F9FF" stroke-width="1.6"/>${plain ? '' : `<text y="6.2" text-anchor="middle" font-size="17.5" font-family="'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif">${e}</text>`}<path d="M-10.5-6.5A12.5 12.5 0 0 1-3-12" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>`.replaceAll('12.5', '12.5');
+const toyArt = (seal, plain) => { const e = ownEmoji(seal); return e ? glass(e, plain) : TOYS[seal] || TOYS.heart; };
+// внутри подарок: золотой бант и искры
+const bow = '<g class="bx-gift"><path d="M0-15C-9-23-13-15-10-12-7-10-3-12 0-15ZM0-15C9-23 13-15 10-12 7-10 3-12 0-15Z" fill="#FFD25E" stroke="#B9812C" stroke-width="1"/><circle cy="-14.5" r="2.6" fill="#FFF3CE"/><path class="bx-glint" d="M15 3Q16 8 21 9 16 10 15 15 14 10 9 9 14 8 15 3ZM-15-6Q-14.500-3-11.500-2.500-14.500-2-15 1-15.500-2-18.500-2.500-15.500-3-15-6Z" fill="#FFF6D0"/></g>'.replaceAll('.500', '.5');
 /** Одна игрушка отдельной картинкой: кнопки выбора */
 export const toySvg = (seal) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-19 -20 38 38" width="38" height="38">${toyArt(seal)}</svg>`;
 
@@ -58,7 +63,7 @@ export function placeToys(list) {
   return { toys, gifts: rest.length, taken };
 }
 
-const toy = ({ seal, spot }, isNew) => `<g transform="translate(${SPOTS[spot].join(' ')})"><path d="M0-22V-12" stroke="#F2C46B" stroke-width="1.6"/><g class="bx-toy${isNew ? ' is-new' : ''}" style="--i:${spot}"><circle class="bx-halo" r="27" fill="url(#bxAura)"/>${toyArt(seal)}</g></g>`;
+const toy = ({ seal, spot, gift }, isNew, plain) => `<g transform="translate(${SPOTS[spot].join(' ')})"><path d="M0-22V-12" stroke="#F2C46B" stroke-width="1.6"/><g class="bx-toy${isNew ? ' is-new' : ''}" style="--i:${spot}"><circle class="bx-halo" r="27" fill="url(#bxAura)"/>${toyArt(seal, plain)}${gift ? bow : ''}</g></g>`;
 
 const GIFTS = [['#8E2A5B', '#FFE7A8', 46, 462, 1], ['#2F6FB8', '#FFF3EC', 24, 474, 0.72], ['#2C8F6B', '#FF8DAD', 68, 476, 0.66]];
 const giftsSvg = (n) => GIFTS.slice(0, n).map(([a, b, x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-24-14h48v32h-48z" fill="${a}"/><path d="M-27-22h54v10h-54z" fill="${a}"/><path d="M-27-13h54" stroke="#0004" stroke-width="2"/><path d="M-4-22h8v40h-8z" fill="${b}"/><path d="M0-22c-16-2-16-16-6-14 5 1 6 14 6 14s1-13 6-14c10-2 10 12-6 14z" fill="none" stroke="${b}" stroke-width="4"/></g>`).join('')
@@ -78,7 +83,7 @@ const snowman = () => `<g transform="translate(384 450)">
  * letters — [{ seal, spot }]; star — горит ли звезда; locked — замок на шкатулке;
  * fresh — ветка только что повешенной игрушки; count — сколько писем внутри.
  */
-export function treeSvg(letters = [], { count = letters.length, star = count >= STAR_AT, locked = true, fresh = null } = {}) {
+export function treeSvg(letters = [], { count = letters.length, star = count >= STAR_AT, locked = true, fresh = null, plain = false } = {}) {
   const { toys, gifts } = placeToys(letters);
   // шкатулку вкладываем вложенным svg: рисунок и id у неё свои
   const chest = chestSvg(count, { locked }).replace(/^<svg [^>]*>/, '<svg class="bx-box" x="82" y="278" width="264" height="220" viewBox="0 0 360 300">');
@@ -90,6 +95,6 @@ export function treeSvg(letters = [], { count = letters.length, star = count >= 
   ${garland()}
   <g transform="translate(214 34)"><path d="${starPath(21)}" fill="#3B6A78" stroke="#7FA9AE" stroke-width="2" stroke-linejoin="round"/>
     <g class="bx-star${star ? ' is-on' : ''}" opacity="${star ? 1 : 0}"><circle r="34" fill="url(#bxAura)"/><path d="${starPath(23)}" fill="#FFE27A" stroke="#F2A93B" stroke-width="2.5" stroke-linejoin="round"/></g></g>
-  ${toys.map((l) => toy(l, fresh !== null && l.spot === fresh)).join('')}
+  ${toys.map((l) => toy(l, fresh !== null && l.spot === fresh, plain)).join('')}
   ${chest}${giftsSvg(gifts)}${snowman()}</svg>`;
 }
