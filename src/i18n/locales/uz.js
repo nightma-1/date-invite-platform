@@ -94,6 +94,19 @@ export default {
   },
 
   auth: {
+    why: 'Javob aynan sizga kelishi va hech narsa yo‘qolmasligi uchun. Bir necha soniya ketadi.',
+    byEmail: 'Pochta orqali kirish',
+    forgot: 'Parolni unutdim',
+    resetNeedEmail: 'Pochtangizni yozing, kirish havolasini yuboramiz.',
+    resetSent: 'Xat yuborildi. Undagi havolani oching: darhol kirasiz va yangi parol qo‘ya olasiz.',
+    wrongPassword: 'Pochta yoki parol noto‘g‘ri.',
+    weakPassword: 'Parol juda qisqa. Kamida 6 ta belgi kerak.',
+    tooMany: 'Urinishlar juda ko‘p. Bir daqiqa kutib, qayta urinib ko‘ring.',
+    badEmail: 'Pochta manzilini tekshiring.',
+    offline: 'Server bilan aloqa yo‘q. Internetni tekshirib, qayta urinib ko‘ring.',
+    newPassTitle: 'Yangi parol',
+    newPassSave: 'Saqlash',
+    newPassDone: 'Parol saqlandi.',
     signinTitle: 'Davom etish uchun kiring',
     signupTitle: "Akkaunt yarating",
     email: 'Email',
@@ -127,6 +140,7 @@ export default {
   },
 
   builder: {
+    moods: { romantic: 'Romantik', darkromance: 'Tungi romantika', cute: 'Shirin', funny: 'Quvnoq', luxury: 'Hashamatli' },
     occasionDate: 'Uchrashuvga taklif qilish',
     occasionBday: 'Tug‘ilgan kun bilan tabriklash',
     replyFree: 'Taklifga javob — bepul',
@@ -137,13 +151,15 @@ export default {
     genderSubtitle: "Bir necha daqiqada iliq taklifnoma yaratamiz — o'z rasmingiz, savolingiz va sanangizni keyingi bosqichlarda tanlaysiz",
     genderMale: 'Erkakni',
     genderFemale: 'Ayolni',
+    backToInvite: 'Taklifnomaga qaytish',
+    stepOf: '{{total}} qadamdan {{n}}-qadam',
     stepTitles: {
-      question: 'taklifnoma\nekranini sozlang',
-      reaction: 'tasdiqlash\nekranini sozlang',
-      date: 'sana va vaqt\nekranini sozlang',
-      choice_place: "joy va ovqat tanlash\nekranini sozlang",
-      style: 'bezakni\nsozlang',
-      final: "yakuniy\nekran",
+      question: 'Kimni taklif qilamiz?',
+      reaction: '«Ha» deyilganda',
+      date: 'Qachon uchrashamiz?',
+      choice_place: 'Qayerga boramiz va\nnima yeymiz?',
+      style: 'Qanday ko‘rinadi?',
+      final: 'Oxirgi ekran',
     },
     stepEditingComingSoon: "Bosqich — tahrirlash tez orada qo'shiladi",
     continue: 'Davom etish',
@@ -286,6 +302,7 @@ export default {
   },
 
   invite: {
+    letterFor: 'senga xat keldi', letterForYou: 'Senga xat keldi', openLetter: 'Ochish',
     opening: 'Taklifnoma ochilmoqda…',
     museumExpired: "🖼 Bu muzeyning muddati tugadi. Uni yaratgan odam muddatini uzaytirishi mumkin.",
     notFound: "Bu havola endi ishlamayotganga o'xshaydi.",

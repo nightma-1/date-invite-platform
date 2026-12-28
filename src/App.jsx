@@ -3,29 +3,34 @@
  */
 
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useParams, useSearchParams, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useSearchParams, useLocation } from 'react-router-dom';
 import { trackPageView, initAnalytics } from './lib/analytics.js';
 import { pixelPageView } from './lib/metaPixel.js';
-import Privacy from './app-marketing/Privacy.jsx';
-import { GiftBuy, GiftStatus } from './app-marketing/GiftPage.jsx';
-import ReplyCardBuilder from './app-reply/ReplyCardBuilder.jsx';
 import { initGuestClaim } from './lib/guestAccount.js';
 import { initTelegramLink } from './lib/telegramAccountLink.js';
 import { capturePromoFromUrl } from './lib/promo.js';
 import { supabase } from './lib/supabaseClient.js';
 import { attachReferralIfAny, trackReferralVisit } from './lib/referral.js';
 import ReferralRedirect from './app-referral/ReferralRedirect.jsx';
-import { BuilderProvider } from './app-builder/builderStore.jsx';
-import BuilderShell from './app-builder/BuilderShell.jsx';
-import InvitationRuntime from './app-recipient/InvitationRuntime.jsx';
-import InvitationList from './app-dashboard/InvitationList.jsx';
-import ResponseView from './app-dashboard/ResponseView.jsx';
-import Landing from './app-marketing/Landing.jsx';
-import Home, { Congrats } from './app-marketing/Home.jsx';
 import NotFound from './components/ui/NotFound.jsx';
-import PaymentStatus from './app-builder/PaymentStatus.jsx';
+import ErrorBoundary from './components/ui/ErrorBoundary.jsx';
 import { captureBoxKey, captureStartParam } from './lib/newyearBox.js';
-import OccasionBuilder from './app-builder/OccasionBuilder.jsx';
+
+// Каждый экран — отдельным файлом: получателю приглашения не нужно скачивать
+// конструктор и кабинет, а посетителю главной — экран ответа.
+const Home = lazy(() => import('./app-marketing/Home.jsx'));
+const Congrats = lazy(() => import('./app-marketing/Home.jsx').then((m) => ({ default: m.Congrats })));
+const Landing = lazy(() => import('./app-marketing/Landing.jsx'));
+const Privacy = lazy(() => import('./app-marketing/Privacy.jsx'));
+const GiftBuy = lazy(() => import('./app-marketing/GiftPage.jsx').then((m) => ({ default: m.GiftBuy })));
+const GiftStatus = lazy(() => import('./app-marketing/GiftPage.jsx').then((m) => ({ default: m.GiftStatus })));
+const ReplyCardBuilder = lazy(() => import('./app-reply/ReplyCardBuilder.jsx'));
+const InvitationRuntime = lazy(() => import('./app-recipient/InvitationRuntime.jsx'));
+const InvitationList = lazy(() => import('./app-dashboard/InvitationList.jsx'));
+const ResponseView = lazy(() => import('./app-dashboard/ResponseView.jsx'));
+const PaymentStatus = lazy(() => import('./app-builder/PaymentStatus.jsx'));
+const OccasionBuilder = lazy(() => import('./app-builder/OccasionBuilder.jsx'));
+const DateBuilder = lazy(() => import('./app-builder/DateBuilder.jsx'));
 
 // «Наш музей»: пока MUSEUM_PUBLIC = false, страницы видит только владелец (MuseumGate).
 const MuseumBuilder = lazy(() => import('./app-museum/MuseumBuilder.jsx'));
@@ -117,36 +122,14 @@ function NewDraftRedirect() {
   return <Navigate to={`/builder/${newDraftId()}${query ? `?${query}` : ''}`} replace />;
 }
 
-function BuilderRoute() {
-  const { draftId } = useParams();
-  const [searchParams] = useSearchParams();
-  return (
-    <BuilderProvider
-      draftId={draftId}
-      initialTemplateId={searchParams.get('template')}
-      replyTo={(searchParams.get('reply') || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || null}
-      replyKind={searchParams.get('kind') === 'thanks' ? 'thanks' : 'card'}
-    >
-      <BuilderShell />
-    </BuilderProvider>
-  );
-}
-
-function EditBuilderRoute() {
-  const { invitationId } = useParams();
-  return (
-    <BuilderProvider draftId={`edit-${invitationId}`} editInvitationId={invitationId}>
-      <BuilderShell />
-    </BuilderProvider>
-  );
-}
-
 export default function App() {
   useReferralAttachment();
 
   return (
     <BrowserRouter>
       <PageViewTracker />
+      <ErrorBoundary>
+      <Suspense fallback={<div style={{ minHeight: '100dvh', background: '#FFFBFC' }} />}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/date" element={<Landing />} />
@@ -161,8 +144,8 @@ export default function App() {
         <Route path="/builder" element={<NewDraftRedirect />} />
         {/* Новые поводы — пока тест, страница открыта только владельцу (is_admin) */}
         <Route path="/builder/occasion" element={<OccasionBuilder />} />
-        <Route path="/builder/edit/:invitationId" element={<EditBuilderRoute />} />
-        <Route path="/builder/:draftId" element={<BuilderRoute />} />
+        <Route path="/builder/edit/:invitationId" element={<DateBuilder edit />} />
+        <Route path="/builder/:draftId" element={<DateBuilder />} />
         <Route path="/payment/:invitationId" element={<PaymentStatus />} />
         <Route path="/i/:slug" element={<InvitationRuntime />} />
         {/* Реферальные ссылки блогеров: senti.uz/r/<код>, кабинет — /partner */}
@@ -193,6 +176,8 @@ export default function App() {
         />
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </Suspense>
+      </ErrorBoundary>
     </BrowserRouter>
   );
 }

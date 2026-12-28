@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../lib/supabaseClient.js';
+import StatePage from '../components/ui/StatePage.jsx';
 import AuthGate from '../app-builder/AuthGate.jsx';
 import TicketCard from '../components/ui/TicketCard.jsx';
 import { getTemplateTokens } from '../templates/registry.js';
@@ -136,7 +137,7 @@ export default function ResponseView() {
     );
   }
   if (state.status === 'not_found') {
-    return <CenteredMessage text={t('responseView.notFound')} />;
+    return <StatePage kind="lost" title={t('responseView.notFound')} />;
   }
 
   const tokens = getTemplateTokens(invitation.template_key);

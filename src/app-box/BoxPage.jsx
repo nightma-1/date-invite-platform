@@ -21,7 +21,6 @@ import { demoBox } from './boxDemo.js';
 import { chestSvg, storyBlob } from './boxArt.js';
 import './box.css';
 
-const FONTS = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Yeseva+One&display=swap';
 
 /** Назад к письму друга: ?from=<slug> ведём через все экраны */
 const FROM_RE = /^[a-z0-9]{8}$/;
@@ -40,7 +39,6 @@ export function Page({ lang, setLang, back, group, home = true, party, theme, ch
   useEffect(() => { setMiniAppColors('#1B2558', '#0E1430'); return () => setMiniAppColors(); }, []);
   return (
     <div className={party ? 'bx bx-party' : 'bx'} data-theme={party ? theme || 'plum' : undefined} lang={lang}>
-      <link rel="stylesheet" href={FONTS} />
       <div className="bx-snow" aria-hidden="true" /><div className="bx-snow bx-snow2" aria-hidden="true" />
       <header className="bx-top">
         <Link to="/" className="bx-logo" aria-label="Senti"><img src="/logo.png" alt="Senti" /></Link>

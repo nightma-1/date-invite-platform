@@ -97,6 +97,7 @@ export default function Landing() {
         <div style={{ position: 'absolute', top: -70, left: -70, width: 220, height: 220, borderRadius: '50%', background: T.pinkMid, opacity: 0.5, pointerEvents: 'none' }} />
         <div style={{ position: 'absolute', top: 60, right: -60, width: 160, height: 160, borderRadius: '50%', background: T.pinkMid, opacity: 0.4, pointerEvents: 'none' }} />
         <motion.span
+          className="hidden md:block"
           initial={{ y: 0 }} animate={{ y: [0, -10, 0] }} transition={{ duration: 3.5, repeat: Infinity, ease: 'easeInOut' }}
           style={{ position: 'absolute', top: '10%', left: '6%', fontSize: 22, opacity: 0.45, pointerEvents: 'none' }}
         >💗</motion.span>
@@ -205,7 +206,7 @@ export default function Landing() {
                 строке. Крупная цифра на всю ширину воспринимается дороже. */}
             <p style={{ fontFamily: T.font, color: '#fff', lineHeight: 1, marginBottom: 10 }}>
               <span className="text-[30px] sm:text-[34px]" style={{ fontWeight: 600 }}>19 000</span>
-              <span style={{ fontSize: 15, opacity: 0.6, marginLeft: 6 }}>{t('landing.priceCurrency')}</span>
+              <span style={{ fontSize: 15, opacity: 0.8, marginLeft: 6 }}>{t('landing.priceCurrency')}</span>
             </p>
             <p style={{ color: '#fff', opacity: 0.7, fontSize: 14, fontFamily: T.font }}>
               {t('landing.priceCompare')}

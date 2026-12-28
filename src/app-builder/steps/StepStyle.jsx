@@ -56,7 +56,7 @@ export default function StepStyle() {
                   fontFamily: T.font, fontSize: 11, textAlign: 'center', lineHeight: 1.2,
                   color: selected ? T.pink : T.muted, fontWeight: selected ? 700 : 500,
                 }}>
-                  {tpl.name}
+                  {t(`builder.moods.${tpl.id}`)}
                 </span>
               </button>
             );

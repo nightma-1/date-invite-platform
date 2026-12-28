@@ -1,0 +1,17 @@
+/* © 2026 Senti. Экран входа: одна большая кнопка, почта — запасной путь. */
+.ag{width:100%;max-width:380px;background:#fff;border-radius:28px;padding:28px 22px 18px;box-shadow:0 18px 50px -24px #5A1D4566;font-family:'Comfortaa',sans-serif;color:#2D1926;text-align:center}
+.ag-wait{padding:40px 22px;font-size:15px;color:#6B5661}
+.ag h2{font:700 23px/1.25 'Comfortaa',sans-serif;margin:0 0 8px;color:#2D1926;text-wrap:balance}
+.ag .ag-why{font-size:14.5px;line-height:1.5;color:#6B5661;margin:0 0 20px;text-wrap:pretty}
+.ag button{font-family:inherit;cursor:pointer}.ag button:disabled{opacity:.6;cursor:default}
+.ag-tg,.ag .ag-main{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;border:0;border-radius:99px;color:#fff;font-weight:700;font-size:16px}
+.ag-tg{background:#1773A8}.ag .ag-main{background:#C81E5B}
+.ag .ag-link{display:block;width:100%;min-height:44px;background:none;border:0;color:#6B5661;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.ag form{display:grid;gap:10px}.ag form .ag-link{margin:-6px 0}
+.ag .ag-or{display:flex;align-items:center;gap:12px;margin:16px 0 4px;font-size:13.5px;color:#6B5661}.ag-or::before,.ag-or::after{content:'';flex:1;height:1px;background:#2D19261F}
+.ag input{width:100%;min-height:50px;border:1.5px solid #E9CBD6;border-radius:16px;padding:0 16px;font:500 16px 'Comfortaa',sans-serif;color:#2D1926;background:#fff;margin:0}
+.ag input::placeholder{color:#836F79}.ag input:focus{outline:2px solid #C81E5B;outline-offset:1px}
+.ag-pass{position:relative}.ag .ag-pass input{padding-right:52px}.ag-pass button{position:absolute;right:4px;top:3px;width:44px;height:44px;border:0;background:none;color:#6B5661;display:grid;place-items:center}
+.ag .ag-err,.ag .ag-ok{font-size:14px;line-height:1.45;margin:12px 0 0;color:#B3261E}.ag .ag-ok{color:#226B45}
+.ag-inapp{background:#FFF6E5;border-radius:16px;padding:12px 14px;margin-bottom:16px;font-size:14px;line-height:1.5;color:#6B4D1F;text-align:left}.ag-inapp button{display:block;min-height:40px;background:none;border:0;padding:0;color:#A3164A;font-weight:700;font-size:14px;text-decoration:underline}
+.ag-saved{font:700 15px 'Comfortaa',sans-serif;color:#226B45;text-align:center;margin:0 0 16px}

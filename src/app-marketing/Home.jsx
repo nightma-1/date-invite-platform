@@ -17,6 +17,8 @@ import { BIRTHDAY_PRICE } from '../lib/occasions.js';
 import { INVITATION_PRICE } from '../lib/promo.js';
 import LanguageSwitcher from '../components/ui/LanguageSwitcher.jsx';
 import { SupportTrigger } from '../components/ui/SupportDialog.jsx';
+import NameSky from '../components/ui/NameSky.jsx';
+import { TO_MAX, cleanToName, getToName, setToName } from '../lib/toName.js';
 import InvitationSample from './InvitationSample.jsx';
 import { HOME_TEXTS } from './homeTexts.js';
 import './home.css';
@@ -55,7 +57,35 @@ const Cake = () => (
   </svg>
 );
 
+/** Впиши имя — салют сложится в него, и оно подставится во все карточки ниже */
+function Hero({ t, name, onName }) {
+  const [value, setValue] = useState(name);
+  const [shot, setShot] = useState(0);
+  function launch(e) {
+    e.preventDefault();
+    const clean = cleanToName(value).trim();
+    if (!clean) { e.currentTarget.querySelector('input').focus(); return; }
+    e.currentTarget.querySelector('input').blur();
+    setToName(clean); onName(clean); setShot((n) => n + 1);
+    e.currentTarget.closest('section').scrollIntoView({ behavior: 'smooth', block: 'start' }); track('home_name');
+  }
+  return (
+    <section className="hm-hero">
+      <NameSky className="hm-sky" names={name ? [name] : t.skyNames} shot={shot} />
+      <div className="hm-hero-in">
+        <h1>{t.heroTitle}</h1><p>{t.heroSub}</p>
+        <form onSubmit={launch}>
+          <input value={value} onChange={(e) => setValue(cleanToName(e.target.value))} maxLength={TO_MAX} placeholder={t.namePh} aria-label={t.namePh} autoComplete="off" autoCapitalize="words" enterKeyHint="go" />
+          <button>{t.launch}</button>
+        </form>
+        <p className="hm-hero-note" role="status">{name ? t.named : ''}</p>
+      </div>
+    </section>
+  );
+}
+
 export default function Home() {
+  const [name, setName] = useState(getToName);
   const { t, lang } = useHomeText();
   const [box, setBox] = useState(() => { const slug = myLastBox(); return slug ? { slug } : null; });
   useEffect(() => {
@@ -70,7 +100,7 @@ export default function Home() {
     date: (
       <div key="date" className="hm-card hm-date">
         <Link to="/date" className="hm-body" onClick={go('date')}><h2>{t.date[0]}</h2><p>{t.date[1]}</p><em>{t.from(money(INVITATION_PRICE))}</em></Link>
-        <div className="hm-sample"><InvitationSample /></div>
+        <div className="hm-sample"><InvitationSample name={name} /></div>
       </div>
     ),
     congrats: (
@@ -90,8 +120,9 @@ export default function Home() {
     <div className="hm">
       <Top t={t} />
       <main>
-        <h1>{t.title}</h1><p className="hm-sub">{t.sub}</p>
-        {box && <Link className="hm-box" to={`/b/${box.slug}?lang=${boxLang}`} onClick={go('my_box')}><b>🎁 {t.myBox}</b>{box.count !== undefined && <span>{t.myBoxN(box.count)}</span>}<i aria-hidden="true">→</i></Link>}
+        <Hero t={t} name={name} onName={setName} />
+        <h2 className="hm-ask">{t.title}</h2>
+        {box && <Link className="hm-box" to={`/b/${box.slug}?lang=${boxLang}`} onClick={go('my_box')}><b>🎁 {t.myBox}</b>{box.count !== undefined && <span>{box.count ? t.myBoxN(box.count) : t.myBox0}</span>}<i aria-hidden="true">→</i></Link>}
         <div className="hm-cards">{(season ? ['letters', 'date', 'congrats'] : ['date', 'congrats', 'letters']).map((k) => cards[k])}</div>
         <section className="hm-how"><h2>{t.how}</h2><ol>{t.steps.map(([a, b]) => <li key={a}><b>{a}</b><span>{b}</span></li>)}</ol></section>
       </main>

@@ -11,6 +11,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { safeEqual } from '../_lib/telegramLink.js';
 import { sendDailyReport, sendAdminAlert, broadcast } from '../_lib/adminReport.js';
+import { humanDate } from '../../src/lib/humanDate.js';
 import { syncMetaSpend } from '../_lib/metaSync.js';
 import { boxNotification } from '../_lib/newyearBox.js';
 import { feedbackTexts, ratingKeyboard } from '../_lib/dateFeedback.js';
@@ -120,7 +121,7 @@ function formatAnswered(invitation, extra) {
       ? [`❤️ ${name} ${verb(g, 'ответил')} ещё раз — снова «да»! (ответ №${Number(extra.answer_count)})`, '']
       : [`❤️ ${name} ${verb(g, 'сказал')} «да»!`, ''];
 
-  if (extra?.selected_date) lines.push(`📅 Дата: ${escapeHtml(extra.selected_date)}`);
+  if (extra?.selected_date) lines.push(`📅 Дата: ${escapeHtml(humanDate(extra.selected_date, 'ru'))}`);
   if (extra?.selected_time) lines.push(`🕒 Время: ${escapeHtml(String(extra.selected_time).slice(0, 5))}`);
 
   const choiceAnswers = decodeSelections(invitation.invitation_steps, extra?.selections);

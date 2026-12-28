@@ -19,12 +19,13 @@ import { INVITATION_PRICE } from '../lib/promo.js';
 import { T, DecorativeBlobs } from '../app-builder/BuilderUI.jsx';
 import AuthGate from '../app-builder/AuthGate.jsx';
 import LanguageSwitcher from '../components/ui/LanguageSwitcher.jsx';
+import StatePage from '../components/ui/StatePage.jsx';
 
 const POLL_MS = 2500;
 const MAX_POLLS = 48; // ~2 минуты
 
 const primaryBtn = {
-  background: `linear-gradient(135deg, ${T.pink}, #ff8fb1)`, color: '#fff', border: 'none', borderRadius: 100,
+  background: T.pink, color: '#fff', border: 'none', borderRadius: 100,
   padding: '14px 26px', fontFamily: T.font, fontWeight: 700, fontSize: 15, cursor: 'pointer', width: '100%',
   boxShadow: `0 14px 30px -10px ${T.pink}90`,
 };
@@ -37,10 +38,10 @@ function Shell({ children }) {
   return (
     <div style={{
       minHeight: '100vh', background: `linear-gradient(180deg, #ffffff 0%, ${T.pinkLight} 55%, #ffeef5 100%)`,
-      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, position: 'relative',
+      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '84px 20px 32px', position: 'relative',
     }}>
       <DecorativeBlobs />
-      <div style={{ position: 'absolute', top: 16, right: 16, zIndex: 2 }}><LanguageSwitcher /></div>
+      <header className="st-top" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}><Link to="/" aria-label="Senti"><img src="/logo.png" alt="Senti" /></Link><LanguageSwitcher /></header>
       <motion.div
         initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
         style={{ textAlign: 'center', maxWidth: 400, width: '100%', position: 'relative', zIndex: 1, fontFamily: T.font }}
@@ -129,7 +130,7 @@ export function GiftBuy() {
         </div>
       )}
       {error && <p style={{ color: '#C0392B', fontSize: 13, marginTop: 10 }}>{error}</p>}
-      <Link to="/" style={{ display: 'block', marginTop: 18, color: T.muted, fontSize: 13 }}>← senti.uz</Link>
+      <Link to="/" style={{ display: 'block', marginTop: 10, padding: 12, color: T.muted, fontSize: 14 }}>← senti.uz</Link>
     </Shell>
   );
 }
@@ -181,20 +182,12 @@ export function GiftStatus() {
 
   if (state === 'checking') {
     return (
-      <Shell>
-        <div style={{ fontSize: 56, marginBottom: 16 }}>⏳</div>
-        <h1 style={{ fontWeight: 700, fontSize: 22, color: T.darkPurple, marginBottom: 8 }}>{t('payment.checkingTitle')}</h1>
-        <p style={{ color: T.muted, fontSize: 13 }}>{t('payment.checkingSubtitle')}</p>
-      </Shell>
+      <StatePage wait title={t('payment.checkingTitle')} text={t('payment.checkingSubtitle')} />
     );
   }
   if (state === 'timeout' || state === 'notfound') {
     return (
-      <Shell>
-        <div style={{ fontSize: 56, marginBottom: 16 }}>🤔</div>
-        <h1 style={{ fontWeight: 700, fontSize: 20, color: T.darkPurple, marginBottom: 8 }}>{t('gift.notReadyTitle')}</h1>
-        <p style={{ color: T.muted, fontSize: 13, lineHeight: 1.6 }}>{t('gift.notReadyText')}</p>
-      </Shell>
+      <StatePage retry title={t('gift.notReadyTitle')} text={t('gift.notReadyText')} />
     );
   }
 
@@ -229,7 +222,7 @@ export function GiftStatus() {
           </button>
         </div>
       )}
-      <Link to="/" style={{ display: 'block', marginTop: 18, color: T.muted, fontSize: 13 }}>← senti.uz</Link>
+      <Link to="/" style={{ display: 'block', marginTop: 10, padding: 12, color: T.muted, fontSize: 14 }}>← senti.uz</Link>
     </Shell>
   );
 }

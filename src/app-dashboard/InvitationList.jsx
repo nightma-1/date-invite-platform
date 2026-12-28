@@ -9,6 +9,9 @@ import { canLinkTelegram, startTelegramLink, LINK_EVENT } from '../lib/telegramA
 import { supabase } from '../lib/supabaseClient.js';
 import { track } from '../lib/analytics.js';
 import { PAYME_ENABLED } from '../lib/paymeConfig.js';
+import { humanDate } from '../lib/humanDate.js';
+import NewPassword from './NewPassword.jsx';
+import '../components/ui/state.css';
 import AuthGate from '../app-builder/AuthGate.jsx';
 import SaveAccessCard from '../components/ui/SaveAccessCard.jsx';
 import { loadPartnerStats } from '../lib/referral.js';
@@ -23,7 +26,8 @@ import MuseumExtend from '../app-museum/MuseumExtend.jsx';
 import MyBoxesPanel from './MyBoxesPanel.jsx';
 import { removeFiles } from '../app-museum/museumMedia.js';
 
-const t = getTemplateTokens('romantic');
+// Кабинет — шрифтом сайта, а не шаблона приглашения
+const t = { ...getTemplateTokens('romantic'), fontDisplay: T.font, fontUI: T.font };
 
 // Фиксируем градиент к вьюпорту (backgroundAttachment/Size), а не к высоте
 // всей страницы — иначе на длинной прокручиваемой странице розовый конец
@@ -106,12 +110,12 @@ function InvitationTimeline({ inv, now, tr, tokens, lang }) {
 
   return (
     <div className="mb-2" style={{ fontFamily: tokens.fontUI }}>
-      <p className="text-xs" style={{ color: tokens.ink, opacity: 0.55 }}>{parts.join(' · ')}</p>
+      <p className="text-xs" style={{ color: tokens.ink, opacity: 0.78 }}>{parts.join(' · ')}</p>
       {editText && (
-        <p className="text-xs" style={{ color: tokens.ink, opacity: 0.55 }}>✏️ {editText}</p>
+        <p className="text-xs" style={{ color: tokens.ink, opacity: 0.78 }}>✏️ {editText}</p>
       )}
       {expiryText && (
-        <p className="text-xs" style={{ color: urgent ? tokens.berry : tokens.ink, opacity: urgent ? 1 : 0.55, fontWeight: urgent ? 600 : 400 }}>
+        <p className="text-xs" style={{ color: urgent ? tokens.berry : tokens.ink, opacity: urgent ? 1 : 0.78, fontWeight: urgent ? 600 : 400 }}>
           ⏳ {expiryText}
         </p>
       )}
@@ -343,7 +347,8 @@ export default function InvitationList() {
     return (
       <div style={{ ...PAGE_BG_STYLE, minHeight: '100vh', position: 'relative' }}>
         <DecorativeBlobs />
-        <div className="mx-auto max-w-4xl px-4 py-8" style={{ position: 'relative', zIndex: 1 }}>
+        <header className="st-top"><Link to="/" aria-label="Senti"><img src="/logo.png" alt="Senti" /></Link><LanguageSwitcher /></header>
+        <div className="mx-auto max-w-4xl px-4 py-6" style={{ position: 'relative', zIndex: 1 }}>
           <div className="mx-auto" style={{ maxWidth: 380 }}><Link to="/" className="inline-flex text-sm no-underline" style={{ color: T.muted, fontFamily: T.font, padding: '10px 0', marginBottom: 8 }}>{tr('dashboard.backHome')}</Link><MyBoxesPanel signedIn={false} />
           <AuthGate context="dashboard" onAuthenticated={() => {}} /></div>
         </div>
@@ -354,15 +359,9 @@ export default function InvitationList() {
   return (
     <div style={{ ...PAGE_BG_STYLE, minHeight: '100vh', position: 'relative' }}>
       <DecorativeBlobs />
-      <div className="mx-auto max-w-2xl px-5 py-14" style={{ position: 'relative', zIndex: 1 }}>
+      <div className="mx-auto max-w-2xl px-5 pb-14 pt-4" style={{ position: 'relative', zIndex: 1 }}>
         <div className="mb-4 flex items-center justify-between">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-xs no-underline"
-            style={{ color: t.ink, opacity: 0.55, fontFamily: t.fontUI }}
-          >
-            {tr('dashboard.backHome')}
-          </Link>
+          <Link to="/" aria-label="Senti"><img src="/logo.png" alt="Senti" style={{ height: 32 }} /></Link>
           <LanguageSwitcher />
         </div>
         <h1 className="mb-4 text-2xl" style={{ fontFamily: t.fontDisplay, color: t.ink, fontWeight: 700 }}>
@@ -370,6 +369,7 @@ export default function InvitationList() {
         </h1>
 
         <MyBoxesPanel signedIn />
+        <NewPassword />
 
         {/* Гость (купил без регистрации) — зовём войти, чтобы не потерять доступ */}
         <SaveAccessCard context="dashboard" />
@@ -529,10 +529,10 @@ export default function InvitationList() {
                   ) : response ? (
                     <p className="text-sm" style={{ color: t.berry, fontFamily: t.fontUI }}>
                       {response.answered_yes ? tr('dashboard.answeredYes') : tr('dashboard.answeredNo')}
-                      {response.selected_date && ` · ${response.selected_date}`}
+                      {response.selected_date && ` · ${humanDate(response.selected_date, i18n.language)}`}
                       {response.selected_time && ` ${String(response.selected_time).slice(0, 5)}`}
                       {response.answer_count > 1 && (
-                        <span style={{ opacity: 0.6 }}> · {tr('dashboard.answersCount', { count: response.answer_count })}</span>
+                        <span style={{ opacity: 0.78 }}> · {tr('dashboard.answersCount', { count: response.answer_count })}</span>
                       )}
                     </p>
                   ) : (
@@ -554,7 +554,7 @@ export default function InvitationList() {
                       </Link>
                     )}
                     {inv.status === 'published' && (
-                      <Link to={`/i/${inv.slug}`} className="inline-block text-xs underline" style={{ color: t.ink, opacity: 0.6 }}>
+                      <Link to={`/i/${inv.slug}`} className="inline-block text-xs underline" style={{ color: t.ink, opacity: 0.78 }}>
                         {tr('dashboard.openRecipientLink')}
                       </Link>
                     )}

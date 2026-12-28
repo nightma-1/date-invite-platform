@@ -1,7 +1,9 @@
 /** © 2026 Senti. Тексты главной и страницы «Поздравить». */
 export const HOME_TEXTS = {
   ru: {
-    mine: 'Моё', title: 'Что хочешь сделать?', sub: 'Скажи это близкому человеку так, чтобы запомнилось. Всё отправляется одной ссылкой.', free: 'Бесплатно', from: (p) => `${p} сум`,
+    heroTitle: 'Скажи это так, чтобы запомнилось', heroSub: 'Впиши имя близкого человека и посмотри на небо.', namePh: 'Имя', launch: 'Запустить салют', skyNames: ['Мама', 'Камила', 'Друзья', 'Любимая'], myBox0: 'позови друзей',
+    named: 'Такой салют будет в поздравлении. Имя уже вписано ниже, осталось выбрать повод.',
+    mine: 'Моё', title: 'Что хочешь сделать?', free: 'Бесплатно', from: (p) => `${p} сум`,
     date: ['Позвать на свидание', 'Или на прогулку, в кино, на кофе. Кнопка «Нет» убегает.'],
     congrats: ['Поздравить', 'Торт со свечами, салют с именем или письма от всех друзей.'],
     letters: ['Собрать письма', 'Друзья напишут тебе, а откроется всё в праздник ровно в 00:00.'], lettersNow: 'Сейчас: новогодняя шкатулка',
@@ -17,7 +19,9 @@ export const HOME_TEXTS = {
     },
   },
   uz: {
-    mine: 'Mening narsalarim', title: 'Nima qilmoqchisiz?', sub: 'Yaqin insoningizga esda qoladigan qilib ayting. Hammasi bitta havola bilan yuboriladi.', free: 'Bepul', from: (p) => `${p} so‘m`,
+    heroTitle: 'Esda qoladigan qilib ayting', heroSub: 'Yaqin insoningiz ismini yozing va osmonga qarang.', namePh: 'Ism', launch: 'Salyut otish', skyNames: ['Onam', 'Kamila', 'Do‘stlar', 'Sevgilim'], myBox0: 'do‘stlarni chaqiring',
+    named: 'Tabrikda xuddi shunday salyut bo‘ladi. Ism pastga yozib qo‘yildi, endi sababni tanlang.',
+    mine: 'Meniki', title: 'Nima qilmoqchisiz?', free: 'Bepul', from: (p) => `${p} so‘m`,
     date: ['Uchrashuvga taklif qilish', 'Yoki sayrga, kinoga, qahvaga. «Yo‘q» tugmasi qochib ketadi.'],
     congrats: ['Tabriklash', 'Shamli tort, ismli salyut yoki hamma do‘stlardan xatlar.'],
     letters: ['Xat yig‘ish', 'Do‘stlar sizga yozadi, hammasi bayramda aynan soat 00:00 da ochiladi.'], lettersNow: 'Hozir: Yangi yil qutichasi',
@@ -33,7 +37,9 @@ export const HOME_TEXTS = {
     },
   },
   en: {
-    mine: 'My stuff', title: 'What would you like to do?', sub: 'Say it to someone close in a way they will remember. It all goes out as one link.', free: 'Free', from: (p) => `${p} sum`,
+    heroTitle: 'Say it so they remember', heroSub: 'Type the name of someone close and look at the sky.', namePh: 'Name', launch: 'Launch fireworks', skyNames: ['Mom', 'Kamila', 'Friends', 'My love'], myBox0: 'invite your friends',
+    named: 'Their greeting will have fireworks like these. The name is filled in below, just pick the occasion.',
+    mine: 'My stuff', title: 'What would you like to do?', free: 'Free', from: (p) => `${p} sum`,
     date: ['Ask someone on a date', 'Or for a walk, a movie, a coffee. The “No” button runs away.'],
     congrats: ['Congratulate', 'A cake with candles, fireworks with their name, or letters from every friend.'],
     letters: ['Collect letters', 'Friends write to you, and everything opens on the day at exactly 00:00.'], lettersNow: 'Now: the New Year box',

@@ -11,13 +11,13 @@ import { loadGifCategoriesCached, categoryLabel } from '../lib/mediaLibrary.js';
 
 // Design tokens matching onlyteplo.ru design system
 export const T = {
-  pink: '#f85589',
+  pink: '#DB2B66',
   pinkLight: '#fff5f8',
   pinkBorder: '#fbcadb',
   pinkMid: '#fbd6e4',
   dark: '#222222',
   darkPurple: '#2D1926',
-  muted: '#80757b',
+  muted: '#6E6169',
   bg: '#fdffff',
   sectionBg: '#e8f0fb',
   card: '#ffffff',
@@ -38,6 +38,7 @@ export function DecorativeBlobs() {
       <div style={{ position: 'absolute', bottom: -50, left: '10%', width: 140, height: 140, borderRadius: '50%', background: T.pinkBorder, opacity: 0.35 }} />
       <div style={{ position: 'absolute', bottom: '20%', right: '6%', width: 90, height: 90, borderRadius: '50%', background: T.pinkMid, opacity: 0.3 }} />
       <motion.span
+        className="hidden md:block"
         initial={{ y: 0 }} animate={{ y: [0, -10, 0] }} transition={{ duration: 3.5, repeat: Infinity, ease: 'easeInOut' }}
         style={{ position: 'absolute', top: '14%', left: '7%', fontSize: 26, opacity: 0.5 }}
       >💗</motion.span>
