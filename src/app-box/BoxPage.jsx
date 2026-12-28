@@ -476,11 +476,12 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
         <p className="bx-sub">{t.openedSub(total)}</p>
         {total > 0 && <div className="bx-stats">{t.stats(stats).map(([v, l]) => <span key={l}><b>{v}</b>{l}</span>)}</div>}
         <Chest count={total} locked={false} />
-        <ul className="bx-list">
+        <ul className="bx-list bx-open">
           {box.items.map((l, i) => (
             <li key={l.id} style={{ animationDelay: `${Math.min(i, 12) * 0.06}s` }}><button type="button" className={read.has(l.id) ? 'is-read' : ''} onClick={() => { setReading(l.id); setRead(new Set(read).add(l.id)); track('box_letter_read', {}); }}>
               <span aria-hidden="true">{SEALS[l.seal]}</span><b>{l.author}</b>
-              {l.guess && (isRightGuess(l.guess, l.author) ? <em className="is-right">✓ {t.right}</em> : <em>{t.wrong(l.guess)}</em>)}</button></li>
+              {l.guess && (isRightGuess(l.guess, l.author) ? <em className="is-right">✓ {t.right}</em> : <em>{t.wrong(l.guess)}</em>)}
+              <q>{l.body}</q><i>{read.has(l.id) ? t.reread : t.readIt}</i></button></li>
           ))}
         </ul>
         {total > 0 && !demo && <Share slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={total} stats={stats} opened />}
@@ -526,6 +527,8 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
 function DemoPage() {
   const [lang, setLang] = useBoxLang(null);
   const [box, setBox] = useState(() => demoBox(lang));
+  // язык переключили — письма примера тоже меняем, отсчёт не сбиваем
+  useEffect(() => { setBox((b) => (b.lang === lang ? b : { ...demoBox(lang), open_at: b.open_at, opened: b.opened })); }, [lang]);
   const reload = useCallback((g) => setBox((b) => {
     const items = b.items.map((l) => (l.id === g?.id ? { ...l, guess: g.guess || null } : l));
     return { ...b, items, now: new Date().toISOString(), opened: Date.now() >= Date.parse(b.open_at) };
