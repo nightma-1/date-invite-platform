@@ -23,7 +23,7 @@ import { track } from '../lib/analytics.js';
 // данных, чтобы посетитель мог сам дойти до конца и понять, что получит
 // его адресат. Ничего никуда не отправляется — это витрина, а не реальное
 // приглашение.
-export default function InvitationSample({ name = '' }) {
+export default function InvitationSample() {
   const { t, i18n } = useTranslation();
 
   // Тексты образца владелец правит в админке (раздел «Образец на главной»).
@@ -143,7 +143,7 @@ export default function InvitationSample({ name = '' }) {
         >
           {step === 0 && (
             <QuestionScreen
-              recipientName={name || text('recipientName', 'landing.previewRecipient')}
+              recipientName={text('recipientName', 'landing.previewRecipient')}
               questionText={text('question', 'landing.previewQuestion')}
               yesText={text('yesText', 'questionScreen.yesDefault')}
               recipientGender={demoGender}

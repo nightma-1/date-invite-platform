@@ -17,7 +17,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SkyCard } from '../components/ui/NameSky.jsx';
 import ShareToTelegram from '../components/ui/ShareToTelegram.jsx';
-import { takeToName } from '../lib/toName.js';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../lib/supabaseClient.js';
@@ -158,7 +157,7 @@ export default function OccasionBuilder() {
   const [scn, setScn] = useState(linkScn || saved?.scn || 'bday');
   const [step, setStep] = useState(sameScn && saved?.resume ? STEPS - 1 : 0);
   const formTop = useRef(null);
-  const [to, setTo] = useState(() => (editId || saved?.resume ? saved?.to || '' : takeToName('occasion', saved?.to || '')));
+  const [to, setTo] = useState(saved?.to || '');
   const [toF, setToF] = useState(saved?.toF ?? true);
   const [from, setFrom] = useState(saved?.from || '');
   const [fromF, setFromF] = useState(saved?.fromF ?? false);
