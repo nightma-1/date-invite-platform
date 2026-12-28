@@ -28,8 +28,8 @@ export function boxMessage(kind, box) {
   };
   const text = {
     linked: uz
-      ? `✅ <b>${esc(box.name)}</b>, qutichangiz saqlandi.\n\nYangi xatlar haqida aytaman va ${day} soat 00:00 da ularni ochishga chaqiraman.`
-      : `✅ <b>${esc(box.name)}</b>, шкатулка сохранена.\n\nСкажу о новых письмах и позову открыть их ${day} в 00:00.`,
+      ? `✅ <b>${esc(box.name)}</b>, qutichangiz saqlandi.${n ? ` Ichida allaqachon <b>${n}</b> ta xat bor.` : ''}\n\nYangi xatlar haqida aytaman va ${day} soat 00:00 da ularni ochishga chaqiraman.`
+      : `✅ <b>${esc(box.name)}</b>, шкатулка сохранена.${n ? ` Писем внутри уже: <b>${n}</b>.` : ''}\n\nСкажу о новых письмах и позову открыть их ${day} в 00:00.`,
     letter: uz
       ? `💌 Qutichangizga yangi xat tushdi. Ichida: <b>${n}</b>.\nKim yozgani yarim tunda ma’lum bo‘ladi.`
       : `💌 В твоей шкатулке новое письмо. Всего внутри: <b>${n}</b>.\nКто написал, узнаешь в полночь.`,
@@ -116,11 +116,27 @@ export async function sendStory(admin, tgId, { slug, key, lang, guess } = {}) {
 /** ?start=w-<slug> — написать письмо, ?start=newbox — завести свою */
 export function parseBoxInvite(payload) {
   if (payload === 'newbox') return { slug: null };
+  if (payload === 'mybox') return { slug: null, mine: true };
   const m = /^w-([a-z0-9]{8})$/.exec(payload || '');
   return m ? { slug: m[1] } : null;
 }
 
-export async function inviteReply(admin, { slug }, uzUser) {
+/** ?start=mybox — человек на сайте, а шкатулка у него в боте. Только свои: ищем по чату. */
+async function myBoxesReply(admin, chatId, uz) {
+  const { data, error } = await admin.from('ny_boxes').select('slug, owner_key, name, letters, open_at').eq('chat_id', chatId).order('created_at', { ascending: false }).limit(20);
+  if (error) throw error;
+  const list = sortBoxes(data || []).slice(0, 5);
+  if (!list.length) return null;
+  return {
+    text: uz ? 'Qutichalaringiz shu yerda:' : list.length > 1 ? 'Вот твои шкатулки:' : 'Вот твоя шкатулка:',
+    buttons: list.map((b) => ({ text: `🎁 ${b.name} · ${uz ? `${b.letters} ta xat` : `писем: ${b.letters}`}`, url: `${origin()}/b/${b.slug}?k=${b.owner_key}` })),
+  };
+}
+
+export async function inviteReply(admin, { slug, mine }, uzUser, chatId = null) {
+  // Ключ хозяина отдаём только в личный чат: в группе кнопку увидели бы все
+  const found = mine && chatId > 0 ? await myBoxesReply(admin, chatId, uzUser) : null;
+  if (found) return found;
   const own = { text: uzUser ? '🎁 O‘z qutichamni ochish' : '🎁 Завести свою шкатулку', url: `${origin()}/box${uzUser ? '?lang=uz' : ''}` };
   if (!slug) return { text: uzUser ? 'Do‘stlaringiz sizga xat yozsin. Hammasi bayram kuni soat 00:00 da ochiladi.' : 'Пусть друзья напишут тебе письма. Все откроются в день праздника в 00:00.', buttons: [own] };
   const { data: box } = await admin.from('ny_boxes').select('slug, name, lang, kind, open_at').eq('slug', slug).maybeSingle();

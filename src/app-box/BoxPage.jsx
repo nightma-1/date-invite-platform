@@ -10,7 +10,7 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { useTranslation } from 'react-i18next';
 import { track } from '../lib/analytics.js';
 import { canShareMessage, closeMiniApp, getInitData, haptic, shareMessage, showBackButton, telegramFirstName, miniAppDownload, setMiniAppColors, shareToTelegram } from '../lib/telegramMiniApp.js';
-import { boxBotUrl, boxUrl, createBox, forgetBox, getBox, getBoxKey, getOwnerBox, createGroup, letterMedia, replyLetter, uploadMedia, getLettersTotal, guessAuthor, hideLetter, isBoxSeason, markSent, myLastBox, prepareShareCard, readAuthor, readBoxLang, saveBoxLang, readDraft, readSeen, saveAuthor, saveDraft, saveSeen, sendStoryToChat, storyImageUrl, syncTelegramBox, wasSent, writeLetter } from '../lib/newyearBox.js';
+import { MY_BOX_IN_BOT, findMyNewYearBox, boxBotUrl, boxUrl, createBox, forgetBox, getBox, getBoxKey, getOwnerBox, createGroup, letterMedia, replyLetter, uploadMedia, getLettersTotal, guessAuthor, hideLetter, isBoxSeason, markSent, myLastBox, prepareShareCard, readAuthor, readBoxLang, saveBoxLang, readDraft, readSeen, saveAuthor, saveDraft, saveSeen, sendStoryToChat, storyImageUrl, syncTelegramBox, wasSent, writeLetter } from '../lib/newyearBox.js';
 import { BOX_TEXTS, boxDate, boxTexts } from './boxTexts.js';
 import { Bridge, LetterMedia, MediaPicker, MyBoxes, Replies, ReplyForm } from './BoxExtras.jsx';
 import { Keepsake, KitCard, Offer, ThemePicker } from './ShopParts.jsx';
@@ -297,15 +297,17 @@ function CreatePage({ params }) {
   const asked = params.get('kind');
   const kind = ['bday', 'group'].includes(asked) || (asked === 'ny' && season) ? asked : season ? 'ny' : 'bday';
   const t = useMemo(() => boxTexts(lang, kind), [lang, kind]);
-  const wantNew = params.has('new') || Boolean(asked);
+  const wantNew = params.has('new') || (Boolean(asked) && kind !== 'ny');
   const tab = (k) => { const q = new URLSearchParams(params); q.set('kind', k); return `/box?${q}`; };
   const back = useBack(null);
-  const [found, setFound] = useState(() => ({ ready: !getInitData(), slug: myLastBox(), name: '' }));
+  const [found, setFound] = useState(() => ({ ready: !getInitData() && !myLastBox(), slug: null, name: '' }));
   useEffect(() => {
     if (found.ready) return;
-    syncTelegramBox().then((r) => setFound({ ready: true, slug: r?.box?.slug || myLastBox(), name: r?.name || '' }));
+    let live = true;
+    syncTelegramBox().then(async (r) => { const ny = await findMyNewYearBox(); if (live) setFound({ ready: true, slug: r?.box?.slug || myLastBox(), ny, name: r?.name || '' }); });
+    return () => { live = false; };
   }, [found.ready]);
-  const mine = found.slug;
+  const mine = kind === 'ny' && asked ? found.ny : found.slug;
   // Шкатулка уже есть — открываем её, а не спрашиваем имя заново
   if (mine && found.ready && !wantNew) return <Navigate to={`/b/${mine}${back ? `?from=${back}` : ''}`} replace />;
   if (!found.ready) return <Page lang={lang} setLang={setLang} back={back}><p className="bx-sub" role="status">{t.loading}</p></Page>;
@@ -317,7 +319,7 @@ function CreatePage({ params }) {
       {total && <p className="bx-toast">{t.total(total)}</p>}
       <Chest count={3} />
       <CreateForm key={kind} kind={kind} t={t} lang={lang} from={kind === 'group' ? null : back} defaultName={kind === 'group' || wantNew ? '' : readAuthor() || found.name} />
-      {mine && <Link className="bx-btn2" to={`/b/${mine}`}>{t.myBox}</Link>}
+      {mine ? <Link className="bx-btn2" to={`/b/${mine}`}>{t.myBox}</Link> : kind !== 'group' && !getInitData() && <a className="bx-link" href={MY_BOX_IN_BOT} target="_blank" rel="noreferrer" onClick={() => track('box_find_in_bot', {})}>{t.inBot}</a>}
       <ol className="bx-steps">{(kind === 'group' ? t.groupSteps : t.steps).map((x) => <li key={x}>{x}</li>)}</ol>
     </Page>
   );
@@ -521,6 +523,13 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
       <Chest count={count} drop={flying ? t.seals[fresh[flown]?.seal] : null} dropKey={flown} />
       <Growth count={count} t={t} />
       <Countdown openAt={Date.parse(box.open_at)} offset={offset} t={t} onDone={() => { [600, 2500, 6000].forEach((ms) => setTimeout(reload, ms + Math.random() * 400)); }} />
+      {/* Сайт сам написать человеку не может: без бота он не узнает о письмах. Поэтому это первым, до «Поделиться» */}
+      {!demo && !box.telegram && (
+        <section className="bx-card bx-tgcard">
+          <h2>{t.tgTitle}</h2><p>{t.tgText}</p>
+          <a className="bx-btn bx-btn-tg" href={boxBotUrl(slug, boxKey)} target="_blank" rel="noreferrer" onClick={() => track('box_telegram_click', { letters: total })}>{t.tgBtn}</a>
+        </section>
+      )}
       {demo ? <p className="bx-small">{t.demoNote}</p> : !box.host && <Share slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={total} />}
       {total > 0 && (
         <section className="bx-hints">
@@ -533,12 +542,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
         </section>
       )}
       {!demo && !t.ny && (box.kit ? <ThemePicker slug={slug} boxKey={boxKey} theme={box.theme} lang={lang} onChange={reload} /> : <KitCard slug={slug} lang={lang} />)}
-      {!demo && (box.telegram ? <p className="bx-small">{t.tgOn}</p> : (
-        <section className="bx-card">
-          <h2>{t.tgTitle}</h2><p>{t.tgText}</p>
-          <a className="bx-btn2" href={boxBotUrl(slug, boxKey)} target="_blank" rel="noreferrer" onClick={() => track('box_telegram_click', {})}>{t.tgBtn}</a>
-        </section>
-      ))}
+      {!demo && box.telegram && <p className="bx-small">{t.tgOn}</p>}
       {demo ? <Link className="bx-link" to="/box?new=1">{t.makeOwn}</Link> : <MyBoxes slug={slug} t={t} lang={lang} />}
       {item && <GuessDialog key={item.id} item={item} t={t} onSave={saveGuess} onClose={() => setReading(null)} />}
     </>

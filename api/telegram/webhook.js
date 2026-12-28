@@ -188,7 +188,7 @@ export default async function handler(req, res) {
   const invite = parseBoxInvite(code);
   if (invite) {
     try {
-      const m = await inviteReply(supabaseAdmin, invite, message.from?.language_code === 'uz');
+      const m = await inviteReply(supabaseAdmin, invite, message.from?.language_code === 'uz', chatId);
       const rows = m.buttons.map((b) => [chatId > 0 ? { text: b.text, web_app: { url: b.url } } : { text: b.text, url: b.url }]);
       await sendMessage(chatId, m.text, { inline_keyboard: rows });
     } catch (err) {
@@ -203,7 +203,7 @@ export default async function handler(req, res) {
       const m = boxStart ? await linkBox(supabaseAdmin, boxStart, chatId) : await linkAuthor(supabaseAdmin, replyStart, chatId);
       // web_app-кнопки Telegram разрешает только в личном чате
       const button = m && (chatId > 0 ? { text: m.button.text, web_app: { url: m.button.url } } : null);
-      await sendMessage(chatId, m ? m.text : (boxStart ? 'Такой шкатулки нет. Открой её на senti.uz и нажми «Сохранить в Telegram» ещё раз.' : 'Такое письмо не нашлось. Открой его на senti.uz и нажми кнопку ещё раз.'),
+      await sendMessage(chatId, m ? m.text : (boxStart ? 'Такой шкатулки нет. Открой её на senti.uz и нажми «Включить в Telegram» ещё раз.' : 'Такое письмо не нашлось. Открой его на senti.uz и нажми кнопку ещё раз.'),
         button ? { inline_keyboard: [[button]] } : undefined);
     } catch (err) {
       console.error('telegram webhook: box link failed', err?.message || err);

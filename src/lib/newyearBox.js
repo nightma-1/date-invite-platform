@@ -195,6 +195,12 @@ export const createGroup = ({ name, lang, date }) => call('ny_group_new', { p_na
 export const getGroup = (slug) => call('ny_group_get', { p_slug: slug });
 export const groupUrl = (slug) => `${window.location.origin}/g/${slug}`;
 export const otherBoxes = (slug) => Object.keys(readKeys()).filter((s) => s !== slug).slice(-6).reverse();
+/** Своя новогодняя шкатулка в этом окне: вторая почти всегда заводится по ошибке. Из нескольких — где больше писем. */
+export async function findMyNewYearBox() {
+  const mine = await Promise.all(otherBoxes(null).map((s) => getBox(s).then((b) => b?.kind === 'ny' && !b.group && { slug: s, letters: b.letters }).catch(() => null)));
+  return mine.filter(Boolean).sort((a, b) => b.letters - a.letters)[0]?.slug || null;
+}
+export const MY_BOX_IN_BOT = 'https://t.me/sentiuz_bot?start=mybox';
 export const guessAuthor = (slug, key, id, guess) => call('ny_box_guess', { p_slug: slug, p_key: key, p_id: id, p_guess: guess });
 /** Настоящее число писем на всём сайте; null, пока их меньше тысячи */
 export const getLettersTotal = () => call('ny_box_total', {}).catch(() => null);
