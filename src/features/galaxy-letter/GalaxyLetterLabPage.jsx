@@ -8,6 +8,9 @@
 import { useState } from 'react';
 import GalaxyLetterScene from './GalaxyLetterScene.jsx';
 import { PALETTE_LIST } from './palettes.js';
+import SharePanel from './SharePanel.jsx';
+import { useTranslation } from 'react-i18next';
+import { SUPPORTED_LANGUAGES } from '../../i18n/index.js';
 
 const DEFAULT_PARAGRAPHS = [
   'Я много раз пытался сказать тебе это красиво. Писал, стирал, снова писал.',
@@ -16,21 +19,27 @@ const DEFAULT_PARAGRAPHS = [
 ];
 
 export default function GalaxyLetterLabPage() {
-  const [recipientName, setRecipientName] = useState('Амира');
-  const [letterHeading, setLetterHeading] = useState('Амира, это тебе');
+  const [recipientName, setRecipientName] = useState('');
+  // null = «ещё не трогали»: подставляем из имени. Примеры показаны подсказками
+  // в полях, а не значениями, иначе чужое имя уедет в настоящее письмо.
+  const [headingEdit, setLetterHeading] = useState(null);
   const [paragraphText, setParagraphText] = useState(DEFAULT_PARAGRAPHS.join('\n'));
-  const [senderName, setSenderName] = useState('Данияр');
-  const [finalCaption, setFinalCaption] = useState('Амира');
-  const [finalSubcaption, setFinalSubcaption] = useState('я люблю тебя очень очень сильно');
+  const [senderName, setSenderName] = useState('');
+  const [captionEdit, setFinalCaption] = useState(null);
+  const [finalSubcaption, setFinalSubcaption] = useState('');
+  const { i18n } = useTranslation();
+  const lang = (i18n.language || 'ru').slice(0, 2);
+  const letterHeading = headingEdit ?? (recipientName.trim() ? `${recipientName.trim()}, ${{ ru: 'это тебе', uz: 'bu senga', en: 'this is for you' }[lang] || 'это тебе'}` : '');
+  const finalCaption = captionEdit ?? recipientName.trim();
   const [photoUrl, setPhotoUrl] = useState(null);
   const [paletteId, setPaletteId] = useState('senti');
   const [cropZoom, setCropZoom] = useState(1);
   const [cropX, setCropX] = useState(0.5);
   const [cropY, setCropY] = useState(0.42);
-  const [answersText, setAnswersText] = useState('дата | 15 ноября\nвремя | 19:00\nместо | кофейня на Регистане\nеда | суши');
+  const [answersText, setAnswersText] = useState('');
   const [memories, setMemories] = useState([]);
-  const [memoryCaptions, setMemoryCaptions] = useState('первая встреча\nтвой смех\nнаше море');
-  const [skyDate, setSkyDate] = useState('2026-02-14T21:00');
+  const [memoryCaptions, setMemoryCaptions] = useState('');
+  const [skyDate, setSkyDate] = useState('');
   const [skyLat, setSkyLat] = useState('39.65');
   const [skyLon, setSkyLon] = useState('66.96');
   const [skyPlace, setSkyPlace] = useState('Самарканд');
@@ -43,27 +52,52 @@ export default function GalaxyLetterLabPage() {
     setPhotoUrl(url);
   }
 
-  const paragraphs = paragraphText.split('\n').map((l) => l.trim()).filter(Boolean);
+  // Ровно это же уходит получателю, поэтому предпросмотр и письмо не расходятся
+  const letter = {
+    lang,
+    recipientName: recipientName.trim(),
+    letterHeading,
+    letterParagraphs: paragraphText.split('\n').map((l) => l.trim()).filter(Boolean),
+    senderName: senderName.trim(),
+    photoUrl,
+    finalCaption,
+    finalSubcaption,
+    paletteId,
+    memories: memories.map((url, i) => ({ url, caption: memoryCaptions.split('\n')[i]?.trim() || '' })),
+    skyMoment: skyDate ? { date: skyDate, lat: skyLat, lon: skyLon, place: skyPlace } : null,
+    answerStars: answersText.split('\n').map((l) => {
+      const [label, value] = l.split('|').map((x) => x.trim());
+      return value ? { label, value } : null;
+    }).filter(Boolean),
+    cropZoom,
+    cropX,
+    cropY,
+  };
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0b0818', display: 'flex', flexWrap: 'wrap', gap: 24, padding: 24, fontFamily: '"Manrope", sans-serif' }}>
-      <div style={{ width: 320, flexShrink: 0, color: '#e6e2ff' }}>
-        <h1 style={{ fontSize: 16, marginBottom: 4 }}>🧪 Galaxy Letter — лаборатория</h1>
+    <div style={{ minHeight: '100vh', background: '#0b0818', display: 'flex', flexWrap: 'wrap', gap: 24, padding: 20, fontFamily: '"Manrope", sans-serif' }}>
+      <div style={{ width: 'min(320px, 100%)', flexShrink: 0, color: '#e6e2ff' }}>
+        <h1 style={{ fontSize: 16, marginBottom: 4 }}>Космическое письмо</h1>
         <p style={{ fontSize: 12, opacity: 0.6, marginBottom: 20 }}>
-          Не публичный маршрут. Настрой данные слева, смотри справа, жми «сначала», чтобы перезапустить.
+          Заполните поля, посмотрите письмо в рамке телефона и создайте ссылку для отправки.
         </p>
 
+        <Field label="Язык подсказок в письме">
+          <select value={lang} onChange={(e) => i18n.changeLanguage(e.target.value)} style={inputStyle}>
+            {SUPPORTED_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+          </select>
+        </Field>
         <Field label="Имя получателя">
-          <input value={recipientName} onChange={(e) => setRecipientName(e.target.value)} style={inputStyle} />
+          <input value={recipientName} onChange={(e) => setRecipientName(e.target.value)} placeholder="Амира" style={inputStyle} />
         </Field>
         <Field label="Заголовок письма">
-          <input value={letterHeading} onChange={(e) => setLetterHeading(e.target.value)} style={inputStyle} />
+          <input value={letterHeading} onChange={(e) => setLetterHeading(e.target.value)} placeholder="Амира, это тебе" style={inputStyle} />
         </Field>
         <Field label="Текст письма (строка = абзац)">
           <textarea value={paragraphText} onChange={(e) => setParagraphText(e.target.value)} rows={6} style={{ ...inputStyle, resize: 'vertical' }} />
         </Field>
         <Field label="Подпись отправителя">
-          <input value={senderName} onChange={(e) => setSenderName(e.target.value)} style={inputStyle} />
+          <input value={senderName} onChange={(e) => setSenderName(e.target.value)} placeholder="Данияр" style={inputStyle} />
         </Field>
         <Field label="Фото для портрета-из-частиц">
           <input type="file" accept="image/*" onChange={handleFile} style={{ fontSize: 12, color: '#cfc9ff' }} />
@@ -94,14 +128,14 @@ export default function GalaxyLetterLabPage() {
             onChange={(e) => setMemories(Array.from(e.target.files || []).slice(0, 7).map((file) => URL.createObjectURL(file)))} />
         </Field>
         <Field label="Подписи к фото (строка = фото)">
-          <textarea value={memoryCaptions} onChange={(e) => setMemoryCaptions(e.target.value)} rows={3}
+          <textarea value={memoryCaptions} onChange={(e) => setMemoryCaptions(e.target.value)} rows={3} placeholder={'первая встреча\nтвой смех\nнаше море'}
             style={{ ...inputStyle, resize: 'vertical' }} />
         </Field>
-        <Field label="Ответы получателя (метка | значение)">
-          <textarea value={answersText} onChange={(e) => setAnswersText(e.target.value)} rows={4}
+        <Field label="Звёзды с подписями (метка | значение, необязательно)">
+          <textarea value={answersText} onChange={(e) => setAnswersText(e.target.value)} rows={4} placeholder={'дата | 15 ноября\nвремя | 19:00\nместо | кофейня на Регистане'}
             style={{ ...inputStyle, resize: 'vertical' }} />
         </Field>
-        <Field label="Звёздная карта: ночь и место">
+        <Field label="Звёздная карта: ночь и место (необязательно)">
           <input type="datetime-local" value={skyDate} onChange={(e) => setSkyDate(e.target.value)} style={inputStyle} />
           <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
             <input value={skyLat} onChange={(e) => setSkyLat(e.target.value)} placeholder="широта" style={inputStyle} />
@@ -115,10 +149,10 @@ export default function GalaxyLetterLabPage() {
           </select>
         </Field>
         <Field label="Подпись на портрете">
-          <input value={finalCaption} onChange={(e) => setFinalCaption(e.target.value)} style={inputStyle} />
+          <input value={finalCaption} onChange={(e) => setFinalCaption(e.target.value)} placeholder="Амира" style={inputStyle} />
         </Field>
         <Field label="Подпись мельче">
-          <input value={finalSubcaption} onChange={(e) => setFinalSubcaption(e.target.value)} style={inputStyle} />
+          <input value={finalSubcaption} onChange={(e) => setFinalSubcaption(e.target.value)} placeholder="я люблю тебя очень-очень сильно" style={inputStyle} />
         </Field>
 
         <button
@@ -129,40 +163,26 @@ export default function GalaxyLetterLabPage() {
             background: '#5a3fc0', color: '#fff', fontWeight: 600, cursor: 'pointer',
           }}
         >
-          ▶ Перезапустить сцену
+          ▶ Посмотреть сначала
         </button>
+
+        <SharePanel letter={letter} />
 
         {!photoUrl && (
           <p style={{ fontSize: 11, color: '#f5c768', marginTop: 12, lineHeight: 1.5 }}>
-            Без фото финальная сцена не соберёт частицы — загрузи любую фотографию (локально, никуда не отправляется).
+            Без фото финальная сцена не соберёт частицы — загрузите любую фотографию. До создания ссылки она остаётся в вашем браузере.
           </p>
         )}
       </div>
 
       <div style={{
-        width: 375, height: 760, borderRadius: 36, overflow: 'hidden',
+        width: 'min(375px, 100%)', height: 760, borderRadius: 36, overflow: 'hidden',
         boxShadow: '0 0 0 10px #1a1430, 0 30px 80px -20px rgba(0,0,0,0.7)',
-        position: 'relative', flexShrink: 0,
+        position: 'sticky', top: 20, alignSelf: 'flex-start', flexShrink: 0,
       }}>
         <GalaxyLetterScene
           key={runKey}
-          recipientName={recipientName}
-          letterHeading={letterHeading}
-          letterParagraphs={paragraphs}
-          senderName={senderName}
-          photoUrl={photoUrl}
-          finalCaption={finalCaption}
-          finalSubcaption={finalSubcaption}
-          paletteId={paletteId}
-          memories={memories.map((url, i) => ({ url, caption: memoryCaptions.split('\n')[i]?.trim() || '' }))}
-          skyMoment={skyDate ? { date: skyDate, lat: skyLat, lon: skyLon, place: skyPlace } : null}
-          answerStars={answersText.split('\n').map((l) => {
-            const [label, value] = l.split('|').map((x) => x.trim());
-            return value ? { label, value } : null;
-          }).filter(Boolean)}
-          cropZoom={cropZoom}
-          cropX={cropX}
-          cropY={cropY}
+          {...letter}
           onRestartRequest={() => setRunKey((k) => k + 1)}
         />
       </div>

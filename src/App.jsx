@@ -18,6 +18,7 @@ import PaymentStatus from './app-builder/PaymentStatus.jsx';
 // каталог звёзд) попадала в основной бандл каждого посетителя senti.uz,
 // и ленивая загрузка сцены в приглашении теряла смысл.
 const GalaxyLetterLabPage = lazy(() => import('./features/galaxy-letter/GalaxyLetterLabPage.jsx'));
+const LetterPage = lazy(() => import('./features/galaxy-letter/LetterPage.jsx'));
 
 // Адрес админки нарочно не угадываемый и не в публичных ссылках сайта —
 // /admin слишком легко найти перебором ботов. Поменять адрес, если он
@@ -32,6 +33,8 @@ const ADMIN_PATH = '/xujayin';
 function PageViewTracker() {
   const location = useLocation();
   useEffect(() => {
+    // адрес личного письма — и есть ключ к нему, в статистику он не попадает
+    if (location.pathname.startsWith('/letter/')) return;
     trackPageView(location.pathname);
   }, [location.pathname]);
   return null;
@@ -88,6 +91,7 @@ export default function App() {
             (ни в лендинге, ни в дашборде, ни в sitemap). Убрать перед тем,
             как фича станет частью обычного флоу конструктора. */}
         <Route path="/lab/galaxy-letter" element={<Suspense fallback={null}><GalaxyLetterLabPage /></Suspense>} />
+        <Route path="/letter/:id" element={<Suspense fallback={null}><LetterPage /></Suspense>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
