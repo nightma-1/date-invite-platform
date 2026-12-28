@@ -16,7 +16,6 @@ export function pickEmoji(text) {
   const parts = window.Intl?.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].map((x) => x.segment) : [text.replace(/[\p{L}\p{N}\s]/gu, '')];
   return parts.filter((x) => x && isEmoji(x)).at(-1) || '';
 }
-export const EMOJI_IDEAS = ['😂', '🥰', '😎', '🐱', '🐶', '🦊', '⚽', '🎮', '🎧', '☕', '🍕', '✈️'];
 
 const M = {
   miss: ['🥺', 'скучаю', 'Кто-то по тебе скучает', 'sog‘indim', 'Kimdir sizni sog‘inyapti'],

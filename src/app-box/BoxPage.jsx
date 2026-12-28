@@ -18,7 +18,7 @@ import { SHOP_TEXTS } from './shopTexts.js';
 import { isNewYearSeason } from '../lib/newyearSeason.js';
 import { boxStats, isRightGuess, LEVELS, levelOf, lettersToNext } from '../lib/boxLevels.js';
 import { demoBox } from './boxDemo.js';
-import { EMOJI_IDEAS, mood, ownEmoji, pickEmoji } from '../lib/boxFeelings.js';
+import { mood, ownEmoji, pickEmoji } from '../lib/boxFeelings.js';
 import { DeleteBox } from './DeleteBox.jsx';
 import { chestSvg, storyBlob } from './boxArt.js';
 import { placeToys, SPOTS, toySvg } from './treeArt.js';
@@ -645,6 +645,7 @@ function DemoPage() {
 function OwnToy({ value, onChange, t }) {
   const emoji = ownEmoji(value);
   const [open, setOpen] = useState(Boolean(emoji));
+  const [had] = useState(open); // открыли кнопкой — сразу показываем клавиатуру
   const [bad, setBad] = useState(false);
   const active = open && Boolean(emoji);
   function type(e) {
@@ -656,8 +657,7 @@ function OwnToy({ value, onChange, t }) {
   return (
     <div className="bx-own">
       <div><span className={`bx-ownball${active ? ' is-on' : ''}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: toySvg(emoji ? value : 'own:✨') }} />
-        <input value={emoji} onChange={type} onFocus={(e) => e.target.select()} placeholder={t.ownPh} aria-label={t.ownToy} autoComplete="off" /></div>
-      <div className="bx-emo">{EMOJI_IDEAS.map((e) => <button key={e} type="button" aria-pressed={emoji === e} onClick={() => { setBad(false); onChange(`own:${e}`); }}>{e}</button>)}</div>
+        <input value={emoji} onChange={type} onFocus={(e) => e.target.select()} autoFocus={!had} placeholder={t.ownPh} aria-label={t.ownToy} autoComplete="off" /></div>
       <p className="bx-fieldnote" role={bad ? 'alert' : undefined}>{bad ? t.ownBad : t.ownNote}</p>
     </div>
   );
