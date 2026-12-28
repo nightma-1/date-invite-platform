@@ -237,3 +237,9 @@
 .bx-flip-back.has-photo{justify-content:flex-end;padding-bottom:26px;background-size:cover;background-position:center;color:#fff;text-shadow:0 1px 6px #000a}.bx-flip-after audio{display:block;width:100%;margin:0 0 14px}
 .bx-flip:has(.has-photo) .bx-flipper{width:270px;height:270px}
 @media(prefers-reduced-motion:reduce){.bx-glint{animation:none}}
+/* Чувство к письму: свёрнутая строка */
+.bx-fold{margin:0 0 18px;border:1.5px solid #EBCFD6;border-radius:16px;background:#fff}
+.bx-foldbtn{display:flex;width:100%;min-height:50px;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;border:0;background:none;color:#5A163E;font:600 15px Onest,sans-serif;text-align:left;cursor:pointer}
+.bx-foldbtn small{display:inline-block;white-space:nowrap;font-weight:500;font-size:13px;opacity:.7}.bx-foldbtn b{overflow-wrap:anywhere}.bx-foldbtn svg{flex:none;transition:transform .2s}.bx-foldbtn[aria-expanded=true] svg{transform:rotate(180deg)}
+#bx-feel{padding:4px 14px 14px}.bx-feels{margin:0}.bx-feels button[aria-pressed=true]{background:#8E2A5B;color:#fff;border-color:#8E2A5B}.bx-feels+input{margin-top:10px!important;margin-bottom:0!important}
+@media(prefers-reduced-motion:reduce){.bx-foldbtn svg{transition:none}}
