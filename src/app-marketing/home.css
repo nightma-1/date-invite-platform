@@ -77,3 +77,17 @@
 .hm-card .hm-row-bday p,.hm-card .hm-row-box p{color:#6B5661}
 /* поводы раскрыты — розовая карточка не тянется пустой полосой */
 @media(min-width:860px){.hm-cards:has(.hm-cta[aria-expanded=true]) .hm-date{align-self:start}}
+
+/* Компактнее: образцы показывают суть, а не занимают весь экран */
+.hm-row-sorry{background:#3B2A4A;color:#fff}.hm-row-sorry p{color:#DCCFE8}
+.hm-card.hm-congrats,.hm-date{align-content:start}
+.hm-sample{max-width:250px;min-height:0}.hm-date .hm-sample>div{zoom:.88}
+.hm-samples ul{grid-template-columns:repeat(3,minmax(0,104px));justify-content:center;gap:14px}.hm-samples ul.is-two{grid-template-columns:repeat(2,minmax(0,104px))}
+@media(min-width:860px){.hm-sample{max-width:240px}.hm-date .hm-sample>div{zoom:.8}.hm-card{padding:24px;grid-template-columns:168px 1fr}.hm-card.hm-congrats{padding:24px}.hm-date{gap:14px;padding:24px 24px 22px;grid-template-columns:1fr}
+.hm-cap{grid-template-columns:116px 1fr}.hm-samples ul{gap:22px}.hm-samples b{font-size:14px}}
+.hm-sample{max-width:212px}.hm-date .hm-sample>div{zoom:.74}
+/* подписи вокруг образца не мельчают вместе с карточкой */
+.hm-date .hm-sample>div>p:first-of-type{font-size:19.5px!important;margin:0 -46px 12px!important}.hm-date .hm-sample>div>p:last-of-type{font-size:17px!important;margin:12px -46px 0!important}
+.hm-date .hm-sample>div>button{font-size:18px!important}
+@media(min-width:860px){.hm-date{align-content:space-between}.hm-samples ul{grid-template-columns:repeat(3,minmax(0,112px));gap:14px}.hm-samples b{font-size:13px;white-space:nowrap}.hm-samples small{font-size:12.5px}
+.hm-letters .hm-art{max-width:150px;margin:0 auto}}

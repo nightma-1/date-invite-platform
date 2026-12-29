@@ -176,7 +176,7 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: 'музей пока недоступен' });
   }
 
-  // Поводы: клиентам открыт только день рождения, у него своя цена.
+  // Поводы: у каждого открытого клиентам своя цена (src/lib/occasions.js).
   // Повод читаем из базы, а не из запроса, — подменить его клиент не может.
   const occasionAmount = invitation.kind === 'occasion' ? occasionPrice(invitation.occasion?.scn) : null;
   if (invitation.kind === 'occasion' && occasionAmount === null) {
@@ -578,7 +578,7 @@ async function saveOccasionDraft(res, userSupabase, userId, body) {
   const occasion = cleanOccasion(body?.occasion);
   if (!occasion) return res.status(400).json({ error: 'заполните, кому и от кого' });
 
-  // Клиентам открыты день рождения и Новый год, остальные поводы — владельцам сервиса
+  // Клиентам открыты день рождения, Новый год и извинение, остальные поводы — владельцам сервиса
   if (!isPublicOccasion(occasion.scn)) {
     const { data: profile } = await getAdmin().from('profiles').select('is_admin').eq('id', userId).maybeSingle();
     if (!profile?.is_admin) return res.status(403).json({ error: 'этот повод пока недоступен' });
