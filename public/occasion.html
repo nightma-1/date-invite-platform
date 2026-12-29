@@ -278,6 +278,13 @@ textarea.pinput{min-height:84px;resize:none}
 
 /* sorry */
 [data-occ=sorry] .ic:not(:has(.media)){padding-top:38px}
+/* с фото карточка должна поместиться на экран вместе с текстом и кнопкой */
+[data-step=confess] .media.photo,[data-step=peace] .media.photo{aspect-ratio:8/5}
+[data-occ=sorry] .letter{min-height:0}
+[data-step=confess] .name.xl.long,[data-step=yes] .name.xl.long{font-size:34px;line-height:1.08}
+[data-step=confess] .ic:has(.media) .name.xl{font-size:36px}
+[data-step=confess] .ic:has(.media) .name.xl.long{font-size:28px;line-height:1.12}
+.name{overflow-wrap:anywhere}
 .rain i{position:absolute;width:3px;height:12px;border-radius:3px;background:#B9A9C2;animation:fall .9s linear infinite}
 @keyframes fall{from{transform:translateY(0);opacity:.9}to{transform:translateY(50px);opacity:0}}
 .rb{opacity:0;transform:scale(.3);transform-origin:50% 100%;transform-box:fill-box;transition:opacity .6s,transform .9s cubic-bezier(.3,1.4,.5,1)}
@@ -913,7 +920,10 @@ function TX(c){const uz=c.lang==='uz',p=c.polite,f=c.toF,ff=c.fromF,hasFrom=!!c.
     song:n=>['С днём рождения тебя','С днём рождения тебя',`С днём рождения, ${n}`,'С днём рождения тебя']};
 }
 /* Извинение: свои тексты на двух языках. Узбекский — на «sen»: пишут близкому. */
-function SX(c){const f=c.toF,ff=c.fromF,to=c.to,from=esc(c.from);
+function SX(c){const T=SXbase(c),o=(window.__OCC&&window.__OCC.texts)||{},own=k=>typeof o[k]==='string'&&o[k].trim()?o[k].trim().slice(0,60):'';
+  // свои заголовки автора; wrong экранируется при выводе по словам, остальные — здесь
+  return{...T,cover:own('cover')?esc(own('cover')):T.cover,wrong:own('wrong')||T.wrong,instead:own('instead')?esc(own('instead')):T.instead,q:own('q')?esc(own('q')):T.q,yes:own('yes')?esc(own('yes')):T.yes,peace:own('peace')?esc(own('peace')):T.peace}}
+function SXbase(c){const f=c.toF,ff=c.fromF,to=c.to,from=esc(c.from);
   if(c.lang==='uz')return{
     wrote:`${from} yozdi`,cover:`${esc(to)}, senga bir gapim bor`,open:'Ochish',wrong:'Men nohaq edim.',next:'Keyingi',
     deal:'yarashish bitimi',instead:'Uzr o‘rniga',coupon:'KUPON №',stamp:'sulh',
@@ -1135,8 +1145,8 @@ R.end=c=>{const love=st.branch!=='meh',T=TX(c);
   document.querySelectorAll('[data-inert]').forEach(b=>b.onclick=()=>{S.tap();postStep('make_same');window.open(SAME_URL(c),'_blank','noopener')})}]};
 
 R.confess=c=>{const T=SX(c);return[`${slotMedia()}<p class="label" ${fd(.1)}>${esc(c.to)},</p>
-    <h1 class="name xl" style="text-align:left;align-self:flex-start" id="ttl"></h1>
-    <div class="letter" id="rs"></div>
+    <h1 class="name xl${T.wrong.length>22?' long':''}" style="text-align:left;align-self:flex-start" id="ttl"></h1>
+    <div class="letter" id="rs" style="min-height:${Math.ceil(c.reason.length/32)*26}px"></div>
     <span class="note-s sign" id="sg">${c.from?`— ${esc(c.from)}`:''}</span>
     <button class="yes" id="nx" hidden>${T.next}</button>`,()=>{
   const t=T.wrong;$('#ttl').innerHTML=t.split(' ').map((w,i)=>`<span class="w" style="animation-delay:${(.2+i*.22).toFixed(2)}s">${esc(w)}</span>`).join(' ');
@@ -1160,7 +1170,7 @@ R.ask=c=>{const T=SX(c);return[`${media(cloudSVG()+rainH,'rainy','ваше фо�
     n=>{notify(T.nTime);st.branch='time';go('time')})}]};
 
 R.yes=c=>{const T=SX(c);return[`${media(cloudSVG(),'sunny')}
-    <h1 class="name xl" ${fd(.15)}>${T.peace}</h1>
+    <h1 class="name xl${T.peace.length>12?' long':''}" ${fd(.15)}>${T.peace}</h1>
     ${c.from?`<span ${fdc('note-s',.28)}>${T.knows}</span>`:''}
     <div id="rbox" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px" ${fd(.42)}>
       <p class="hint" style="margin:0">${T.replyQ}</p>
@@ -1190,7 +1200,7 @@ function progress(c){const l=steps(c),i=l.indexOf(st.step);$('#prog').innerHTML=
 function go(step,instant){
   clearT();$('#lights').classList.remove('on');shade(0);
   stopMic();stopVoice();st.step=step;const c=cfg();progress(c);postStep(step);
-  screenEl.dataset.occ=c.scn;
+  screenEl.dataset.occ=c.scn;screenEl.dataset.step=step;
   const [html,bind]=R[step](c);applyMood(c,step);
   const old=deck.querySelector('.slot:not(.leaving)');
   const slot=document.createElement('div');slot.className='slot';
