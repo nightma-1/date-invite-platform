@@ -112,6 +112,7 @@ const DEFAULT_WISH = {
   newyear: 'С Новым годом! Пусть этот год будет лёгким и щедрым на всё, что ты любишь.',
 };
 
+const MAX_PEACE = 5; // купонов мира в одном извинении
 const STEPS = 4; // кого · что скажем · фото и голос · проверка
 const FORM_KEY = 'senti:occasion-form';
 const DRAFT_KEY = 'senti:occasion-draft';
@@ -167,6 +168,7 @@ export default function OccasionBuilder() {
   const [since, setSince] = useState('');
   const [reason, setReason] = useState(saved?.reason || '');
   const [peace, setPeace] = useState(() => saved?.peace || []); // пусто: купон не появится без выбора автора
+  const [ownPeace, setOwnPeace] = useState('');
   // Фото и GIF: до публикации — локальные blob: для превью, в хранилище
   // файлы уходят при оплате. Первое — обложка, остальные — слайдшоу.
   const [photos, setPhotos] = useState([]); // [{ file, url }]
@@ -372,7 +374,27 @@ export default function OccasionBuilder() {
     setStage('pay');
   }
 
+  // Свой купон мира. Если человек вписал и сразу нажал «Дальше», тоже добавляем.
+  function addOwnPeace() {
+    const text = ownPeace.replace(/\s+/g, ' ').trim();
+    if (!text) return true;
+    if (!peace.some((p) => p.toLowerCase() === text.toLowerCase())) {
+      if (peace.length >= MAX_PEACE) { setError(t.sorry.ownFull); return false; }
+      setPeace([...peace, text]);
+      track('occasion_peace_own');
+    }
+    setOwnPeace('');
+    setError(null);
+    return true;
+  }
+  function togglePeace(p) {
+    if (peace.includes(p)) { setPeace(peace.filter((x) => x !== p)); setError(null); return; }
+    if (peace.length >= MAX_PEACE) { setError(t.sorry.ownFull); return; }
+    setPeace([...peace, p]);
+  }
+
   function goStep(next) {
+    if (isSorry && step === 1 && next > 1 && !addOwnPeace()) return;
     if (next > 0 && step === 0 && (!to.trim() || !from.trim())) { setError(!to.trim() ? t.needTo : t.needFrom); return; }
     setError(null);
     setStep(next);
@@ -699,9 +721,18 @@ export default function OccasionBuilder() {
                   <Field label={t.sorry.peace}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       {PEACE[lang].map((p) => (
-                        <Chip key={p} on={peace.includes(p)}
-                          onClick={() => setPeace((cur) => (cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p]))}>{p}</Chip>
+                        <Chip key={p} on={peace.includes(p)} onClick={() => togglePeace(p)}>{p}</Chip>
                       ))}
+                      {peace.filter((p) => !PEACE[lang].includes(p)).map((p) => (
+                        <Chip key={p} on onClick={() => togglePeace(p)}>{p} <span aria-hidden="true" style={{ marginLeft: 4 }}>×</span></Chip>
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                      <input value={ownPeace} onChange={(e) => setOwnPeace(e.target.value)} maxLength={40} enterKeyHint="done"
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addOwnPeace(); } }}
+                        placeholder={t.sorry.ownPh} aria-label={t.sorry.ownPh} style={{ ...inputStyle, minWidth: 0 }} />
+                      <button type="button" onClick={addOwnPeace} disabled={!ownPeace.trim()}
+                        style={{ ...yesStyle, flex: 'none', padding: '0 18px', minHeight: 48, fontSize: 15, boxShadow: 'none', opacity: ownPeace.trim() ? 1 : 0.5 }}>{t.sorry.ownAdd}</button>
                     </div>
                     <span style={{ color: C.muted, fontSize: 13 }}>{t.sorry.peaceHint}</span>
                   </Field>
