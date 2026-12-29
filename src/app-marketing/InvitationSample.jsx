@@ -23,7 +23,7 @@ import { track } from '../lib/analytics.js';
 // данных, чтобы посетитель мог сам дойти до конца и понять, что получит
 // его адресат. Ничего никуда не отправляется — это витрина, а не реальное
 // приглашение.
-export default function InvitationSample() {
+export default function InvitationSample({ heading = false }) {
   const { t, i18n } = useTranslation();
 
   // Тексты образца владелец правит в админке (раздел «Образец на главной»).
@@ -114,10 +114,11 @@ export default function InvitationSample() {
 
   return (
     <div>
-      {/* Без подписи карточку принимали за настоящее приглашение от кого-то */}
-      <p style={{ textAlign: 'center', fontFamily: T.font, fontSize: 14.5, fontWeight: 700, lineHeight: 1.35, color: T.dark, margin: '0 0 12px', textWrap: 'balance' }}>
+      {/* На главной без подписи карточку принимали за настоящее приглашение.
+          На /date похожая строка уже стоит над образцом. */}
+      {heading && <p style={{ textAlign: 'center', fontFamily: T.font, fontSize: 14.5, fontWeight: 700, lineHeight: 1.35, color: T.dark, margin: '0 0 12px', textWrap: 'balance' }}>
         {t('landing.sampleTitle')}
-      </p>
+      </p>}
       {/* Точки прогресса по всему сценарию демо — не только внутри одного экрана */}
       <div style={{ display: 'flex', justifyContent: 'center', gap: 7, marginBottom: 14 }}>
         {Array.from({ length: STEP_COUNT }).map((_, i) => (

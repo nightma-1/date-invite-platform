@@ -90,7 +90,7 @@ export default function Home() {
     date: (
       <div key="date" className="hm-card hm-date">
         <Link to="/date" className="hm-body" onClick={go('date')}><h2>{t.date[0]}</h2><p>{t.date[1]}</p><em>{t.from(money(INVITATION_PRICE))}</em></Link>
-        <div className="hm-sample"><InvitationSample /></div>
+        <div className="hm-sample"><InvitationSample heading /></div>
       </div>
     ),
     congrats: (
