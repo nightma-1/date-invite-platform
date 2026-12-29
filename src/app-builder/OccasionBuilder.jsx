@@ -117,17 +117,10 @@ const DEFAULT_WISH = {
 const MAX_PHOTOS = 5;
 const MAX_PEACE = 5; // купонов мира в одном извинении
 const STEPS = 4; // кого · что скажем · фото и голос · проверка
+// Извинение: один шаг конструктора — один экран получателя, в конце проверка
+const SORRY_SCREENS = ['cover', 'confess', 'peace', 'ask', 'yes'];
 const FORM_KEY = 'senti:occasion-form';
 const DRAFT_KEY = 'senti:occasion-draft';
-
-function useDebounced(value, ms) {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
 
 function readJson(key) {
   try { return JSON.parse(window.localStorage.getItem(key) || 'null'); } catch { return null; }
@@ -157,7 +150,7 @@ export default function OccasionBuilder() {
   const linkScn = isPublicOccasion(searchParams.get('scn')) ? searchParams.get('scn') : null;
   const sameScn = !linkScn || linkScn === saved?.scn; // вернулись со входа на тот же повод
   const [scn, setScn] = useState(linkScn || saved?.scn || 'bday');
-  const [step, setStep] = useState(sameScn && saved?.resume ? STEPS - 1 : 0);
+  const [step, setStep] = useState(sameScn && saved?.resume ? ((linkScn || saved?.scn) === 'sorry' ? SORRY_SCREENS.length : STEPS - 1) : 0);
   const formTop = useRef(null);
   const [to, setTo] = useState(saved?.to || '');
   const [toF, setToF] = useState(saved?.toF ?? true);
@@ -341,7 +334,6 @@ export default function OccasionBuilder() {
     setPhotoError(null);
     const url = URL.createObjectURL(file);
     setPhotos((cur) => [...cur.filter((p) => slotOf(p) !== slot), { file, url, slot }]);
-    setFraming(url);
     track('occasion_slot_photo', { slot });
   }
   function patchPhoto(url, patch) { setPhotos((cur) => cur.map((p) => (p.url === url ? { ...p, ...patch } : p))); }
@@ -370,16 +362,13 @@ export default function OccasionBuilder() {
     setPhotos((cur) => [cur.find((p) => p.url === url), ...cur.filter((p) => p.url !== url)]);
   }
 
-  const previewOccasion = useDebounced(occasion, 600);
   const mediaType = (p) => p.type || p.file?.type || '';
   const frameOf = (p) => ({ ...(p.slot ? { slot: p.slot } : {}), ...(p.x != null ? { x: p.x } : {}), ...(p.y != null ? { y: p.y } : {}), ...(p.z != null ? { z: p.z } : {}) });
-  // Кадр двигают непрерывно, а рамка превью перезагружается целиком — ждём паузу
-  const previewPhotosKey = useDebounced(JSON.stringify(usedPhotos.map((p) => ({ url: p.url, type: mediaType(p), ...frameOf(p) }))), 500);
-  const previewPhotos = useMemo(() => JSON.parse(previewPhotosKey), [previewPhotosKey]);
-  const framed = step === 2 ? usedPhotos.find((p) => p.url === framing) : null;
+  const previewPhotos = usedPhotos.map((p) => ({ url: p.url, type: mediaType(p), ...frameOf(p) }));
+  const framed = !isSorry && step === 2 ? usedPhotos.find((p) => p.url === framing) : null;
   // Превью показывает тот экран, для которого сейчас выбирают кадр
-  const previewStep = !framed ? '' : isSorry ? framed.slot : usedPhotos.indexOf(framed) === 0 ? 'cover' : 'msg';
-  const previewKey = JSON.stringify(previewOccasion) + previewPhotosKey + previewStep + (voice?.url || '') + (song?.url || '') + demoMidnight;
+  const previewStep = isSorry ? SORRY_SCREENS[step] || 'cover'
+    : framed ? (usedPhotos.indexOf(framed) === 0 ? 'cover' : 'msg') : step === 1 ? 'msg' : step === 3 ? 'cover' : '';
 
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   const missing = !to.trim() ? t.needTo
@@ -422,7 +411,7 @@ export default function OccasionBuilder() {
   }
 
   function goStep(next) {
-    if (isSorry && step === 1 && next > 1 && !addOwnPeace()) return;
+    if (isSorry && step === 2 && next > 2 && !addOwnPeace()) return;
     if (next > 0 && step === 0 && (!to.trim() || !from.trim())) { setError(!to.trim() ? t.needTo : t.needFrom); return; }
     setError(null);
     setStep(next);
@@ -679,8 +668,32 @@ export default function OccasionBuilder() {
     );
   }
 
+  // Фото текущего экрана извинения: добавить, сдвинуть, приблизить, заменить
+  const slotField = (slot) => {
+    const p = usedPhotos.find((x) => x.slot === slot);
+    const input = <input key={slot} type="file" accept={PHOTO_ACCEPT} aria-label={p ? t.sorry.photoSwap : t.sorry.photoAdd} onChange={(e) => pickSlot(e, slot)} style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} />;
+    const link = { ...ghostLink, minHeight: 44, fontSize: 14, fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' };
+    return (
+      <Field label={t.sorry.photo}>
+        {p ? (
+          <PhotoFraming key={p.url} photo={p} isVideo={mediaType(p).startsWith('video/')} t={t} colors={C} onChange={(patch) => patchPhoto(p.url, patch)}>
+            <label style={{ ...link, position: 'relative', color: C.cherry }}>{t.sorry.photoSwap}{input}</label>
+            <button type="button" onClick={() => removePhoto(p.url)} style={link}>{t.remove}</button>
+          </PhotoFraming>
+        ) : (
+          <>
+            <label style={{ position: 'relative', display: 'grid', placeItems: 'center', minHeight: 92, borderRadius: 16, border: `1.5px dashed ${C.cherry}`, background: C.ground, color: C.cherry, fontWeight: 700, fontSize: 15, cursor: 'pointer', textAlign: 'center', padding: 12 }}>+ {t.sorry.photoAdd}{input}</label>
+            <span style={{ color: C.muted, fontSize: 13 }}>{t.sorry.photoHint} {t.fileTypes}.</span>
+          </>
+        )}
+        {photoError && <span role="alert" style={{ color: C.cherry, fontSize: 13 }}>{photoError === 'again' ? t.photoAgain : photoError}</span>}
+      </Field>
+    );
+  };
+
   const nothingAdded = !usedPhotos.length && !(rich && (voice || song));
-  const last = step === STEPS - 1;
+  const steps = isSorry ? SORRY_SCREENS.length + 1 : STEPS;
+  const last = step === steps - 1;
   const backTo = editId ? '/dashboard' : '/';
   const testScenarios = SCENARIOS.filter((s) => !isPublicOccasion(s.id));
   return (
@@ -690,11 +703,11 @@ export default function OccasionBuilder() {
         <Link to="/" aria-label="Senti"><img src="/logo.png" alt="Senti" /></Link>
         {bilingual && <Toggle options={[['Русский', 'ru'], ['O‘zbekcha', 'uz']]} value={lang} onChange={(v) => { i18n.changeLanguage(v); track('occasion_lang', { lang: v }); }} />}
       </header>
-      <div className="ob-bar" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step + 1} aria-label={t.stepOf(step + 1, STEPS)}><i style={{ width: `${((step + 1) / STEPS) * 100}%` }}><span aria-hidden="true">{isNy ? '⭐' : '❤️'}</span></i></div>
+      <div className="ob-bar" role="progressbar" aria-valuemin={1} aria-valuemax={steps} aria-valuenow={step + 1} aria-label={t.stepOf(step + 1, steps)}><i style={{ width: `${((step + 1) / steps) * 100}%` }}><span aria-hidden="true">{isNy ? '⭐' : '❤️'}</span></i></div>
 
       <div className="ob-wrap ob-grid" ref={formTop}>
         <section className="ob-form">
-          <p className="ob-step">{t.stepOf(step + 1, STEPS)}</p>
+          <p className="ob-step">{t.stepOf(step + 1, steps)}</p>
           <h1>{scenario === 'sorry' ? t.stepsSorry[step] : t.steps[step]}</h1>
           <div className="ob-fields" key={step}>
             {step === 0 && !editId && (
@@ -738,14 +751,14 @@ export default function OccasionBuilder() {
               )}
               </>
             )}
-            {step === 1 && (
+            {(step === 1 || (isSorry && step === 2)) && (
               <>
-              {scenario === 'sorry' ? (
-                <>
+              {isSorry ? (step === 1 ? (
                   <Field label={t.sorry.reason}>
                     <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={160} rows={3}
                       placeholder={t.sorry.reasonPh} style={{ ...inputStyle, resize: 'vertical' }} />
                   </Field>
+              ) : (
                   <Field label={t.sorry.peace}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       {PEACE[lang].map((p) => (
@@ -764,7 +777,7 @@ export default function OccasionBuilder() {
                     </div>
                     <span style={{ color: C.muted, fontSize: 13 }}>{t.sorry.peaceHint}</span>
                   </Field>
-                </>
+              )
               ) : rich ? (
                 <Field label={t.wish}>
                   <textarea value={wish} onChange={(e) => setWish(e.target.value)} maxLength={220} rows={4} style={{ ...inputStyle, resize: 'vertical' }} />
@@ -783,36 +796,32 @@ export default function OccasionBuilder() {
               )}
               </>
             )}
-            {step === 2 && (
+            {isSorry && step === 3 && <p style={{ color: C.muted, fontSize: 15, lineHeight: 1.55, margin: 0 }}>{t.sorry.calm}</p>}
+            {isSorry && step === 4 && <p style={{ color: C.muted, fontSize: 15, lineHeight: 1.55, margin: 0 }}>{t.sorry.yesHint}</p>}
+            {isSorry && !last && (step !== 2 || peace.length > 0) && slotField(SORRY_SCREENS[step])}
+            {!isSorry && step === 2 && (
               <>
-              <Field label={isSorry ? t.sorry.photo : t.photos}>
+              <Field label={t.photos}>
                 <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                  {(slots || usedPhotos.map((p) => p.url)).map((key, i) => {
-                    const p = slots ? usedPhotos.find((x) => x.slot === key) : usedPhotos[i];
-                    const name = slots ? t.sorry.slots[key] : i === 0 ? t.cover : '';
+                  {usedPhotos.map((p, i) => {
+                    const key = p.url;
+                    const name = i === 0 ? t.cover : '';
                     const box = { width: 84, height: 68, borderRadius: 12, overflow: 'hidden', display: 'block' };
                     return (
                       <div key={key} style={{ position: 'relative', width: 84 }}>
-                        {p ? (
                           <button type="button" onClick={() => setFraming(framing === p.url ? null : p.url)} aria-label={`${name} ${t.frameEdit}`} aria-expanded={framing === p.url}
                             style={{ ...box, padding: 0, border: 0, background: C.blush, cursor: 'pointer', boxShadow: framing === p.url ? `0 0 0 3px ${C.cherry}` : 'none' }}>
                             {mediaType(p).startsWith('video/')
                               ? <video src={p.url} muted autoPlay loop playsInline style={{ width: '100%', height: '100%', display: 'block', ...framingStyle(p) }} />
                               : <img src={p.url} alt="" style={{ width: '100%', height: '100%', display: 'block', ...framingStyle(p) }} />}
                           </button>
-                        ) : (
-                          <label style={{ ...box, boxSizing: 'border-box', border: `1.5px dashed ${C.line}`, background: C.ground, cursor: 'pointer', display: 'grid', placeItems: 'center', fontSize: 24, color: C.cherry }}>
-                            <span aria-hidden="true">+</span>
-                            <input type="file" aria-label={`${t.add} ${name}`} accept={PHOTO_ACCEPT} onChange={(e) => pickSlot(e, key)} style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} />
-                          </label>
-                        )}
-                        {p && <button type="button" aria-label={`${t.remove} ${name}`} onClick={() => removePhoto(p.url)}
+                        {<button type="button" aria-label={`${t.remove} ${name}`} onClick={() => removePhoto(p.url)}
                           style={{ position: 'absolute', top: -8, right: -8, width: 28, height: 28, borderRadius: 14, border: 0, background: C.ink, color: '#fff', cursor: 'pointer', fontSize: 15, lineHeight: '28px', padding: 0 }}>×</button>}
                         {name && <span style={{ display: 'block', textAlign: 'center', fontSize: 12, marginTop: 5, lineHeight: 1.25, color: p ? C.cherry : C.muted, fontWeight: 700 }}>{name}</span>}
                       </div>
                     );
                   })}
-                  {!slots && photos.length < MAX_PHOTOS && (
+                  {photos.length < MAX_PHOTOS && (
                     <label style={{ ...inputStyle, width: 'auto', cursor: 'pointer', color: C.muted }}>
                       {t.add}
                       <input type="file" multiple accept={PHOTO_ACCEPT} onChange={pickPhotos} style={{ display: 'none' }} />
@@ -822,13 +831,13 @@ export default function OccasionBuilder() {
                 {framed && (
                   <div style={{ marginTop: 10 }}>
                     <PhotoFraming key={framed.url} photo={framed} isVideo={mediaType(framed).startsWith('video/')} t={t} colors={C}
-                      aspect={!isSorry && usedPhotos.indexOf(framed) > 0 ? '1 / 1' : '5 / 4'} onChange={(patch) => patchPhoto(framed.url, patch)}>
-                      {!isSorry && usedPhotos.indexOf(framed) > 0 && <button type="button" onClick={() => makeCover(framed.url)} style={{ ...ghostLink, minHeight: 44, fontSize: 14, fontWeight: 700, textDecoration: 'none' }}>{t.makeCover}</button>}
+                      aspect={usedPhotos.indexOf(framed) > 0 ? '1 / 1' : '5 / 4'} onChange={(patch) => patchPhoto(framed.url, patch)}>
+                      {usedPhotos.indexOf(framed) > 0 && <button type="button" onClick={() => makeCover(framed.url)} style={{ ...ghostLink, minHeight: 44, fontSize: 14, fontWeight: 700, textDecoration: 'none' }}>{t.makeCover}</button>}
                       <button type="button" onClick={() => setFraming(null)} style={{ ...ghostLink, minHeight: 44, fontSize: 14, fontWeight: 700, color: C.cherry, textDecoration: 'none' }}>{t.frameDone}</button>
                     </PhotoFraming>
                   </div>
                 )}
-                <span style={{ color: C.muted, fontSize: 12 }}>{isSorry ? t.sorry.photoHint : t.photosHint} {t.fileTypes}.</span>
+                <span style={{ color: C.muted, fontSize: 12 }}>{t.photosHint} {t.fileTypes}.</span>
                 {photoError && <span style={{ color: C.cherry, fontSize: 13 }}>{photoError === 'again' ? t.photoAgain : photoError}</span>}
               </Field>
               {rich && (
@@ -899,9 +908,9 @@ export default function OccasionBuilder() {
                 <dl className="ob-sum">
                   <div><dt>{t.to}</dt><dd>{to || '—'}</dd><button type="button" onClick={() => goStep(0)}>{t.change}</button></div>
                   <div><dt>{isSorry ? t.sorry.reason : t.wish}</dt><dd>{(scenario === 'sorry' ? reason : rich ? wish : otherWishes[scenario]) || '—'}</dd><button type="button" onClick={() => goStep(1)}>{t.change}</button></div>
-                  <div><dt>{isSorry ? t.stepsSorry[2] : t.steps[2]}</dt><dd>{nothingAdded ? t.sumNone : [usedPhotos.length ? `${t.sumPhotos}: ${usedPhotos.length}` : null, rich && voice ? t.sumVoice : null, rich && song ? t.sumSong : null].filter(Boolean).join(', ')}</dd><button type="button" onClick={() => goStep(2)}>{t.change}</button></div>
+                  {isSorry && <div><dt>{t.sorry.peace}</dt><dd>{peace.join(', ') || '—'}</dd><button type="button" onClick={() => goStep(2)}>{t.change}</button></div>}
+                  <div><dt>{isSorry ? t.sumPhotos : t.steps[2]}</dt><dd>{nothingAdded ? t.sumNone : [usedPhotos.length ? `${t.sumPhotos}: ${usedPhotos.length}` : null, rich && voice ? t.sumVoice : null, rich && song ? t.sumSong : null].filter(Boolean).join(', ')}</dd><button type="button" onClick={() => goStep(isSorry ? 0 : 2)}>{t.change}</button></div>
                 </dl>
-                {isSorry && <p style={{ color: C.muted, fontSize: 14, lineHeight: 1.5, margin: 0 }}>{t.sorry.calm}</p>}
               </>
             )}
             {error && <p role="alert" style={{ color: C.cherry, margin: 0, fontWeight: 700 }}>{error}</p>}
@@ -911,21 +920,22 @@ export default function OccasionBuilder() {
               ? <Link to={backTo} className="ob-back" aria-label={t.prev}>←</Link>
               : <button type="button" className="ob-back" aria-label={t.prev} onClick={() => goStep(step - 1)}>←</button>}
             <button type="button" className="ob-next" disabled={publishing || (last && isAdmin === null)} onClick={() => (last ? onPublishClick() : goStep(step + 1))}>
-              {last ? (publishing ? t.saving : editId ? t.saveEdit : free ? t.publishFree : t.pay(fmt(price))) : step === 2 && nothingAdded ? t.skip : t.next}
+              {last ? (publishing ? t.saving : editId ? t.saveEdit : free ? t.publishFree : t.pay(fmt(price))) : !isSorry && step === 2 && nothingAdded ? t.skip : t.next}
             </button>
           </div>
         </section>
 
-          <section aria-label={t.preview} className={last ? 'ob-preview is-last' : 'ob-preview'}>
+          <section aria-label={t.preview} className={last || isSorry ? 'ob-preview is-last' : 'ob-preview'}>
             <p style={{ ...labelStyle, margin: '0 0 8px', textAlign: 'center' }}>{t.preview}</p>
             <div style={{ height: 'min(760px, 80vh)', borderRadius: 28, overflow: 'hidden', background: '#1C0B16' }}>
               <OccasionFrame
-                key={previewKey}
+                key={demoMidnight}
+                live
                 occasion={{
-                  ...previewOccasion,
-                  to: previewOccasion.to || t.toPh,
+                  ...occasion,
+                  to: occasion.to || t.toPh,
                   // имени автора ещё нет — экраны пишут без рода («тебе приготовили»)
-                  from: previewOccasion.from || '',
+                  from: occasion.from || '',
                   // в превью сразу показываем сам повод; полночь — по кнопке ниже
                   openAt: '',
                   demoMidnight: demoMidnight > 0,

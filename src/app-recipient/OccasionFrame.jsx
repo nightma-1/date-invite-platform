@@ -10,7 +10,7 @@
  * /api/telegram/notify, и автор получает сообщение в бот.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { track } from '../lib/analytics.js';
 
@@ -23,10 +23,16 @@ export function occasionSrc(occasion) {
   return `/occasion.html#${encodeURIComponent(JSON.stringify(occasion || {}))}`;
 }
 
-export default function OccasionFrame({ slug, occasion, isPreview = false, style }) {
+export default function OccasionFrame({ slug, occasion, isPreview = false, live = false, style }) {
   const frameRef = useRef(null);
   const logRef = useRef([]);
   const queueRef = useRef(Promise.resolve());
+  // live — образец в конструкторе: адрес рамки не меняем, правки шлём сообщением,
+  // поэтому экран обновляется сразу и не начинается с начала
+  const [firstSrc] = useState(() => occasionSrc(occasion));
+  const json = live ? JSON.stringify(occasion) : '';
+  const push = () => frameRef.current?.contentWindow?.postMessage({ source: 'senti-builder', occasion: JSON.parse(json) }, window.location.origin);
+  useEffect(() => { if (live) push(); }, [json]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     function onMessage(e) {
@@ -68,7 +74,8 @@ export default function OccasionFrame({ slug, occasion, isPreview = false, style
     <iframe
       ref={frameRef}
       title="Senti"
-      src={occasionSrc(occasion)}
+      src={live ? firstSrc : occasionSrc(occasion)}
+      onLoad={live ? push : undefined}
       allow="autoplay; vibrate; microphone"
       style={{ display: 'block', width: '100%', height: isPreview ? '100%' : '100dvh', border: 0, ...style }}
     />

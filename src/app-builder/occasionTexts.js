@@ -167,7 +167,7 @@ export const WISHES_NY = {
 export const UI = {
   ru: {
     back: '← Мои приглашения',
-    steps: ['Кого поздравляем?', 'Что скажем?', 'Фото и голос', 'Всё верно?'], stepsSorry: ['Кому это?', 'За что извиняешься?', 'Фото', 'Всё верно?'],
+    steps: ['Кого поздравляем?', 'Что скажем?', 'Фото и голос', 'Всё верно?'], stepsSorry: ['Кому это?', 'За что извиняешься?', 'Предложение мира', 'Главный вопрос', 'После «Да»', 'Всё верно?'],
     stepOf: (n, of) => `Шаг ${n} из ${of}`, next: 'Дальше', skip: 'Дальше без фото', prev: 'Назад', change: 'Изменить', adminMore: 'Другие поводы, видишь только ты',
     sumNone: 'Не добавлены', sumPhotos: 'Фото', sumVoice: 'голос', sumSong: 'музыка',
     title: 'Поздравление с днём рождения',
@@ -176,9 +176,9 @@ export const UI = {
     occSorry: 'Попросить прощения',
     sorry: {
       reason: 'За что извиняешься', reasonPh: 'Коротко и честно. Например: за то, что опоздал на час.',
-      peace: 'Предложение мира', peaceHint: 'Каждое станет купоном, до 5. Можно не выбирать.', ownPh: 'Свой вариант', ownAdd: 'Добавить', ownFull: 'Можно до 5 купонов. Убери один, чтобы добавить новый.',
-      photo: 'Фото или GIF на каждый экран', photoHint: 'Можно без фото: тогда останутся наши рисунки.',
-      slots: { cover: 'Обложка', confess: 'Признание', peace: 'Купоны', ask: 'Вопрос', yes: 'После «Да»' },
+      peace: 'Предложение мира', peaceHint: 'Каждое станет купоном, до 5. Можно не выбирать, тогда этого экрана не будет.', ownPh: 'Свой вариант', ownAdd: 'Добавить', ownFull: 'Можно до 5 купонов. Убери один, чтобы добавить новый.',
+      photo: 'Фото или GIF на этом экране', photoAdd: 'Добавить фото или GIF', photoSwap: 'Заменить', photoHint: 'Можно без фото.',
+      yesHint: 'Здесь тебя простили. Получатель сможет ответить реакцией или словами, и ответ придёт тебе.',
       calm: 'Кнопка «Нет» убегает пять раз, потом превращается в «Мне нужно время». Так у человека всегда есть честный ответ.',
     },
     occasion: 'Повод', occBday: 'День рождения', occNy: 'Новый год 🎄',
@@ -228,7 +228,7 @@ export const UI = {
   },
   uz: {
     back: '← Mening taklifnomalarim',
-    steps: ['Kimni tabriklaymiz?', 'Nima deymiz?', 'Rasm va ovoz', 'Hammasi to‘g‘rimi?'], stepsSorry: ['Kimga?', 'Nima uchun uzr?', 'Rasm', 'Hammasi to‘g‘rimi?'],
+    steps: ['Kimni tabriklaymiz?', 'Nima deymiz?', 'Rasm va ovoz', 'Hammasi to‘g‘rimi?'], stepsSorry: ['Kimga?', 'Nima uchun uzr?', 'Yarashish taklifi', 'Asosiy savol', '«Ha»dan keyin', 'Hammasi to‘g‘rimi?'],
     stepOf: (n, of) => `${of} qadamdan ${n}-qadam`, next: 'Davom etish', skip: 'Rasmsiz davom etish', prev: 'Orqaga', change: 'O‘zgartirish', adminMore: 'Boshqa bayramlar, faqat siz ko‘rasiz',
     sumNone: 'Qo‘shilmagan', sumPhotos: 'Rasm', sumVoice: 'ovoz', sumSong: 'musiqa',
     title: 'Tug‘ilgan kun tabrigi',
@@ -237,9 +237,9 @@ export const UI = {
     occSorry: 'Kechirim so‘rash',
     sorry: {
       reason: 'Nima uchun uzr so‘raysiz', reasonPh: 'Qisqa va samimiy. Masalan: bir soat kechikkanim uchun.',
-      peace: 'Yarashish taklifi', peaceHint: 'Har biri kuponga aylanadi, 5 tagacha. Tanlamasangiz ham bo‘ladi.', ownPh: 'O‘z variantingiz', ownAdd: 'Qo‘shish', ownFull: '5 tagacha kupon mumkin. Yangisini qo‘shish uchun bittasini olib tashlang.',
-      photo: 'Har bir ekranga rasm yoki GIF', photoHint: 'Rasmsiz ham mumkin: unda bizning suratlar qoladi.',
-      slots: { cover: 'Muqova', confess: 'Iqror', peace: 'Kuponlar', ask: 'Savol', yes: '«Ha»dan keyin' },
+      peace: 'Yarashish taklifi', peaceHint: 'Har biri kuponga aylanadi, 5 tagacha. Tanlamasangiz, bu ekran bo‘lmaydi.', ownPh: 'O‘z variantingiz', ownAdd: 'Qo‘shish', ownFull: '5 tagacha kupon mumkin. Yangisini qo‘shish uchun bittasini olib tashlang.',
+      photo: 'Shu ekrandagi rasm yoki GIF', photoAdd: 'Rasm yoki GIF qo‘shish', photoSwap: 'Almashtirish', photoHint: 'Rasmsiz ham mumkin.',
+      yesHint: 'Bu yerda sizni kechirishdi. Qabul qiluvchi belgi yoki so‘z bilan javob beradi, javob sizga keladi.',
       calm: '«Yo‘q» tugmasi besh marta qochadi, keyin «Menga vaqt kerak»ka aylanadi. Shunda insonda doim rostgo‘y javob imkoni qoladi.',
     },
     occasion: 'Sabab', occBday: 'Tug‘ilgan kun', occNy: 'Yangi yil 🎄',

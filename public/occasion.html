@@ -134,7 +134,8 @@ canvas.rainc{position:absolute;inset:0;z-index:2;pointer-events:none}
 @keyframes dealIn{from{opacity:0;transform:translate(115%,30px) rotate(16deg)}to{opacity:1;transform:rotate(var(--tilt,-1.6deg))}}
 @keyframes dealOut{to{opacity:0;transform:translate(-120%,-10px) rotate(-18deg)}}
 .tape{position:absolute;top:-12px;left:50%;width:92px;height:26px;margin-left:-46px;background:var(--tape);transform:rotate(-4deg);z-index:2}
-.media.photo img,.media.photo video{width:100%;height:100%;object-fit:cover;display:block}
+/* absolute обязателен: в сетке height:100% считался от самого фото, и кадр автора не работал */
+.media.photo img,.media.photo video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .media{position:relative;width:100%;aspect-ratio:5/4;border-radius:16px;overflow:hidden;background:var(--blush);display:grid;place-items:center;transition:background-color .9s}
 .media svg{width:100%;height:100%;display:block;overflow:visible}
 .media .ph{position:absolute;left:10px;bottom:8px;font-family:var(--text);font-size:11px;font-weight:600;color:var(--muted)}
@@ -151,6 +152,7 @@ canvas.rainc{position:absolute;inset:0;z-index:2;pointer-events:none}
 .uline{background:linear-gradient(transparent 60%,var(--apricot) 60%,var(--apricot) 88%,transparent 88%);padding:0 2px}
 .fade{opacity:0;animation:fadeUp .6s cubic-bezier(.2,.8,.2,1) forwards}
 @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.slot.still .fade,.slot.still .w{animation:none!important;opacity:1!important}
 .w{display:inline-block;opacity:0;animation:fadeUp .5s ease forwards}
 
 /* buttons */
@@ -406,7 +408,7 @@ html,body{margin:0;background:#1C0B16}
 (function(){
 const $=s=>document.querySelector(s);
 const screenEl=$('#screen'),deck=$('#deck'),logEl=$('#log'),fxc=$('#fx'),fx=fxc.getContext('2d');
-const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const RM0=matchMedia('(prefers-reduced-motion: reduce)').matches;let RM=RM0;
 let timers=[];
 const later=(fn,ms)=>{const t=setTimeout(fn,ms);timers.push(t);return t};
 const every=(fn,ms)=>{const t=setInterval(fn,ms);timers.push(t);return t};
@@ -944,8 +946,8 @@ function photosOf(){const o=window.__OCC||{};let a=Array.isArray(o.photos)?o.pho
 const isVid=x=>/\.(mp4|webm)(\?|#|$)/i.test(x.url)||(x.type||'').startsWith('video/');
 /* Кадр, который выбрал автор: точка в процентах и масштаб (см. PhotoFraming.jsx) */
 const frame=x=>{const n=(v,d,a,b)=>Number.isFinite(v)?Math.min(b,Math.max(a,v)):d,px=n(x.x,50,0,100),py=n(x.y,50,0,100),z=n(x.z,1,1,3);
-  return ` style="object-position:${px}% ${py}%;transform:scale(${z});transform-origin:${px}% ${py}%"`};
-const mediaEl=x=>isVid(x)?`<video src="${esc(x.url)}"${frame(x)} autoplay muted loop playsinline></video>`:`<img src="${esc(x.url)}"${frame(x)} alt="">`;
+  return `object-position:${px}% ${py}%;transform:scale(${z});transform-origin:${px}% ${py}%`};
+const mediaEl=x=>isVid(x)?`<video src="${esc(x.url)}" style="${frame(x)}" autoplay muted loop playsinline></video>`:`<img src="${esc(x.url)}" style="${frame(x)}" alt="">`;
 
 /* Заставка «Коснись, чтобы открыть»: браузер не даёт звук до первого касания,
    а у дня рождения салют со звуком есть всегда — в полночь или сразу после
@@ -1211,6 +1213,26 @@ function restart(){
   const ps=window.__OCC&&window.__OCC.previewStep;if(ps==='yes')st.branch='yes';if(ps)st.tapped=true;
   size();const all=steps(cfg());go(all.includes(ps)?ps:all[0],true);
 }
+/* Живой образец в конструкторе: автор печатает или двигает фото, а экран меняется
+   сразу, без перезагрузки рамки. Принимаем сообщения только от своей же страницы. */
+let quietT=0;
+function goQuiet(step){clearTimeout(quietT);RM=true;st.tilt=(st.tilt+TILTS.length-1)%TILTS.length;go(step,true);
+  const s=deck.querySelector('.slot:not(.leaving)');if(s)s.classList.add('still');
+  quietT=setTimeout(()=>{RM=RM0;applyMood(cfg(),st.step)},80)}
+function live(o){const was=window.__OCC||{};window.__OCC=o;if(!st.step)return;
+  if(was.scn!==o.scn||was.lang!==o.lang){restart();return}
+  const bare=x=>JSON.stringify({...x,previewStep:'',photos:(x.photos||[]).map(p=>[p.url,p.slot])});
+  const ps=o.previewStep||'',moved=ps!==(was.previewStep||''),same=bare(was)===bare(o);
+  if(ps)st.branch=ps==='yes'?'yes':null;
+  const all=steps(cfg()),want=ps==='peace'&&!all.includes(ps)?'ask':ps;
+  const to=all.includes(want)?want:all.includes(st.step)?st.step:all[0];
+  if(to!==st.step){parts=[];moved?go(to):goQuiet(to);return}
+  if(!same){goQuiet(to);return}
+  const now=deck.querySelector('.slot:not(.leaving)');if(!now)return;
+  const c=coverPhoto(),el=now.querySelector('.media.photo img,.media.photo video');if(c&&el)el.style.cssText=frame(c);
+  now.querySelectorAll('.slides .pola').forEach((p,i)=>{const x=photosOf()[i],m=p.querySelector('img,video');if(x&&m)m.style.cssText=frame(x)})}
+addEventListener('message',e=>{if(parent===window||e.source!==parent||e.origin!==location.origin)return;
+  if(e.data&&e.data.source==='senti-builder'&&e.data.occasion)live(e.data.occasion)});
 document.querySelectorAll('input[name=scn]').forEach(r=>r.addEventListener('change',restart));
 $('#early').addEventListener('change',()=>{if(cfg().scn==='bday')restart()});
 $('#since').addEventListener('change',()=>{if(cfg().scn==='anniv')restart()});
