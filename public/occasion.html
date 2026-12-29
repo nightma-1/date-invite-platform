@@ -274,6 +274,7 @@ textarea.pinput{min-height:84px;resize:none}
 @keyframes floaty{to{transform:translateY(-130px) scale(1.4);opacity:0}}
 
 /* sorry */
+[data-occ=sorry] .ic:not(:has(.media)){padding-top:38px}
 .rain i{position:absolute;width:3px;height:12px;border-radius:3px;background:#B9A9C2;animation:fall .9s linear infinite}
 @keyframes fall{from{transform:translateY(0);opacity:.9}to{transform:translateY(50px);opacity:0}}
 .rb{opacity:0;transform:scale(.3);transform-origin:50% 100%;transform-box:fill-box;transition:opacity .6s,transform .9s cubic-bezier(.3,1.4,.5,1)}
@@ -904,6 +905,27 @@ function TX(c){const uz=c.lang==='uz',p=c.polite,f=c.toF,ff=c.fromF,hasFrom=!!c.
     tapOpen:'Коснись, чтобы открыть',soundTip:'🔊 включи звук',
     song:n=>['С днём рождения тебя','С днём рождения тебя',`С днём рождения, ${n}`,'С днём рождения тебя']};
 }
+/* Извинение: свои тексты на двух языках. Узбекский — на «sen»: пишут близкому. */
+function SX(c){const f=c.toF,ff=c.fromF,to=c.to,from=esc(c.from);
+  if(c.lang==='uz')return{
+    wrote:`${from} yozdi`,cover:`${esc(to)}, senga bir gapim bor`,open:'Ochish',wrong:'Men nohaq edim.',next:'Keyingi',
+    deal:'yarashish bitimi',instead:'Uzr o‘rniga',coupon:'KUPON №',stamp:'sulh',
+    q:'Meni kechirasanmi?',yes:'Ha, kechiraman ❤️',no:['Yo‘q','Aniqmi?','Yana o‘ylab ko‘r','Iltimos-da','Oxirgi imkoniyat'],time:'Menga vaqt kerak',
+    nYes:n=>`${to} kechirdi 🤍${n?` «Yo‘q»ni ${n} marta bosishga urindi.`:''}`,
+    nTime:`${to} javob berdi: «Menga vaqt kerak». Unga biroz vaqt bering, hozircha yozmay turing.`,
+    peace:'Yarashdik',knows:`${from} allaqachon biladi`,same:'Xuddi shunday yaratish',
+    ok:'Mayli.',willKnow:`${from} o‘qiganingni bilib oladi.`,ask:'Biror narsa yozmoqchimisan? Majburiy emas.',send:'Yuborish',back:'← Savolga qaytish',
+    nBack:`${to} savolga qaytdi.`,empty:'Hech narsa yozilmagan. Sahifani shunchaki yopsang ham bo‘ladi.',nWrote:t=>`${to} yozdi: «${t}»`,sent:'Yuborildi.'};
+  return{
+    wrote:`${from} ${g(ff,'написала','написал')}`,cover:`${esc(to)}, мне нужно кое-что сказать`,open:'Открыть',wrong:g(ff,'Я была не права.','Я был не прав.'),next:'Дальше',
+    deal:'мирный договор',instead:'В качестве извинения',coupon:'КУПОН №',stamp:'мир',
+    q:'Ты меня простишь?',yes:'Да, прощаю ❤️',no:['Нет','Точно?','Подумай ещё','Ну пожалуйста','Последний шанс'],time:'Мне нужно время',
+    nYes:n=>to+' '+g(f,'простила','простил')+' 🤍'+tried(c,n),
+    nTime:to+' '+g(f,'ответила','ответил')+': «Мне нужно время». Лучше дать '+g(f,'ей','ему')+' паузу и не писать сразу.',
+    peace:'Мир',knows:`${from} уже знает`,same:'Сделать такое же',
+    ok:'Хорошо.',willKnow:`${from} узнает, что ты ${g(f,'прочитала','прочитал')}.`,ask:'Хочешь что-то ответить? Необязательно.',send:'Отправить',back:'← Вернуться к вопросу',
+    nBack:to+' '+g(f,'вернулась','вернулся')+' к вопросу.',empty:'Поле пустое. Можно просто закрыть страницу.',nWrote:t=>to+' '+g(f,'написала','написал')+': «'+t+'»',sent:'Отправлено.'};
+}
 /* «Сделать такое же» ведёт в конструктор поздравлений с меткой, откуда пришли */
 const SAME_URL=c=>`https://senti.uz/builder/occasion?scn=${encodeURIComponent(c.scn)}&utm_source=occasion&utm_medium=recipient&utm_campaign=${encodeURIComponent(c.scn)}`;
 /* Все фото автора (до 5). Старые поздравления хранили одно поле photo. */
@@ -978,10 +1000,11 @@ R.cover=c=>{
       <button class="yes glow" id="open" ${fd(.45)}>${T.open}</button>
       <span ${fdc('note-s',.55)}>${T.sound}</span>`,()=>{later(()=>rise(14),500);$('#open').onclick=()=>{S.tap();buzz(20);bgmStart();next()}}];
   }
+  const T=SX(c);
   return[`${media(cloudSVG()+rainH,'rainy','ваше фото или GIF')}
-    <p class="label" ${fd(.15)}>${esc(c.from)} ${g(c.fromF,'написала','написал')}</p>
-    <h1 class="name" ${fd(.22)}>${esc(c.to)}, мне нужно кое-что сказать</h1>
-    <button class="yes glow" id="open" ${fd(.4)}>Открыть</button>`,()=>{$('#open').onclick=()=>{S.tap();buzz(20);0;next()}}];
+    ${c.from?`<p class="label" ${fd(.15)}>${T.wrote}</p>`:''}
+    <h1 class="name" ${fd(.22)}>${T.cover}</h1>
+    <button class="yes glow" id="open" ${fd(.4)}>${T.open}</button>`,()=>{$('#open').onclick=()=>{S.tap();buzz(20);0;next()}}];
 };
 
 /* Микрофон: слушаем громкость, на сильный выдох гасим свечи по одной.
@@ -1093,45 +1116,45 @@ R.end=c=>{const love=st.branch!=='meh',T=TX(c);
   if(love){later(()=>{S.bloom();rainHearts(70)},300)}
   document.querySelectorAll('[data-inert]').forEach(b=>b.onclick=()=>{S.tap();postStep('make_same');window.open(SAME_URL(c),'_blank','noopener')})}]};
 
-R.confess=c=>[`<p class="label" ${fd(.1)}>${esc(c.to)},</p>
+R.confess=c=>{const T=SX(c);return[`<p class="label" ${fd(.1)}>${esc(c.to)},</p>
     <h1 class="name xl" style="text-align:left;align-self:flex-start" id="ttl"></h1>
     <div class="letter" id="rs"></div>
-    <span class="note-s sign" id="sg">— ${esc(c.from)}</span>
-    <button class="yes" id="nx" hidden>Дальше</button>`,()=>{
-  const t=g(c.fromF,'Я была не права.','Я был не прав.');$('#ttl').innerHTML=t.split(' ').map((w,i)=>`<span class="w" style="animation-delay:${(.2+i*.22).toFixed(2)}s">${esc(w)}</span>`).join(' ');
+    <span class="note-s sign" id="sg">${c.from?`— ${esc(c.from)}`:''}</span>
+    <button class="yes" id="nx" hidden>${T.next}</button>`,()=>{
+  const t=T.wrong;$('#ttl').innerHTML=t.split(' ').map((w,i)=>`<span class="w" style="animation-delay:${(.2+i*.22).toFixed(2)}s">${esc(w)}</span>`).join(' ');
   if(!RM)later(S.thud,900);
   later(()=>{const show=()=>{$('#sg').style.opacity=1;later(()=>{const b=$('#nx');b.hidden=false;b.classList.add('fade')},400)};if(c.reason)wordsIn($('#rs'),c.reason,.09,show);else show()},RM?0:1300);
-  $('#nx').onclick=()=>{S.tap();next()}}];
+  $('#nx').onclick=()=>{S.tap();next()}}]};
 
-R.peace=c=>[`<p class="label" ${fd(.1)}>мирный договор</p>
-    <p class="name" ${fd(.18)}>В качестве извинения</p>
-    <div class="coupons">${c.peace.map((p,i)=>`<div ${fdc('coupon',.3+i*.2)}><div><small>КУПОН №${i+1}</small><b>${esc(p[0].toUpperCase()+p.slice(1))}</b></div><span class="stamp">мир</span></div>`).join('')}</div>
-    <button class="yes" id="nx" ${fd(.5+c.peace.length*.4)}>Дальше</button>`,()=>{
+R.peace=c=>{const T=SX(c);return[`<p class="label" ${fd(.1)}>${T.deal}</p>
+    <p class="name" ${fd(.18)}>${T.instead}</p>
+    <div class="coupons">${c.peace.map((p,i)=>`<div ${fdc('coupon',.3+i*.2)}><div><small>${T.coupon}${i+1}</small><b>${esc(p[0].toUpperCase()+p.slice(1))}</b></div><span class="stamp">${T.stamp}</span></div>`).join('')}</div>
+    <button class="yes" id="nx" ${fd(.5+c.peace.length*.4)}>${T.next}</button>`,()=>{
   document.querySelectorAll('.stamp').forEach((s,i)=>later(()=>{s.classList.add('hit');S.thud();buzz(22)},RM?0:800+i*420));
-  $('#nx').onclick=()=>{S.tap();next()}}];
+  $('#nx').onclick=()=>{S.tap();next()}}]};
 
-R.ask=c=>[`${media(cloudSVG()+rainH,'rainy','ваше фото или GIF')}
-    <h1 class="name" ${fd(.2)}>Ты меня простишь?</h1>
-    <div ${fd(.3)} style="width:100%">${pair('Да, прощаю ❤️','')}</div>`,()=>{
-  runner($('#area'),$('#yes'),$('#no'),['Нет','Точно?','Подумай ещё','Ну пожалуйста','Последний шанс'],'Мне нужно время',
-    n=>{notify(c.to+' '+g(c.toF,'простила','простил')+' 🤍'+tried(c,n));st.branch='yes';weather('sun',0);evening(false);const md=$('#md');md.classList.remove('rainy');md.classList.add('sunny');const r=$('#rainEl');if(r)r.remove();
+R.ask=c=>{const T=SX(c);return[`${media(cloudSVG()+rainH,'rainy','ваше фото или GIF')}
+    <h1 class="name" ${fd(.2)}>${T.q}</h1>
+    <div ${fd(.3)} style="width:100%">${pair(T.yes,'',T.no[0])}</div>`,()=>{
+  runner($('#area'),$('#yes'),$('#no'),T.no,T.time,
+    n=>{notify(T.nYes(n));st.branch='yes';weather('sun',0);evening(false);const md=$('#md');md.classList.remove('rainy');md.classList.add('sunny');const r=$('#rainEl');if(r)r.remove();
       S.bloom();buzz([30,40,60]);const[x,y]=rel(md);bloom(x,y,90);later(()=>go('yes'),1700)},
-    n=>{notify(c.to+' '+g(c.toF,'ответила','ответил')+': «Мне нужно время». Лучше дать '+g(c.toF,'ей','ему')+' паузу и не писать сразу.');st.branch='time';go('time')})}];
+    n=>{notify(T.nTime);st.branch='time';go('time')})}]};
 
-R.yes=c=>[`${media(cloudSVG(),'sunny')}
-    <h1 class="name xl" ${fd(.15)}>Мир</h1>
-    <span ${fdc('note-s',.28)}>${esc(c.from)} уже знает</span>
-    <div class="end-actions" ${fd(.42)}><button class="yes wide" data-inert>Поделиться в сторис</button><button class="soft wide" data-inert>Сделать такое же</button></div>`,()=>{
-  later(()=>rainHearts(60),300);document.querySelectorAll('[data-inert]').forEach(b=>b.onclick=()=>{S.tap();window.open('https://senti.uz','_blank','noopener')})}];
+R.yes=c=>{const T=SX(c);return[`${media(cloudSVG(),'sunny')}
+    <h1 class="name xl" ${fd(.15)}>${T.peace}</h1>
+    ${c.from?`<span ${fdc('note-s',.28)}>${T.knows}</span>`:''}
+    <div class="end-actions" ${fd(.42)}><button class="soft wide" data-inert>${T.same}</button></div>`,()=>{
+  later(()=>rainHearts(60),300);document.querySelectorAll('[data-inert]').forEach(b=>b.onclick=()=>{S.tap();postStep('make_same');window.open(SAME_URL(c),'_blank','noopener')})}]};
 
-R.time=c=>{evening(true);return[`<p class="name" ${fd(.1)}>Хорошо.</p>
-    <p class="hint" ${fd(.2)}>${esc(c.from)} узнает, что ты ${g(c.toF,'прочитала','прочитал')}.</p>
-    <div id="rbox" style="width:100%;display:flex;flex-direction:column;gap:10px" ${fd(.3)}><label for="tr" class="hint">Хочешь что-то ответить? Необязательно.</label>
-    <textarea class="pinput" id="tr" maxlength="200"></textarea><button class="soft wide" id="snd">Отправить</button></div>
-    <button class="linkbtn" id="back" ${fd(.45)}>← Вернуться к вопросу</button>`,()=>{
-  $('#back').onclick=()=>{S.tap();st.branch=null;notify(c.to+' '+g(c.toF,'вернулась','вернулся')+' к вопросу.');go('ask')};
-  $('#snd').onclick=()=>{const t=$('#tr').value.trim();if(!t){toast('Поле пустое. Можно просто закрыть страницу.');return}S.tap();
-    notify(c.to+' '+g(c.toF,'написала','написал')+': «'+t+'»');$('#rbox').innerHTML='<p class="hint">Отправлено.</p>'}}]};
+R.time=c=>{evening(true);const T=SX(c);return[`<p class="name" ${fd(.1)}>${T.ok}</p>
+    <p class="hint" ${fd(.2)}>${c.from?T.willKnow:''}</p>
+    <div id="rbox" style="width:100%;display:flex;flex-direction:column;gap:10px" ${fd(.3)}><label for="tr" class="hint">${T.ask}</label>
+    <textarea class="pinput" id="tr" maxlength="200"></textarea><button class="soft wide" id="snd">${T.send}</button></div>
+    <button class="linkbtn" id="back" ${fd(.45)}>${T.back}</button>`,()=>{
+  $('#back').onclick=()=>{S.tap();st.branch=null;notify(T.nBack);go('ask')};
+  $('#snd').onclick=()=>{const t=$('#tr').value.trim();if(!t){toast(T.empty);return}S.tap();
+    notify(T.nWrote(t));$('#rbox').innerHTML='<p class="hint">'+T.sent+'</p>'}}]};
 
 const TILTS=['-1.6deg','1.4deg','-1deg','2deg','-2.2deg','1deg'];
 function progress(c){const l=steps(c),i=l.indexOf(st.step);$('#prog').innerHTML=l.map((_,k)=>`<i class="${k<i?'done':k===i?'now':''}"></i>`).join('')}

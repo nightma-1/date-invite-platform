@@ -18,7 +18,7 @@ import { getMyBox, myLastBox } from '../lib/newyearBox.js';
 import { NY_BOX_CLOSE, isBoxSeason, isNewYearSeason } from '../lib/newyearSeason.js';
 import { currentSeason, timeLeft } from '../lib/season.js';
 import SeasonDecor, { SantaHat } from './SeasonDecor.jsx';
-import { BIRTHDAY_PRICE } from '../lib/occasions.js';
+import { BIRTHDAY_PRICE, SORRY_PRICE } from '../lib/occasions.js';
 import { INVITATION_PRICE } from '../lib/promo.js';
 import LanguageSwitcher from '../components/ui/LanguageSwitcher.jsx';
 import { SupportTrigger } from '../components/ui/SupportDialog.jsx';
@@ -81,6 +81,7 @@ function congratsRows(t, lang) {
     ['bday', '🎂', '/builder/occasion?scn=bday', t.from(money(BIRTHDAY_PRICE))],
     ['surprise', '💌', `/surprise?${q}`, t.from(money(BOX_PRICES.surprise))],
     ...(isNewYearSeason() ? [['newyear', '🎆', '/builder/occasion?scn=newyear', t.free]] : []),
+    ['sorry', '🤍', '/builder/occasion?scn=sorry', t.from(money(SORRY_PRICE))],
     ['box', '🎁', `/box?kind=bday&${q}`, t.free],
   ];
 }

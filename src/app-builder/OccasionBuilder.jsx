@@ -1,9 +1,9 @@
 /**
  * © 2026 Senti. Все права защищены (см. LICENSE в корне проекта).
  *
- * Конструктор поводов. День рождения открыт всем и стоит 25 000 сум
- * (src/lib/occasions.js), остальные поводы — «Ты меня простишь?», 8 марта,
- * годовщина, «Горжусь тобой», Новый год — пока видит только владелец
+ * Конструктор поводов. День рождения, Новый год и «Ты меня простишь?» открыты
+ * всем (цены — src/lib/occasions.js), остальные — 8 марта, годовщина,
+ * «Горжусь тобой» — пока видит только владелец
  * сервиса (profiles.is_admin), и публикует их бесплатно. Цену и доступ
  * проверяет сервер (/api/click/create), здесь — только показ.
  *
@@ -26,12 +26,12 @@ import { uploadMedia, validateMediaFile } from '../lib/uploadMedia.js';
 import { getStoredPromo, storePromo, checkPromo, normalizePromo, discounted } from '../lib/promo.js';
 import { PAYME_ENABLED } from '../lib/paymeConfig.js';
 import { pixelInitiateCheckout } from '../lib/metaPixel.js';
-import { occasionPrice, isPublicOccasion, isRichOccasion, nextNewYearDate } from '../lib/occasions.js';
+import { occasionPrice, isPublicOccasion, isRichOccasion, isBilingualOccasion, nextNewYearDate } from '../lib/occasions.js';
 import { useIsAdmin } from '../lib/useIsAdmin.js';
 import { withRetry, isNetworkError } from './publishDraft.js';
 import AuthGate from './AuthGate.jsx';
 import OccasionFrame from '../app-recipient/OccasionFrame.jsx';
-import { ROLES, WISHES, WISHES_NY, UI } from './occasionTexts.js';
+import { ROLES, WISHES, WISHES_NY, PEACE, UI } from './occasionTexts.js';
 
 // Цвета — через CSS-переменные: у Нового года своя тема (ночь, снег, золото), см. THEME_CSS
 const C = {
@@ -95,7 +95,7 @@ function ThemeDecor() {
 const DISPLAY = "'Comfortaa', sans-serif"; // тот же шрифт, что в приглашении на свидание
 const TEXT = DISPLAY;
 
-// Поводы кроме дня рождения — только для владельца и только по-русски
+// Поводы, ещё не открытые клиентам, видит только владелец и только по-русски
 const SCENARIOS = [
   { id: 'bday', label: 'День рождения' },
   { id: 'sorry', label: 'Ты меня простишь?' },
@@ -112,8 +112,6 @@ const DEFAULT_WISH = {
   newyear: 'С Новым годом! Пусть этот год будет лёгким и щедрым на всё, что ты любишь.',
 };
 
-const PEACE_OPTIONS = ['кофе за мной', 'прогулка', 'фильм выбираешь ты', 'молчу весь вечер'];
-const MAX_PHOTOS = 5;
 const STEPS = 4; // кого · что скажем · фото и голос · проверка
 const FORM_KEY = 'senti:occasion-form';
 const DRAFT_KEY = 'senti:occasion-draft';
@@ -167,8 +165,8 @@ export default function OccasionBuilder() {
   const [age, setAge] = useState(saved?.age || '');
   const [gift, setGift] = useState(saved?.gift || '');
   const [since, setSince] = useState('');
-  const [reason, setReason] = useState('');
-  const [peace, setPeace] = useState(['прогулка']);
+  const [reason, setReason] = useState(saved?.reason || '');
+  const [peace, setPeace] = useState(() => saved?.peace || []); // пусто: купон не появится без выбора автора
   // Фото и GIF: до публикации — локальные blob: для превью, в хранилище
   // файлы уходят при оплате. Первое — обложка, остальные — слайдшоу.
   const [photos, setPhotos] = useState([]); // [{ file, url }]
@@ -195,6 +193,9 @@ export default function OccasionBuilder() {
   const scenario = isAdmin || isPublicOccasion(scn) ? scn : 'bday';
   const isBday = scenario === 'bday';
   const isNy = scenario === 'newyear';
+  const isSorry = scenario === 'sorry';
+  const bilingual = isBilingualOccasion(scenario);
+  const maxPhotos = isSorry ? 1 : 5; // у извинения фото только на обложке
   // День рождения и Новый год: язык ru/uz, роли, голосовое, музыка, открытие в 00:00
   const rich = isRichOccasion(scenario);
   const presets = isNy ? WISHES_NY : WISHES;
@@ -223,6 +224,7 @@ export default function OccasionBuilder() {
       if (o.rel) setRel(o.rel);
       if (o.wish) setWish(o.wish);
       setAge(o.age || ''); setGift(o.gift || '');
+      setReason(o.reason || ''); setPeace(Array.isArray(o.peace) ? o.peace : []);
       setOpenMode(o.openAt ? 'midnight' : 'now'); setOpenAt(o.openAt || '');
       const list = Array.isArray(o.photos) && o.photos.length ? o.photos : (o.photo ? [{ url: o.photo, type: o.photoType || '' }] : []);
       setPhotos(list.map((x) => ({ url: x.url, type: x.type || '', existing: true })));
@@ -245,6 +247,9 @@ export default function OccasionBuilder() {
   const lastLang = useRef(lang);
   useEffect(() => {
     if (lastLang.current === lang) return;
+    // купоны мира — на том же языке, что и всё письмо
+    const other = lang === 'uz' ? 'ru' : 'uz';
+    setPeace((cur) => cur.map((p) => (PEACE[other].includes(p) ? PEACE[lang][PEACE[other].indexOf(p)] : p)));
     lastLang.current = lang;
     if (!wish.trim() || allPresets.includes(wish)) setWish(presets[lang][rel][0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -267,11 +272,11 @@ export default function OccasionBuilder() {
   useEffect(() => {
     if (editId) return; // правка не должна оседать в черновике новой формы
     // hadPhotos — только на время входа: после ухода в Telegram файлов уже нет
-    writeJson(FORM_KEY, { resume: stage === 'auth', scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, hadPhotos: stage === 'auth' && (photos.length > 0 || Boolean(voice) || Boolean(song)) });
-  }, [scn, to, toF, from, fromF, rel, wish, age, gift, openMode, openAt, photos.length, voice, song, stage]);
+    writeJson(FORM_KEY, { resume: stage === 'auth', scn, to, toF, from, fromF, rel, wish, age, gift, reason, peace, openMode, openAt, hadPhotos: stage === 'auth' && (photos.length > 0 || Boolean(voice) || Boolean(song)) });
+  }, [scn, to, toF, from, fromF, rel, wish, age, gift, reason, peace, openMode, openAt, photos.length, voice, song, stage]);
 
   const occasion = useMemo(() => {
-    const base = { scn: scenario, lang: rich ? lang : 'ru', to: to.trim(), toF, from: from.trim(), fromF };
+    const base = { scn: scenario, lang: bilingual ? lang : 'ru', to: to.trim(), toF, from: from.trim(), fromF };
     if (scenario === 'sorry') return { ...base, reason: reason.trim(), peace };
     if (rich) {
       const at = openMode !== 'midnight' ? '' : isNy ? (nyMidnightOk ? nyDate : '') : openAt;
@@ -280,7 +285,7 @@ export default function OccasionBuilder() {
     const extra = { wish: (otherWishes[scenario] || '').trim() };
     if (scenario === 'anniv') return { ...base, ...extra, since };
     return { ...base, ...extra };
-  }, [scenario, rich, isBday, isNy, nyDate, nyMidnightOk, lang, to, toF, from, fromF, rel, wish, otherWishes, age, gift, since, reason, peace, openMode, openAt]);
+  }, [scenario, rich, bilingual, isBday, isNy, nyDate, nyMidnightOk, lang, to, toF, from, fromF, rel, wish, otherWishes, age, gift, since, reason, peace, openMode, openAt]);
 
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -319,7 +324,7 @@ export default function OccasionBuilder() {
     const files = [...(e.target.files || [])];
     e.target.value = '';
     if (!files.length) return;
-    const room = MAX_PHOTOS - photos.length;
+    const room = maxPhotos - photos.length;
     const next = [];
     for (const file of files.slice(0, room)) {
       const err = validateMediaFile(file);
@@ -328,7 +333,7 @@ export default function OccasionBuilder() {
     }
     if (next.length) {
       setPhotoError(null);
-      setPhotos((cur) => [...cur, ...next].slice(0, MAX_PHOTOS));
+      setPhotos((cur) => [...cur, ...next].slice(0, maxPhotos));
     }
   }
   function removePhoto(i) {
@@ -343,7 +348,7 @@ export default function OccasionBuilder() {
 
   const previewOccasion = useDebounced(occasion, 600);
   const mediaType = (p) => p.type || p.file?.type || '';
-  const previewPhotos = photos.map((p) => ({ url: p.url, type: mediaType(p) }));
+  const previewPhotos = photos.slice(0, maxPhotos).map((p) => ({ url: p.url, type: mediaType(p) }));
   const previewKey = JSON.stringify(previewOccasion) + previewPhotos.map((p) => p.url).join('|') + (voice?.url || '') + (song?.url || '') + demoMidnight;
 
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
@@ -415,7 +420,7 @@ export default function OccasionBuilder() {
       const reuse = readJson(DRAFT_KEY);
       const uploaded = [];
       // уже загруженные (при правке) оставляем как есть, догружаем только новые
-      for (const p of photos) uploaded.push(p.file ? { url: await uploadMedia(p.file, user.id), type: p.file.type || '' } : { url: p.url, type: p.type || '' });
+      for (const p of photos.slice(0, maxPhotos)) uploaded.push(p.file ? { url: await uploadMedia(p.file, user.id), type: p.file.type || '' } : { url: p.url, type: p.type || '' });
       let finalOccasion = uploaded.length
         ? { ...occasion, photos: uploaded, photo: uploaded[0].url, photoType: uploaded[0].type }
         : occasion;
@@ -624,16 +629,16 @@ export default function OccasionBuilder() {
     );
   }
 
-  const nothingAdded = !photos.length && !voice && !song;
+  const nothingAdded = !photos.length && !(rich && (voice || song));
   const last = step === STEPS - 1;
-  const backTo = editId ? '/dashboard' : '/congrats';
+  const backTo = editId ? '/dashboard' : '/';
   const testScenarios = SCENARIOS.filter((s) => !isPublicOccasion(s.id));
   return (
     <div className={isNy ? 'ob ob-ny' : 'ob'} style={{ minHeight: '100dvh', color: C.ink, fontFamily: TEXT }}>
       <ThemeDecor />
       <header className="ob-top">
         <Link to="/" aria-label="Senti"><img src="/logo.png" alt="Senti" /></Link>
-        {rich && <Toggle options={[['Русский', 'ru'], ['O‘zbekcha', 'uz']]} value={lang} onChange={(v) => { i18n.changeLanguage(v); track('occasion_lang', { lang: v }); }} />}
+        {bilingual && <Toggle options={[['Русский', 'ru'], ['O‘zbekcha', 'uz']]} value={lang} onChange={(v) => { i18n.changeLanguage(v); track('occasion_lang', { lang: v }); }} />}
       </header>
       <div className="ob-bar" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step + 1} aria-label={t.stepOf(step + 1, STEPS)}><i style={{ width: `${((step + 1) / STEPS) * 100}%` }}><span aria-hidden="true">{isNy ? '⭐' : '❤️'}</span></i></div>
 
@@ -647,6 +652,7 @@ export default function OccasionBuilder() {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   <Chip on={isBday} onClick={() => pickScenario('bday')}>🎂 {t.occBday} · {fmt(occasionPrice('bday'))}</Chip>
                   {isPublicOccasion('newyear') && <Chip on={isNy} onClick={() => pickScenario('newyear')}>{t.occNy} · {t.free}</Chip>}
+                  <Chip on={isSorry} onClick={() => pickScenario('sorry')}>🤍 {t.occSorry} · {fmt(occasionPrice('sorry'))}</Chip>
                 </div>
                 {isAdmin && (
                   <details open={!isPublicOccasion(scenario)} style={{ marginTop: 4 }}>
@@ -686,17 +692,18 @@ export default function OccasionBuilder() {
               <>
               {scenario === 'sorry' ? (
                 <>
-                  <Field label="За что извиняешься">
+                  <Field label={t.sorry.reason}>
                     <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={160} rows={3}
-                      placeholder="Коротко и честно. Например: что опоздал на час." style={{ ...inputStyle, resize: 'vertical' }} />
+                      placeholder={t.sorry.reasonPh} style={{ ...inputStyle, resize: 'vertical' }} />
                   </Field>
-                  <Field label="Предложение мира">
+                  <Field label={t.sorry.peace}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {PEACE_OPTIONS.map((p) => (
+                      {PEACE[lang].map((p) => (
                         <Chip key={p} on={peace.includes(p)}
                           onClick={() => setPeace((cur) => (cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p]))}>{p}</Chip>
                       ))}
                     </div>
+                    <span style={{ color: C.muted, fontSize: 13 }}>{t.sorry.peaceHint}</span>
                   </Field>
                 </>
               ) : rich ? (
@@ -719,9 +726,9 @@ export default function OccasionBuilder() {
             )}
             {step === 2 && (
               <>
-              <Field label={t.photos}>
+              <Field label={isSorry ? t.sorry.photo : t.photos}>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                  {photos.map((p, i) => (
+                  {photos.slice(0, maxPhotos).map((p, i) => (
                     <div key={p.url} style={{ position: 'relative', width: 72 }}>
                       <button type="button" onClick={() => makeCover(i)} title={t.cover}
                         style={{ border: i === 0 ? `2px solid ${C.cherry}` : `2px solid transparent`, padding: 0, borderRadius: 12, background: 'none', cursor: 'pointer', display: 'block' }}>
@@ -734,14 +741,14 @@ export default function OccasionBuilder() {
                       {i === 0 && <span style={{ display: 'block', textAlign: 'center', fontSize: 11, color: C.cherry, fontWeight: 600 }}>{t.cover}</span>}
                     </div>
                   ))}
-                  {photos.length < MAX_PHOTOS && (
+                  {photos.length < maxPhotos && (
                     <label style={{ ...inputStyle, width: 'auto', cursor: 'pointer', color: C.muted }}>
                       {t.add}
-                      <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={pickPhotos} style={{ display: 'none' }} />
+                      <input type="file" multiple={maxPhotos > 1} accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={pickPhotos} style={{ display: 'none' }} />
                     </label>
                   )}
                 </div>
-                <span style={{ color: C.muted, fontSize: 12 }}>{t.photosHint} {t.fileTypes}.</span>
+                <span style={{ color: C.muted, fontSize: 12 }}>{isSorry ? t.sorry.photoHint : t.photosHint} {t.fileTypes}.</span>
                 {photoError && <span style={{ color: C.cherry, fontSize: 13 }}>{photoError === 'again' ? t.photoAgain : photoError}</span>}
               </Field>
               {rich && (
@@ -811,9 +818,10 @@ export default function OccasionBuilder() {
               )}
                 <dl className="ob-sum">
                   <div><dt>{t.to}</dt><dd>{to || '—'}</dd><button type="button" onClick={() => goStep(0)}>{t.change}</button></div>
-                  <div><dt>{scenario === 'sorry' ? t.steps[1] : t.wish}</dt><dd>{(scenario === 'sorry' ? reason : rich ? wish : otherWishes[scenario]) || '—'}</dd><button type="button" onClick={() => goStep(1)}>{t.change}</button></div>
-                  <div><dt>{t.steps[2]}</dt><dd>{nothingAdded ? t.sumNone : [photos.length ? `${t.sumPhotos}: ${photos.length}` : null, voice ? t.sumVoice : null, song ? t.sumSong : null].filter(Boolean).join(', ')}</dd><button type="button" onClick={() => goStep(2)}>{t.change}</button></div>
+                  <div><dt>{isSorry ? t.sorry.reason : t.wish}</dt><dd>{(scenario === 'sorry' ? reason : rich ? wish : otherWishes[scenario]) || '—'}</dd><button type="button" onClick={() => goStep(1)}>{t.change}</button></div>
+                  <div><dt>{isSorry ? t.stepsSorry[2] : t.steps[2]}</dt><dd>{nothingAdded ? t.sumNone : [photos.length ? `${t.sumPhotos}: ${Math.min(photos.length, maxPhotos)}` : null, rich && voice ? t.sumVoice : null, rich && song ? t.sumSong : null].filter(Boolean).join(', ')}</dd><button type="button" onClick={() => goStep(2)}>{t.change}</button></div>
                 </dl>
+                {isSorry && <p style={{ color: C.muted, fontSize: 14, lineHeight: 1.5, margin: 0 }}>{t.sorry.calm}</p>}
               </>
             )}
             {error && <p role="alert" style={{ color: C.cherry, margin: 0, fontWeight: 700 }}>{error}</p>}
@@ -842,8 +850,8 @@ export default function OccasionBuilder() {
                   openAt: '',
                   demoMidnight: demoMidnight > 0,
                   photos: previewPhotos,
-                  voice: voice ? { url: voice.url, type: voice.type, dur: voice.dur } : undefined,
-                  song: song ? { url: song.url, type: song.type, name: song.name } : undefined,
+                  voice: rich && voice ? { url: voice.url, type: voice.type, dur: voice.dur } : undefined,
+                  song: rich && song ? { url: song.url, type: song.type, name: song.name } : undefined,
                 }}
                 isPreview
               />

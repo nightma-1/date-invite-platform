@@ -151,9 +151,9 @@ export function occasionText(occasion) {
     newyear: 'с Новым годом',
   }[scn] || 'это тебе';
   const rich = scn === 'bday' || scn === 'newyear';
-  const uz = rich && occasion?.lang === 'uz';
+  const uz = (rich || scn === 'sorry') && occasion?.lang === 'uz';
   const polite = uz && ['mom', 'dad', 'colleague'].includes(occasion?.rel);
-  const uzTitle = scn === 'newyear'
+  const uzTitle = scn === 'sorry' ? 'senga bir gapim bor' : scn === 'newyear'
     ? (polite ? 'Yangi yilingiz bilan' : 'Yangi yiling bilan')
     : (polite ? 'tug‘ilgan kuningiz bilan' : 'tug‘ilgan kuning bilan');
   const title = uz ? uzTitle : headline;

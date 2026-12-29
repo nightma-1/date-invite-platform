@@ -172,6 +172,13 @@ export const UI = {
     sumNone: 'Не добавлены', sumPhotos: 'Фото', sumVoice: 'голос', sumSong: 'музыка',
     title: 'Поздравление с днём рождения',
     titleNy: 'Поздравление с Новым годом',
+    occSorry: 'Попросить прощения',
+    sorry: {
+      reason: 'За что извиняешься', reasonPh: 'Коротко и честно. Например: за то, что опоздал на час.',
+      peace: 'Предложение мира', peaceHint: 'Каждое станет купоном. Можно не выбирать.',
+      photo: 'Фото или GIF', photoHint: 'Будет на обложке вместо грустной тучки. Можно без фото.',
+      calm: 'Кнопка «Нет» убегает пять раз, потом превращается в «Мне нужно время». Так у человека всегда есть честный ответ.',
+    },
     occasion: 'Повод', occBday: 'День рождения', occNy: 'Новый год 🎄',
     midnightNy: 'в полночь 1 января',
     whenHintNy: 'Отправь ссылку заранее: до полуночи 1 января получатель увидит обратный отсчёт, а ровно в 00:00 — салют со своим именем.',
@@ -224,7 +231,14 @@ export const UI = {
     sumNone: 'Qo‘shilmagan', sumPhotos: 'Rasm', sumVoice: 'ovoz', sumSong: 'musiqa',
     title: 'Tug‘ilgan kun tabrigi',
     titleNy: 'Yangi yil tabrigi',
-    occasion: 'Bayram', occBday: 'Tug‘ilgan kun', occNy: 'Yangi yil 🎄',
+    occSorry: 'Kechirim so‘rash',
+    sorry: {
+      reason: 'Nima uchun uzr so‘raysiz', reasonPh: 'Qisqa va samimiy. Masalan: bir soat kechikkanim uchun.',
+      peace: 'Yarashish taklifi', peaceHint: 'Har biri kuponga aylanadi. Tanlamasangiz ham bo‘ladi.',
+      photo: 'Rasm yoki GIF', photoHint: 'Muqovada xafa bulut o‘rnida turadi. Rasmsiz ham mumkin.',
+      calm: '«Yo‘q» tugmasi besh marta qochadi, keyin «Menga vaqt kerak»ka aylanadi. Shunda insonda doim rostgo‘y javob imkoni qoladi.',
+    },
+    occasion: 'Sabab', occBday: 'Tug‘ilgan kun', occNy: 'Yangi yil 🎄',
     midnightNy: '1-yanvar yarim tunda',
     whenHintNy: 'Havolani oldindan yuboring: 1-yanvar yarim tunigacha qabul qiluvchi teskari sanoqni, soat 00:00 da esa o‘z ismi bilan salyutni ko‘radi.',
     songHintNy: 'Birinchi soniyadan oxirigacha yangraydi. Faqat ovozli xabar paytida pasayadi. Faqat foydalanish mumkin bo‘lgan musiqani yuklang.',
@@ -269,4 +283,10 @@ export const UI = {
     songHint: 'Birinchi soniyadan oxirigacha yangraydi va «Happy Birthday» o‘rniga chaladi. Faqat ovozli xabar paytida pasayadi. Faqat foydalanish mumkin bo‘lgan musiqani yuklang.',
     songPick: '🎵 Trek tanlash', songBad: 'MP3, M4A, OGG yoki WAV audio fayl kerak, 10 MB gacha.',
   },
+};
+
+/** Предложения мира в извинении: порядок в обоих языках одинаковый */
+export const PEACE = {
+  ru: ['кофе за мной', 'прогулка', 'фильм выбираешь ты', 'молчу весь вечер'],
+  uz: ['qahva mendan', 'birga sayr', 'filmni sen tanlaysan', 'butun oqshom jim yuraman'],
 };
