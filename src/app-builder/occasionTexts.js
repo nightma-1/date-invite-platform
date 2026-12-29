@@ -175,7 +175,7 @@ export const UI = {
     occSorry: 'Попросить прощения',
     sorry: {
       reason: 'За что извиняешься', reasonPh: 'Коротко и честно. Например: за то, что опоздал на час.',
-      peace: 'Предложение мира', peaceHint: 'Каждое станет купоном. Можно не выбирать.',
+      peace: 'Предложение мира', peaceHint: 'Каждое станет купоном, до 5. Можно не выбирать.', ownPh: 'Свой вариант', ownAdd: 'Добавить', ownFull: 'Можно до 5 купонов. Убери один, чтобы добавить новый.',
       photo: 'Фото или GIF', photoHint: 'Будет на обложке вместо грустной тучки. Можно без фото.',
       calm: 'Кнопка «Нет» убегает пять раз, потом превращается в «Мне нужно время». Так у человека всегда есть честный ответ.',
     },
@@ -234,7 +234,7 @@ export const UI = {
     occSorry: 'Kechirim so‘rash',
     sorry: {
       reason: 'Nima uchun uzr so‘raysiz', reasonPh: 'Qisqa va samimiy. Masalan: bir soat kechikkanim uchun.',
-      peace: 'Yarashish taklifi', peaceHint: 'Har biri kuponga aylanadi. Tanlamasangiz ham bo‘ladi.',
+      peace: 'Yarashish taklifi', peaceHint: 'Har biri kuponga aylanadi, 5 tagacha. Tanlamasangiz ham bo‘ladi.', ownPh: 'O‘z variantingiz', ownAdd: 'Qo‘shish', ownFull: '5 tagacha kupon mumkin. Yangisini qo‘shish uchun bittasini olib tashlang.',
       photo: 'Rasm yoki GIF', photoHint: 'Muqovada xafa bulut o‘rnida turadi. Rasmsiz ham mumkin.',
       calm: '«Yo‘q» tugmasi besh marta qochadi, keyin «Menga vaqt kerak»ka aylanadi. Shunda insonda doim rostgo‘y javob imkoni qoladi.',
     },

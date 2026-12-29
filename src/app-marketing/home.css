@@ -75,19 +75,28 @@
 @media(hover:hover){.hm-date .hm-cta:hover{background:#A3164A}.hm-congrats .hm-cta:hover{background:#6F3008}}
 /* новогодний наряд делает --soft светлым, а эти строки остаются светлыми */
 .hm-card .hm-row-bday p,.hm-card .hm-row-box p{color:#6B5661}
-/* поводы раскрыты — розовая карточка не тянется пустой полосой */
-@media(min-width:860px){.hm-cards:has(.hm-cta[aria-expanded=true]) .hm-date{align-self:start}}
 
-/* Компактнее: образцы показывают суть, а не занимают весь экран */
+/* Компактные карточки: на компьютере все три дела видны почти на одном экране */
 .hm-row-sorry{background:#3B2A4A;color:#fff}.hm-row-sorry p{color:#DCCFE8}
-.hm-card.hm-congrats,.hm-date{align-content:start}
-.hm-sample{max-width:250px;min-height:0}.hm-date .hm-sample>div{zoom:.88}
 .hm-samples ul{grid-template-columns:repeat(3,minmax(0,104px));justify-content:center;gap:14px}.hm-samples ul.is-two{grid-template-columns:repeat(2,minmax(0,104px))}
-@media(min-width:860px){.hm-sample{max-width:240px}.hm-date .hm-sample>div{zoom:.8}.hm-card{padding:24px;grid-template-columns:168px 1fr}.hm-card.hm-congrats{padding:24px}.hm-date{gap:14px;padding:24px 24px 22px;grid-template-columns:1fr}
-.hm-cap{grid-template-columns:116px 1fr}.hm-samples ul{gap:22px}.hm-samples b{font-size:14px}}
-.hm-sample{max-width:212px}.hm-date .hm-sample>div{zoom:.74}
-/* подписи вокруг образца не мельчают вместе с карточкой */
-.hm-date .hm-sample>div>p:first-of-type{font-size:19.5px!important;margin:0 -46px 12px!important}.hm-date .hm-sample>div>p:last-of-type{font-size:17px!important;margin:12px -46px 0!important}
-.hm-date .hm-sample>div>button{font-size:18px!important}
-@media(min-width:860px){.hm-date{align-content:space-between}.hm-samples ul{grid-template-columns:repeat(3,minmax(0,112px));gap:14px}.hm-samples b{font-size:13px;white-space:nowrap}.hm-samples small{font-size:12.5px}
-.hm-letters .hm-art{max-width:150px;margin:0 auto}}
+.hm-date{gap:14px;padding-bottom:16px;--pola-photo:124px;--pola-pad:14px 8px 10px;--ask-gap:16px;--ask-min:116px}
+/* цена стоит в строке с описанием и не занимает отдельную */
+.hm-date .hm-body p{display:inline;margin:0}.hm-date .hm-body em{padding:4px 11px;margin-left:8px;white-space:nowrap}
+.hm-sample{max-width:252px;min-height:0}.hm-date .hm-sample>div{zoom:.84}
+.hm-date .hm-sample>div>p:first-of-type{font-size:17px!important;margin:0 -30px 8px!important;white-space:nowrap}
+.hm-date .hm-sample>div>p:last-of-type{font-size:15.5px!important;margin:10px -30px 0!important}
+.hm-date .hm-sample>div>button{font-size:16px!important}
+@media(min-width:860px){
+.hm-card,.hm-card.hm-congrats,.hm-date{padding:24px}.hm-card{grid-template-columns:150px 1fr}
+.hm-cards{grid-template-columns:1fr 1.12fr;grid-template-rows:auto auto}.hm-letters{grid-column:auto;grid-row:auto}
+.hm-date{grid-column:auto;grid-row:auto;grid-template-columns:minmax(0,1fr) 224px;grid-template-rows:auto 1fr;column-gap:22px;align-content:stretch}
+.hm-date .hm-sample{grid-column:2;grid-row:1/span 2;align-self:center;max-width:224px}.hm-date .hm-sample>div{zoom:.74}
+.hm-date .hm-cta{align-self:end;padding:12px 10px;font-size:16px}
+.hm-date .hm-body p{display:block;margin:0 0 12px}.hm-date .hm-body em{padding:8px 14px;margin:0}
+.hm-date .hm-sample>div>p:first-of-type{font-size:18px!important}.hm-date .hm-sample>div>p:last-of-type{font-size:17px!important}.hm-date .hm-sample>div>button{font-size:18px!important}
+.hm-card.hm-congrats{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;column-gap:36px;align-items:start}
+.hm-congrats .hm-cap{grid-template-columns:130px 1fr}.hm-congrats .hm-cta{align-self:start;max-width:420px}
+.hm-congrats .hm-samples{grid-column:2;grid-row:1/span 2}.hm-congrats .hm-rows{grid-column:1/-1;grid-row:3;grid-template-columns:1fr 1fr}
+.hm-samples>p{margin-top:0!important;text-align:center}.hm-samples ul{grid-template-columns:repeat(3,112px);gap:18px}.hm-samples ul.is-two{grid-template-columns:repeat(2,112px)}.hm-samples b{font-size:13.5px;white-space:nowrap}}
+@media(min-width:860px) and (max-width:1080px){.hm-card{grid-template-columns:120px 1fr;gap:18px}.hm-date{grid-template-columns:minmax(0,1fr) 196px;column-gap:18px}.hm-date h2{font-size:20px}.hm-date .hm-sample{max-width:196px}
+.hm-date .hm-sample>div{zoom:.68}.hm-date .hm-sample>div>p:first-of-type,.hm-date .hm-sample>div>p:last-of-type{margin-left:0!important;margin-right:0!important;white-space:normal}.hm-date .hm-cta{font-size:15px}}

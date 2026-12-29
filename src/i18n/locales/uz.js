@@ -34,7 +34,7 @@ export default {
     myInvitationsBtn: 'Mening taklifnomalarim',
     previewRecipient: 'Munisa',
     previewQuestion: "Bugun kechqurun men bilan uchrashuvga borasanmi? 🌙",
-    sampleTitle: 'Namuna: oluvchi buni shunday ko‘radi',
+    sampleTitle: 'Oluvchi buni shunday ko‘radi',
     sampleBadge: 'Namuna',
     previewHint: "↑ «Yo'q» tugmasini bos — u qochib ketadi",
     demo: {
