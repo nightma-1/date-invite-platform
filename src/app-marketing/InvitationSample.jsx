@@ -23,7 +23,7 @@ import { track } from '../lib/analytics.js';
 // данных, чтобы посетитель мог сам дойти до конца и понять, что получит
 // его адресат. Ничего никуда не отправляется — это витрина, а не реальное
 // приглашение.
-export default function InvitationSample() {
+export default function InvitationSample({ heading = false }) {
   const { t, i18n } = useTranslation();
 
   // Тексты образца владелец правит в админке (раздел «Образец на главной»).
@@ -114,6 +114,11 @@ export default function InvitationSample() {
 
   return (
     <div>
+      {/* На главной без подписи карточку принимали за настоящее приглашение.
+          На /date похожая строка уже стоит над образцом. */}
+      {heading && <p style={{ textAlign: 'center', fontFamily: T.font, fontSize: 14.5, fontWeight: 700, lineHeight: 1.35, color: T.dark, margin: '0 0 12px', textWrap: 'balance' }}>
+        {t('landing.sampleTitle')}
+      </p>}
       {/* Точки прогресса по всему сценарию демо — не только внутри одного экрана */}
       <div style={{ display: 'flex', justifyContent: 'center', gap: 7, marginBottom: 14 }}>
         {Array.from({ length: STEP_COUNT }).map((_, i) => (
@@ -132,7 +137,17 @@ export default function InvitationSample() {
         initial={false}
         animate={{ opacity: mediaReady ? 1 : 0, y: mediaReady ? 0 : 8 }}
         transition={{ duration: 0.35, ease: 'easeOut' }}
+        style={{ position: 'relative' }}
       >
+      {/* Штамп держится на всех шагах, а не только на первом */}
+      <span aria-hidden="true" style={{
+        position: 'absolute', top: -11, right: -6, zIndex: 3, transform: 'rotate(5deg)', pointerEvents: 'none',
+        padding: '6px 12px', borderRadius: 8, background: '#A3164A', color: '#fff',
+        fontFamily: T.font, fontSize: 12.5, fontWeight: 700, lineHeight: 1.2,
+        boxShadow: '0 6px 14px -6px rgba(90,10,40,0.6)',
+      }}>
+        {t('landing.sampleBadge')}
+      </span>
       <AnimatePresence mode="wait">
         <motion.div
           key={step}

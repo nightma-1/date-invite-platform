@@ -2,7 +2,9 @@
  * © 2026 Senti. Все права защищены.
  *
  * Главная: три дела, ради которых сюда приходят, у каждого своя атмосфера.
- * /congrats — выбор поздравления. Подробная страница свиданий теперь на /date.
+ * Нажатие сразу начинает дело: свидание открывает конструктор, поводы для
+ * поздравления раскрываются в самой карточке. Подробные страницы /date и
+ * /congrats остались для тех, кто приходит из рекламы и бота.
  */
 
 import { useEffect, useReducer, useState } from 'react';
@@ -73,6 +75,57 @@ function Countdown({ t, onEnd }) {
   return <span className="hm-count"><small>{t.nyLeft}</small><time role="timer" aria-live="off">{left.d > 0 && `${t.nyDays(left.d)} `}{left.clock}</time></span>;
 }
 
+function congratsRows(t, lang) {
+  const q = `lang=${lang === 'uz' ? 'uz' : 'ru'}`;
+  return [
+    ['bday', '🎂', '/builder/occasion?scn=bday', t.from(money(BIRTHDAY_PRICE))],
+    ['surprise', '💌', `/surprise?${q}`, t.from(money(BOX_PRICES.surprise))],
+    ...(isNewYearSeason() ? [['newyear', '🎆', '/builder/occasion?scn=newyear', t.free]] : []),
+    ['box', '🎁', `/box?kind=bday&${q}`, t.free],
+  ];
+}
+
+function CongratsRows({ t, lang, id }) {
+  return (
+    <div className="hm-rows" id={id}>{congratsRows(t, lang).map(([key, icon, to, price]) => (
+      <Link key={key} to={to} className={`hm-row hm-row-${key}`} onClick={() => track('congrats_click', { to: key })}>
+        <span aria-hidden="true">{icon}</span><span><h2>{t.cItems[key][0]}</h2><p>{t.cItems[key][1]}</p></span><em>{price}</em>
+      </Link>))}</div>
+  );
+}
+
+function CongratsCard({ t, lang }) {
+  const [open, setOpen] = useState(false);
+  const toggle = () => { if (!open) track('home_click', { to: 'congrats' }); setOpen(!open); };
+  return (
+    <div className="hm-card hm-congrats">
+      {/* шапка — та же кнопка, но для клавиатуры и чтения с экрана хватает одной */}
+      <div className="hm-cap" onClick={toggle}>
+        <span className="hm-art"><Cake /></span>
+        <span className="hm-body"><h2>{t.congrats[0]}</h2><p>{t.congrats[1]}</p><em>{t.from(money(BIRTHDAY_PRICE))}</em></span>
+      </div>
+      <button type="button" className="hm-cta" aria-expanded={open} aria-controls="hm-congrats-rows" onClick={toggle}>
+        {t.congratsCta}<i aria-hidden="true">{open ? '−' : '+'}</i>
+      </button>
+      {open && <CongratsRows t={t} lang={lang} id="hm-congrats-rows" />}
+      <CongratsSamples t={t} lang={lang} />
+    </div>
+  );
+}
+
+/** Вопросы о приглашении: раньше они были только на /date */
+function Faq({ t }) {
+  const { t: tr } = useTranslation();
+  const items = tr('landing.faq', { returnObjects: true });
+  return (
+    <section className="hm-faq">
+      <h2>{t.faq}</h2>
+      {items.map((x) => <details key={x.q}><summary>{x.q}</summary><p>{x.a}</p></details>)}
+      <p className="hm-faq-more">{tr('support.faqPrompt')} <SupportTrigger variant="quiet" label={tr('support.faqPromptLink')} style={{ color: 'inherit', fontWeight: 700, fontSize: 15 }} /></p>
+    </section>
+  );
+}
+
 export default function Home() {
   const [, refresh] = useReducer((n) => n + 1, 0);
   const look = currentSeason();
@@ -89,19 +142,12 @@ export default function Home() {
   const cards = {
     date: (
       <div key="date" className="hm-card hm-date">
-        <Link to="/date" className="hm-body" onClick={go('date')}><h2>{t.date[0]}</h2><p>{t.date[1]}</p><em>{t.from(money(INVITATION_PRICE))}</em></Link>
-        <div className="hm-sample"><InvitationSample /></div>
+        <Link to="/builder" className="hm-body" onClick={go('date')}><h2>{t.date[0]}</h2><p>{t.date[1]}</p><em>{t.from(money(INVITATION_PRICE))}</em></Link>
+        <div className="hm-sample"><InvitationSample heading /></div>
+        <Link to="/builder" className="hm-cta" onClick={() => track('home_click', { to: 'date', place: 'button' })}>{t.dateCta}</Link>
       </div>
     ),
-    congrats: (
-      <div key="congrats" className="hm-card hm-congrats">
-        <Link to="/congrats" className="hm-cap" onClick={go('congrats')}>
-          <span className="hm-art"><Cake /></span>
-          <span className="hm-body"><h2>{t.congrats[0]}</h2><p>{t.congrats[1]}</p><em>{t.from(money(BIRTHDAY_PRICE))}</em></span>
-        </Link>
-        <CongratsSamples t={t} lang={lang} />
-      </div>
-    ),
+    congrats: <CongratsCard key="congrats" t={t} lang={lang} />,
     letters: (
       <Link key="letters" to={`/box${season ? '?kind=ny' : '?kind=bday'}&lang=${boxLang}`} className="hm-card hm-letters" onClick={go('letters')}>
         <span className="hm-art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: season ? TREE : chestSvg(3) }} />
@@ -118,6 +164,7 @@ export default function Home() {
         {box && <Link className="hm-box" to={`/b/${box.slug}?lang=${boxLang}`} onClick={go('my_box')}><b>🎁 {t.myBox}</b>{box.count !== undefined && <span>{box.count ? t.myBoxN(box.count) : t.myBox0}</span>}<i aria-hidden="true">→</i></Link>}
         <div className="hm-cards">{(season ? ['letters', 'date', 'congrats'] : ['date', 'congrats', 'letters']).map((k) => cards[k])}</div>
         <section className="hm-how"><h2>{t.how}</h2><ol>{t.steps.map(([a, b]) => <li key={a}><b>{a}</b><span>{b}</span></li>)}</ol></section>
+        <Faq t={t} />
       </main>
       <Foot t={t} />
     </div>
@@ -126,23 +173,13 @@ export default function Home() {
 
 export function Congrats() {
   const { t, lang } = useHomeText();
-  const q = `lang=${lang === 'uz' ? 'uz' : 'ru'}`;
-  const rows = [
-    ['bday', '🎂', '/builder/occasion?scn=bday', t.from(money(BIRTHDAY_PRICE))],
-    ['surprise', '💌', `/surprise?${q}`, t.from(money(BOX_PRICES.surprise))],
-    ...(isNewYearSeason() ? [['newyear', '🎆', '/builder/occasion?scn=newyear', t.free]] : []),
-    ['box', '🎁', `/box?kind=bday&${q}`, t.free],
-  ];
   return (
     <div className="hm">
       <Top t={t} />
       <main>
         <Link to="/" className="hm-back">← {t.back}</Link>
         <h1>{t.cTitle}</h1><p className="hm-sub">{t.cSub}</p>
-        <div className="hm-rows">{rows.map(([id, icon, to, price]) => (
-          <Link key={id} to={to} className={`hm-row hm-row-${id}`} onClick={() => track('congrats_click', { to: id })}>
-            <span aria-hidden="true">{icon}</span><span><h2>{t.cItems[id][0]}</h2><p>{t.cItems[id][1]}</p></span><em>{price}</em>
-          </Link>))}</div>
+        <CongratsRows t={t} lang={lang} />
       </main>
       <Foot t={t} />
     </div>
