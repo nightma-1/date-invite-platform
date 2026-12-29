@@ -409,7 +409,7 @@ export default {
     partnerBanner: "🤝 Hamkor kabineti · {{available}} so'm to'lovga tayyor",
     partnerBannerAction: 'Ochish →',
     backHome: '← Bosh sahifaga',
-    title: 'Mening narsalarim',
+    title: 'Kabinetim',
     telegramConnectText: "🔔 Javoblar haqida bildirishnoma olish uchun Telegramni ulang",
     telegramConnectAction: 'Ulash →',
     telegramConnected: "🔔 Telegram bildirishnomalari ulangan",

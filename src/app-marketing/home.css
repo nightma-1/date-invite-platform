@@ -100,3 +100,8 @@
 .hm-samples>p{margin-top:0!important;text-align:center}.hm-samples ul{grid-template-columns:repeat(3,112px);gap:18px}.hm-samples ul.is-two{grid-template-columns:repeat(2,112px)}.hm-samples b{font-size:13.5px;white-space:nowrap}}
 @media(min-width:860px) and (max-width:1080px){.hm-card{grid-template-columns:120px 1fr;gap:18px}.hm-date{grid-template-columns:minmax(0,1fr) 196px;column-gap:18px}.hm-date h2{font-size:20px}.hm-date .hm-sample{max-width:196px}
 .hm-date .hm-sample>div{zoom:.68}.hm-date .hm-sample>div>p:first-of-type,.hm-date .hm-sample>div>p:last-of-type{margin-left:0!important;margin-right:0!important;white-space:normal}.hm-date .hm-cta{font-size:15px}}
+
+/* Вход в кабинет: заметная кнопка, а не просто слово в шапке */
+.hm-mine,.hm.hm-newyear .hm-mine{gap:8px;padding:0 16px 0 12px;border-radius:99px;background:#fff;color:#A3164A;box-shadow:0 0 0 1.5px #A3164A30}
+.hm-mine svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+@media(max-width:380px){.hm-mine,.hm.hm-newyear .hm-mine{padding:0 12px 0 9px;font-size:14px;gap:6px}}

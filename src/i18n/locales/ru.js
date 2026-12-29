@@ -413,7 +413,7 @@ export default {
     partnerBanner: '🤝 Партнёрский кабинет · {{available}} сум к выплате',
     partnerBannerAction: 'Открыть →',
     backHome: '← На главную',
-    title: 'Моё',
+    title: 'Мой кабинет',
     telegramConnectText: '🔔 Подключи Telegram, чтобы получать уведомления об ответах',
     telegramConnectAction: 'Подключить →',
     telegramConnected: '🔔 Уведомления в Telegram подключены',

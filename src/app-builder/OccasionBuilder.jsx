@@ -31,6 +31,7 @@ import { useIsAdmin } from '../lib/useIsAdmin.js';
 import { withRetry, isNetworkError } from './publishDraft.js';
 import AuthGate from './AuthGate.jsx';
 import OccasionFrame from '../app-recipient/OccasionFrame.jsx';
+import PhotoFraming, { framingStyle } from './PhotoFraming.jsx';
 import { ROLES, WISHES, WISHES_NY, PEACE, UI } from './occasionTexts.js';
 
 // Цвета — через CSS-переменные: у Нового года своя тема (ночь, снег, золото), см. THEME_CSS
@@ -92,6 +93,7 @@ function ThemeDecor() {
     </>
   );
 }
+const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm';
 const DISPLAY = "'Comfortaa', sans-serif"; // тот же шрифт, что в приглашении на свидание
 const TEXT = DISPLAY;
 
@@ -112,6 +114,7 @@ const DEFAULT_WISH = {
   newyear: 'С Новым годом! Пусть этот год будет лёгким и щедрым на всё, что ты любишь.',
 };
 
+const MAX_PHOTOS = 5;
 const MAX_PEACE = 5; // купонов мира в одном извинении
 const STEPS = 4; // кого · что скажем · фото и голос · проверка
 const FORM_KEY = 'senti:occasion-form';
@@ -171,7 +174,8 @@ export default function OccasionBuilder() {
   const [ownPeace, setOwnPeace] = useState('');
   // Фото и GIF: до публикации — локальные blob: для превью, в хранилище
   // файлы уходят при оплате. Первое — обложка, остальные — слайдшоу.
-  const [photos, setPhotos] = useState([]); // [{ file, url }]
+  const [photos, setPhotos] = useState([]); // [{ file, url, slot?, x?, y?, z? }] — кадр см. PhotoFraming
+  const [framing, setFraming] = useState(null); // url фото, которое сейчас кадрируют
   const [photoError, setPhotoError] = useState(saved?.hadPhotos ? 'again' : null);
   const [voice, setVoice] = useState(null); // { blob, url, type, dur }
   const [song, setSong] = useState(null); // { file, url, type, name }
@@ -197,7 +201,12 @@ export default function OccasionBuilder() {
   const isNy = scenario === 'newyear';
   const isSorry = scenario === 'sorry';
   const bilingual = isBilingualOccasion(scenario);
-  const maxPhotos = isSorry ? 1 : 5; // у извинения фото только на обложке
+  // У извинения фото привязано к экрану, у остальных поводов идёт по порядку
+  const slots = isSorry ? ['cover', 'confess', ...(peace.length ? ['peace'] : []), 'ask', 'yes'] : null;
+  const slotOf = (p) => p.slot || 'cover';
+  const usedPhotos = slots
+    ? slots.map((s) => { const p = photos.find((x) => slotOf(x) === s); return p && { ...p, slot: s }; }).filter(Boolean)
+    : photos.slice(0, MAX_PHOTOS);
   // День рождения и Новый год: язык ru/uz, роли, голосовое, музыка, открытие в 00:00
   const rich = isRichOccasion(scenario);
   const presets = isNy ? WISHES_NY : WISHES;
@@ -229,7 +238,7 @@ export default function OccasionBuilder() {
       setReason(o.reason || ''); setPeace(Array.isArray(o.peace) ? o.peace : []);
       setOpenMode(o.openAt ? 'midnight' : 'now'); setOpenAt(o.openAt || '');
       const list = Array.isArray(o.photos) && o.photos.length ? o.photos : (o.photo ? [{ url: o.photo, type: o.photoType || '' }] : []);
-      setPhotos(list.map((x) => ({ url: x.url, type: x.type || '', existing: true })));
+      setPhotos(list.map((x) => ({ ...x, type: x.type || '', existing: true })));
       if (o.voice?.url) setVoice({ url: o.voice.url, type: o.voice.type, dur: o.voice.dur, existing: true });
       if (o.song?.url) setSong({ url: o.song.url, type: o.song.type, name: o.song.name || '🎵', existing: true });
       setEditLoad('ready');
@@ -322,11 +331,25 @@ export default function OccasionBuilder() {
     track('occasion_voice_recorded', { dur });
   }
 
+  // Одно фото на выбранный экран извинения: новое заменяет прежнее
+  function pickSlot(e, slot) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const err = validateMediaFile(file);
+    if (err) { setPhotoError(err); return; }
+    setPhotoError(null);
+    const url = URL.createObjectURL(file);
+    setPhotos((cur) => [...cur.filter((p) => slotOf(p) !== slot), { file, url, slot }]);
+    setFraming(url);
+    track('occasion_slot_photo', { slot });
+  }
+  function patchPhoto(url, patch) { setPhotos((cur) => cur.map((p) => (p.url === url ? { ...p, ...patch } : p))); }
   function pickPhotos(e) {
     const files = [...(e.target.files || [])];
     e.target.value = '';
     if (!files.length) return;
-    const room = maxPhotos - photos.length;
+    const room = MAX_PHOTOS - photos.length;
     const next = [];
     for (const file of files.slice(0, room)) {
       const err = validateMediaFile(file);
@@ -335,23 +358,28 @@ export default function OccasionBuilder() {
     }
     if (next.length) {
       setPhotoError(null);
-      setPhotos((cur) => [...cur, ...next].slice(0, maxPhotos));
+      setPhotos((cur) => [...cur, ...next].slice(0, MAX_PHOTOS));
     }
   }
-  function removePhoto(i) {
-    setPhotos((cur) => {
-      URL.revokeObjectURL(cur[i].url);
-      return cur.filter((_, k) => k !== i);
-    });
+  function removePhoto(url) {
+    URL.revokeObjectURL(url);
+    setPhotos((cur) => cur.filter((p) => p.url !== url));
+    if (framing === url) setFraming(null);
   }
-  function makeCover(i) {
-    setPhotos((cur) => [cur[i], ...cur.filter((_, k) => k !== i)]);
+  function makeCover(url) {
+    setPhotos((cur) => [cur.find((p) => p.url === url), ...cur.filter((p) => p.url !== url)]);
   }
 
   const previewOccasion = useDebounced(occasion, 600);
   const mediaType = (p) => p.type || p.file?.type || '';
-  const previewPhotos = photos.slice(0, maxPhotos).map((p) => ({ url: p.url, type: mediaType(p) }));
-  const previewKey = JSON.stringify(previewOccasion) + previewPhotos.map((p) => p.url).join('|') + (voice?.url || '') + (song?.url || '') + demoMidnight;
+  const frameOf = (p) => ({ ...(p.slot ? { slot: p.slot } : {}), ...(p.x != null ? { x: p.x } : {}), ...(p.y != null ? { y: p.y } : {}), ...(p.z != null ? { z: p.z } : {}) });
+  // Кадр двигают непрерывно, а рамка превью перезагружается целиком — ждём паузу
+  const previewPhotosKey = useDebounced(JSON.stringify(usedPhotos.map((p) => ({ url: p.url, type: mediaType(p), ...frameOf(p) }))), 500);
+  const previewPhotos = useMemo(() => JSON.parse(previewPhotosKey), [previewPhotosKey]);
+  const framed = step === 2 ? usedPhotos.find((p) => p.url === framing) : null;
+  // Превью показывает тот экран, для которого сейчас выбирают кадр
+  const previewStep = !framed ? '' : isSorry ? framed.slot : usedPhotos.indexOf(framed) === 0 ? 'cover' : 'msg';
+  const previewKey = JSON.stringify(previewOccasion) + previewPhotosKey + previewStep + (voice?.url || '') + (song?.url || '') + demoMidnight;
 
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   const missing = !to.trim() ? t.needTo
@@ -442,7 +470,7 @@ export default function OccasionBuilder() {
       const reuse = readJson(DRAFT_KEY);
       const uploaded = [];
       // уже загруженные (при правке) оставляем как есть, догружаем только новые
-      for (const p of photos.slice(0, maxPhotos)) uploaded.push(p.file ? { url: await uploadMedia(p.file, user.id), type: p.file.type || '' } : { url: p.url, type: p.type || '' });
+      for (const p of usedPhotos) uploaded.push({ ...(p.file ? { url: await uploadMedia(p.file, user.id), type: p.file.type || '' } : { url: p.url, type: p.type || '' }), ...frameOf(p) });
       let finalOccasion = uploaded.length
         ? { ...occasion, photos: uploaded, photo: uploaded[0].url, photoType: uploaded[0].type }
         : occasion;
@@ -651,7 +679,7 @@ export default function OccasionBuilder() {
     );
   }
 
-  const nothingAdded = !photos.length && !(rich && (voice || song));
+  const nothingAdded = !usedPhotos.length && !(rich && (voice || song));
   const last = step === STEPS - 1;
   const backTo = editId ? '/dashboard' : '/';
   const testScenarios = SCENARIOS.filter((s) => !isPublicOccasion(s.id));
@@ -758,27 +786,48 @@ export default function OccasionBuilder() {
             {step === 2 && (
               <>
               <Field label={isSorry ? t.sorry.photo : t.photos}>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                  {photos.slice(0, maxPhotos).map((p, i) => (
-                    <div key={p.url} style={{ position: 'relative', width: 72 }}>
-                      <button type="button" onClick={() => makeCover(i)} title={t.cover}
-                        style={{ border: i === 0 ? `2px solid ${C.cherry}` : `2px solid transparent`, padding: 0, borderRadius: 12, background: 'none', cursor: 'pointer', display: 'block' }}>
-                        {mediaType(p).startsWith('video/')
-                          ? <video src={p.url} muted autoPlay loop playsInline style={thumb} />
-                          : <img src={p.url} alt="" style={thumb} />}
-                      </button>
-                      <button type="button" aria-label={t.remove} onClick={() => removePhoto(i)}
-                        style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, border: 0, background: C.ink, color: '#fff', cursor: 'pointer', fontSize: 13, lineHeight: '22px' }}>×</button>
-                      {i === 0 && <span style={{ display: 'block', textAlign: 'center', fontSize: 11, color: C.cherry, fontWeight: 600 }}>{t.cover}</span>}
-                    </div>
-                  ))}
-                  {photos.length < maxPhotos && (
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                  {(slots || usedPhotos.map((p) => p.url)).map((key, i) => {
+                    const p = slots ? usedPhotos.find((x) => x.slot === key) : usedPhotos[i];
+                    const name = slots ? t.sorry.slots[key] : i === 0 ? t.cover : '';
+                    const box = { width: 84, height: 68, borderRadius: 12, overflow: 'hidden', display: 'block' };
+                    return (
+                      <div key={key} style={{ position: 'relative', width: 84 }}>
+                        {p ? (
+                          <button type="button" onClick={() => setFraming(framing === p.url ? null : p.url)} aria-label={`${name} ${t.frameEdit}`} aria-expanded={framing === p.url}
+                            style={{ ...box, padding: 0, border: 0, background: C.blush, cursor: 'pointer', boxShadow: framing === p.url ? `0 0 0 3px ${C.cherry}` : 'none' }}>
+                            {mediaType(p).startsWith('video/')
+                              ? <video src={p.url} muted autoPlay loop playsInline style={{ width: '100%', height: '100%', display: 'block', ...framingStyle(p) }} />
+                              : <img src={p.url} alt="" style={{ width: '100%', height: '100%', display: 'block', ...framingStyle(p) }} />}
+                          </button>
+                        ) : (
+                          <label style={{ ...box, boxSizing: 'border-box', border: `1.5px dashed ${C.line}`, background: C.ground, cursor: 'pointer', display: 'grid', placeItems: 'center', fontSize: 24, color: C.cherry }}>
+                            <span aria-hidden="true">+</span>
+                            <input type="file" aria-label={`${t.add} ${name}`} accept={PHOTO_ACCEPT} onChange={(e) => pickSlot(e, key)} style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} />
+                          </label>
+                        )}
+                        {p && <button type="button" aria-label={`${t.remove} ${name}`} onClick={() => removePhoto(p.url)}
+                          style={{ position: 'absolute', top: -8, right: -8, width: 28, height: 28, borderRadius: 14, border: 0, background: C.ink, color: '#fff', cursor: 'pointer', fontSize: 15, lineHeight: '28px', padding: 0 }}>×</button>}
+                        {name && <span style={{ display: 'block', textAlign: 'center', fontSize: 12, marginTop: 5, lineHeight: 1.25, color: p ? C.cherry : C.muted, fontWeight: 700 }}>{name}</span>}
+                      </div>
+                    );
+                  })}
+                  {!slots && photos.length < MAX_PHOTOS && (
                     <label style={{ ...inputStyle, width: 'auto', cursor: 'pointer', color: C.muted }}>
                       {t.add}
-                      <input type="file" multiple={maxPhotos > 1} accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" onChange={pickPhotos} style={{ display: 'none' }} />
+                      <input type="file" multiple accept={PHOTO_ACCEPT} onChange={pickPhotos} style={{ display: 'none' }} />
                     </label>
                   )}
                 </div>
+                {framed && (
+                  <div style={{ marginTop: 10 }}>
+                    <PhotoFraming key={framed.url} photo={framed} isVideo={mediaType(framed).startsWith('video/')} t={t} colors={C}
+                      aspect={!isSorry && usedPhotos.indexOf(framed) > 0 ? '1 / 1' : '5 / 4'} onChange={(patch) => patchPhoto(framed.url, patch)}>
+                      {!isSorry && usedPhotos.indexOf(framed) > 0 && <button type="button" onClick={() => makeCover(framed.url)} style={{ ...ghostLink, minHeight: 44, fontSize: 14, fontWeight: 700, textDecoration: 'none' }}>{t.makeCover}</button>}
+                      <button type="button" onClick={() => setFraming(null)} style={{ ...ghostLink, minHeight: 44, fontSize: 14, fontWeight: 700, color: C.cherry, textDecoration: 'none' }}>{t.frameDone}</button>
+                    </PhotoFraming>
+                  </div>
+                )}
                 <span style={{ color: C.muted, fontSize: 12 }}>{isSorry ? t.sorry.photoHint : t.photosHint} {t.fileTypes}.</span>
                 {photoError && <span style={{ color: C.cherry, fontSize: 13 }}>{photoError === 'again' ? t.photoAgain : photoError}</span>}
               </Field>
@@ -850,7 +899,7 @@ export default function OccasionBuilder() {
                 <dl className="ob-sum">
                   <div><dt>{t.to}</dt><dd>{to || '—'}</dd><button type="button" onClick={() => goStep(0)}>{t.change}</button></div>
                   <div><dt>{isSorry ? t.sorry.reason : t.wish}</dt><dd>{(scenario === 'sorry' ? reason : rich ? wish : otherWishes[scenario]) || '—'}</dd><button type="button" onClick={() => goStep(1)}>{t.change}</button></div>
-                  <div><dt>{isSorry ? t.stepsSorry[2] : t.steps[2]}</dt><dd>{nothingAdded ? t.sumNone : [photos.length ? `${t.sumPhotos}: ${Math.min(photos.length, maxPhotos)}` : null, rich && voice ? t.sumVoice : null, rich && song ? t.sumSong : null].filter(Boolean).join(', ')}</dd><button type="button" onClick={() => goStep(2)}>{t.change}</button></div>
+                  <div><dt>{isSorry ? t.stepsSorry[2] : t.steps[2]}</dt><dd>{nothingAdded ? t.sumNone : [usedPhotos.length ? `${t.sumPhotos}: ${usedPhotos.length}` : null, rich && voice ? t.sumVoice : null, rich && song ? t.sumSong : null].filter(Boolean).join(', ')}</dd><button type="button" onClick={() => goStep(2)}>{t.change}</button></div>
                 </dl>
                 {isSorry && <p style={{ color: C.muted, fontSize: 14, lineHeight: 1.5, margin: 0 }}>{t.sorry.calm}</p>}
               </>
@@ -881,6 +930,7 @@ export default function OccasionBuilder() {
                   openAt: '',
                   demoMidnight: demoMidnight > 0,
                   photos: previewPhotos,
+                  previewStep,
                   voice: rich && voice ? { url: voice.url, type: voice.type, dur: voice.dur } : undefined,
                   song: rich && song ? { url: song.url, type: song.type, name: song.name } : undefined,
                 }}
@@ -1026,4 +1076,4 @@ const yesStyle = { border: 0, borderRadius: 999, background: C.cherry, color: C.
   padding: '14px 26px', cursor: 'pointer', boxShadow: '0 12px 24px -10px rgba(184,32,79,.55)' };
 const linkStyle = { color: C.cherry, fontWeight: 600, fontSize: 15, textDecoration: 'underline', textUnderlineOffset: 3, fontFamily: TEXT };
 const ghostLink = { background: 'none', border: 0, padding: 0, color: C.muted, fontFamily: TEXT, fontSize: 13, textDecoration: 'underline', cursor: 'pointer' };
-const thumb = { width: 68, height: 68, objectFit: 'cover', borderRadius: 10, display: 'block' };
+

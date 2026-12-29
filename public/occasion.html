@@ -228,6 +228,7 @@ canvas.rainc{position:absolute;inset:0;z-index:2;pointer-events:none}
 .slides .pola.one{position:absolute;top:0;width:150px;height:150px;padding:6px 6px 22px;box-sizing:content-box;opacity:0;transform:rotate(-3deg) scale(.94);transition:opacity .6s,transform .6s;cursor:pointer}
 .slides .pola.one.on{opacity:1;transform:rotate(2deg) scale(1);z-index:2}
 .slides .pola.one img,.slides .pola.one video{width:150px;height:150px;object-fit:cover;display:block;border-radius:2px}
+.slides .fr{position:static;display:block;width:150px;height:150px;overflow:hidden;border-radius:2px;transform:none}
 .slides .dots{position:absolute;bottom:0;display:flex;gap:6px}.slides .dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}.slides .dots i.on{background:var(--cherry)}
 
 /* gift */
@@ -827,7 +828,11 @@ const moonSVG=`<svg viewBox="0 0 260 208" aria-hidden="true"><circle cx="130" cy
   <g fill="#F85589"><path d="M206 52l1.5 4.5 4.5 1.5-4.5 1.5-1.5 4.5-1.5-4.5-4.5-1.5 4.5-1.5z"/><path d="M52 148l1.5 4.5 4.5 1.5-4.5 1.5-1.5 4.5-1.5-4.5-4.5-1.5 4.5-1.5z"/></g></svg>`;
 /* Своё фото или GIF автора стоит на обложке вместо рисунка. Берём только https: (Supabase Storage)
    и blob: (превью в конструкторе до загрузки) — никаких javascript: и прочего. */
-function coverPhoto(){if(st.step!=='cover')return null;return photosOf()[0]||null}
+/* У извинения каждое фото привязано к своему экрану (slot); старые, без slot, — обложка. */
+function coverPhoto(){if(window.__OCC&&window.__OCC.scn==='sorry')return photosOf().find(x=>(x.slot||'cover')===st.step)||null;
+  if(st.step!=='cover')return null;return photosOf()[0]||null}
+/* Экраны извинения без рисунка: фото появляется, только если автор его добавил */
+const slotMedia=()=>coverPhoto()?media('',''):'';
 const media=(inner,cls,ph)=>{const p=coverPhoto();
   if(p)return `<div class="media photo ${cls||''}" id="md">${mediaEl(p)}</div>`;
   return `<div class="media ${cls||''}" id="md">${inner}${ph?`<span class="ph">${ph}</span>`:''}</div>`};
@@ -914,6 +919,8 @@ function SX(c){const f=c.toF,ff=c.fromF,to=c.to,from=esc(c.from);
     nYes:n=>`${to} kechirdi 🤍${n?` «Yo‘q»ni ${n} marta bosishga urindi.`:''}`,
     nTime:`${to} javob berdi: «Menga vaqt kerak». Unga biroz vaqt bering, hozircha yozmay turing.`,
     peace:'Yarashdik',knows:`${from} allaqachon biladi`,same:'Xuddi shunday yaratish',
+    replyQ:'Bir-ikki so‘z yozasanmi?',replyPh:'javobingni yoz',replyEmpty:'Belgi tanla yoki bir so‘z yoz.',nReply:x=>`${to} javob yozdi: ${x}`,replySent:'Javobing yetib bordi 🤍',
+    reacts:[['🤍','sevaman'],['🥹','ta’sirlandim'],['😂','mayli-da'],['🤗','quchaman']],
     ok:'Mayli.',willKnow:`${from} o‘qiganingni bilib oladi.`,ask:'Biror narsa yozmoqchimisan? Majburiy emas.',send:'Yuborish',back:'← Savolga qaytish',
     nBack:`${to} savolga qaytdi.`,empty:'Hech narsa yozilmagan. Sahifani shunchaki yopsang ham bo‘ladi.',nWrote:t=>`${to} yozdi: «${t}»`,sent:'Yuborildi.'};
   return{
@@ -923,6 +930,8 @@ function SX(c){const f=c.toF,ff=c.fromF,to=c.to,from=esc(c.from);
     nYes:n=>to+' '+g(f,'простила','простил')+' 🤍'+tried(c,n),
     nTime:to+' '+g(f,'ответила','ответил')+': «Мне нужно время». Лучше дать '+g(f,'ей','ему')+' паузу и не писать сразу.',
     peace:'Мир',knows:`${from} уже знает`,same:'Сделать такое же',
+    replyQ:'Ответишь парой слов?',replyPh:'напиши ответ',replyEmpty:'Выбери значок или напиши слово.',nReply:x=>to+' '+g(f,'ответила','ответил')+': '+x,replySent:'Ответ дошёл 🤍',
+    reacts:[['🤍','люблю'],['🥹',g(f,'растрогана','растроган')],['😂','ну ладно'],['🤗','обнимаю']],
     ok:'Хорошо.',willKnow:`${from} узнает, что ты ${g(f,'прочитала','прочитал')}.`,ask:'Хочешь что-то ответить? Необязательно.',send:'Отправить',back:'← Вернуться к вопросу',
     nBack:to+' '+g(f,'вернулась','вернулся')+' к вопросу.',empty:'Поле пустое. Можно просто закрыть страницу.',nWrote:t=>to+' '+g(f,'написала','написал')+': «'+t+'»',sent:'Отправлено.'};
 }
@@ -933,7 +942,10 @@ function photosOf(){const o=window.__OCC||{};let a=Array.isArray(o.photos)?o.pho
   if(!a.length&&typeof o.photo==='string'&&o.photo)a=[{url:o.photo,type:o.photoType||''}];
   return a.filter(x=>x&&typeof x.url==='string'&&/^(https:|blob:)/.test(x.url)).slice(0,5)}
 const isVid=x=>/\.(mp4|webm)(\?|#|$)/i.test(x.url)||(x.type||'').startsWith('video/');
-const mediaEl=x=>isVid(x)?`<video src="${esc(x.url)}" autoplay muted loop playsinline></video>`:`<img src="${esc(x.url)}" alt="">`;
+/* Кадр, который выбрал автор: точка в процентах и масштаб (см. PhotoFraming.jsx) */
+const frame=x=>{const n=(v,d,a,b)=>Number.isFinite(v)?Math.min(b,Math.max(a,v)):d,px=n(x.x,50,0,100),py=n(x.y,50,0,100),z=n(x.z,1,1,3);
+  return ` style="object-position:${px}% ${py}%;transform:scale(${z});transform-origin:${px}% ${py}%"`};
+const mediaEl=x=>isVid(x)?`<video src="${esc(x.url)}"${frame(x)} autoplay muted loop playsinline></video>`:`<img src="${esc(x.url)}"${frame(x)} alt="">`;
 
 /* Заставка «Коснись, чтобы открыть»: браузер не даёт звук до первого касания,
    а у дня рождения салют со звуком есть всегда — в полночь или сразу после
@@ -1053,7 +1065,7 @@ R.cake=c=>{const T=TX(c);return[`${media(cakeSVG(c.age,T.candle),'')}
 
 R.msg=c=>{evening(false);const T=TX(c),ph=photosOf();
   // слайдшоу: фото автора по очереди в полароиде; без фото блока нет
-  const show=ph.length?`<div class="slides" ${fd(.3)}>${ph.map((x,i)=>`<div class="pola one${i===0?' on':''}" data-i="${i}">${mediaEl(x)}</div>`).join('')}${ph.length>1?`<div class="dots">${ph.map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>`:''}</div>`:'';
+  const show=ph.length?`<div class="slides" ${fd(.3)}>${ph.map((x,i)=>`<div class="pola one${i===0?' on':''}" data-i="${i}"><span class="fr">${mediaEl(x)}</span></div>`).join('')}${ph.length>1?`<div class="dots">${ph.map((_,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>`:''}</div>`:'';
   return[`<p class="label" ${fd(.1)}>${esc(c.to)},</p>
     <div class="letter" id="lt"></div>
     ${c.from?`<span class="note-s sign" id="sg">— ${esc(c.from)}</span>`:'<span id="sg"></span>'}
@@ -1086,6 +1098,11 @@ R.gift=c=>{const T=TX(c);return[`<div class="media" id="md"><div class="gift-pop
           notify(T.giftOpened)})},RM?0:1600)}};
   $('#nx').onclick=()=>{S.tap();next()}}]};
 
+/* Быстрые реакции: общие для поздравлений и извинения */
+function bindReacts(){
+  document.querySelectorAll('.reacts button').forEach(b=>b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);S.tap();buzz(10);
+    if(on&&!RM){const[x,y]=rel(b);for(let i=0;i<4;i++){const f=document.createElement('span');f.className='floaty';f.textContent=b.querySelector('b').textContent;f.style.left=(x-13+rnd(-26,26))+'px';f.style.top=(y-20)+'px';f.style.animationDelay=(i*.08)+'s';screenEl.appendChild(f);setTimeout(()=>f.remove(),1500)}}});}
+const pickedReacts=()=>[...document.querySelectorAll('.reacts button[aria-pressed=true]')].map(b=>b.dataset.v).join(', ');
 R.reply=c=>{const T=TX(c);
   const opts=T.reacts;
   return[`<p class="label" ${fd(.1)}>${T.replyFor}</p>
@@ -1094,8 +1111,7 @@ R.reply=c=>{const T=TX(c);
     <input class="pinput" id="rt" type="text" maxlength="100" placeholder="${T.orWrite}" ${fd(.38)}>
     <button class="yes wide" id="send" ${fd(.48)}>${T.send}</button>
     <button class="linkbtn" id="skipr" ${fd(.55)}>${T.skip}</button>`,()=>{
-  document.querySelectorAll('.reacts button').forEach(b=>b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);S.tap();buzz(10);
-    if(on&&!RM){const[x,y]=rel(b);for(let i=0;i<4;i++){const f=document.createElement('span');f.className='floaty';f.textContent=b.querySelector('b').textContent;f.style.left=(x-13+rnd(-26,26))+'px';f.style.top=(y-20)+'px';f.style.animationDelay=(i*.08)+'s';screenEl.appendChild(f);setTimeout(()=>f.remove(),1500)}}});
+  bindReacts();
   $('#send').onclick=()=>{const r=[...document.querySelectorAll('.reacts button[aria-pressed=true]')].map(b=>b.dataset.v).join(', '),t=$('#rt').value.trim();
     if(!r&&!t){next();return}S.chime();notify(T.answer+[r,t].filter(Boolean).join(' · '));next()};
   $('#skipr').onclick=next}]};
@@ -1116,7 +1132,7 @@ R.end=c=>{const love=st.branch!=='meh',T=TX(c);
   if(love){later(()=>{S.bloom();rainHearts(70)},300)}
   document.querySelectorAll('[data-inert]').forEach(b=>b.onclick=()=>{S.tap();postStep('make_same');window.open(SAME_URL(c),'_blank','noopener')})}]};
 
-R.confess=c=>{const T=SX(c);return[`<p class="label" ${fd(.1)}>${esc(c.to)},</p>
+R.confess=c=>{const T=SX(c);return[`${slotMedia()}<p class="label" ${fd(.1)}>${esc(c.to)},</p>
     <h1 class="name xl" style="text-align:left;align-self:flex-start" id="ttl"></h1>
     <div class="letter" id="rs"></div>
     <span class="note-s sign" id="sg">${c.from?`— ${esc(c.from)}`:''}</span>
@@ -1126,7 +1142,7 @@ R.confess=c=>{const T=SX(c);return[`<p class="label" ${fd(.1)}>${esc(c.to)},</p>
   later(()=>{const show=()=>{$('#sg').style.opacity=1;later(()=>{const b=$('#nx');b.hidden=false;b.classList.add('fade')},400)};if(c.reason)wordsIn($('#rs'),c.reason,.09,show);else show()},RM?0:1300);
   $('#nx').onclick=()=>{S.tap();next()}}]};
 
-R.peace=c=>{const T=SX(c);return[`<p class="label" ${fd(.1)}>${T.deal}</p>
+R.peace=c=>{const T=SX(c);return[`${slotMedia()}<p class="label" ${fd(.1)}>${T.deal}</p>
     <p class="name" ${fd(.18)}>${T.instead}</p>
     <div class="coupons">${c.peace.map((p,i)=>`<div ${fdc('coupon',.3+i*.2)}><div><small>${T.coupon}${i+1}</small><b>${esc(p[0].toUpperCase()+p.slice(1))}</b></div><span class="stamp">${T.stamp}</span></div>`).join('')}</div>
     <button class="yes" id="nx" ${fd(.5+c.peace.length*.4)}>${T.next}</button>`,()=>{
@@ -1144,7 +1160,18 @@ R.ask=c=>{const T=SX(c);return[`${media(cloudSVG()+rainH,'rainy','ваше фо�
 R.yes=c=>{const T=SX(c);return[`${media(cloudSVG(),'sunny')}
     <h1 class="name xl" ${fd(.15)}>${T.peace}</h1>
     ${c.from?`<span ${fdc('note-s',.28)}>${T.knows}</span>`:''}
-    <div class="end-actions" ${fd(.42)}><button class="soft wide" data-inert>${T.same}</button></div>`,()=>{
+    <div id="rbox" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px" ${fd(.42)}>
+      <p class="hint" style="margin:0">${T.replyQ}</p>
+      <div class="reacts">${T.reacts.map(o=>`<button aria-pressed="false" data-v="${o[0]} ${o[1]}"><b>${o[0]}</b>${o[1]}</button>`).join('')}</div>
+      <input class="pinput" id="rt" type="text" maxlength="200" placeholder="${T.replyPh}" aria-label="${T.replyPh}" enterkeyhint="send" style="font-size:16px">
+      <button class="yes wide" id="send">${T.send}</button>
+    </div>
+    <button class="linkbtn" data-inert ${fd(.55)}>${T.same}</button>`,()=>{
+  bindReacts();
+  // ответ необязателен: «Да» автор уже получил, это слова вдогонку
+  const send=()=>{const r=pickedReacts(),t=$('#rt').value.trim();if(!r&&!t){toast(T.replyEmpty);return}
+    S.chime();buzz(20);notify(T.nReply([r,t].filter(Boolean).join(' · ')));$('#rbox').innerHTML=`<p class="hint">${T.replySent}</p>`};
+  $('#send').onclick=send;$('#rt').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();send()}};
   later(()=>rainHearts(60),300);document.querySelectorAll('[data-inert]').forEach(b=>b.onclick=()=>{S.tap();postStep('make_same');window.open(SAME_URL(c),'_blank','noopener')})}]};
 
 R.time=c=>{evening(true);const T=SX(c);return[`<p class="name" ${fd(.1)}>${T.ok}</p>
@@ -1180,7 +1207,9 @@ function restart(){
   const c=cfg();$('#bdayFields').hidden=c.scn!=='bday';$('#sorryFields').hidden=c.scn!=='sorry';
   $('#annivFields').hidden=c.scn!=='anniv';$('#wishField').hidden=c.scn==='sorry';
   if(c.scn!==lastScn){lastScn=c.scn;$('#wish').value=WISH[c.scn]||WISH.bday}
-  size();go(steps(cfg())[0],true);
+  // конструктор просит показать сразу тот экран, для которого выбирают фото
+  const ps=window.__OCC&&window.__OCC.previewStep;if(ps==='yes')st.branch='yes';if(ps)st.tapped=true;
+  size();const all=steps(cfg());go(all.includes(ps)?ps:all[0],true);
 }
 document.querySelectorAll('input[name=scn]').forEach(r=>r.addEventListener('change',restart));
 $('#early').addEventListener('change',()=>{if(cfg().scn==='bday')restart()});
