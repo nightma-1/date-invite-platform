@@ -105,3 +105,15 @@
 .hm-mine,.hm.hm-newyear .hm-mine{gap:8px;padding:0 16px 0 12px;border-radius:99px;background:#fff;color:#A3164A;box-shadow:0 0 0 1.5px #A3164A30}
 .hm-mine svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 @media(max-width:380px){.hm-mine,.hm.hm-newyear .hm-mine{padding:0 12px 0 9px;font-size:14px;gap:6px}}
+
+/* Образец выглядит как настоящее приглашение: полная высота фото, обычные отступы и размер текста */
+.hm-date{--pola-photo:176px;--pola-pad:18px 8px 18px;--ask-gap:24px;--ask-min:124px}
+.hm-sample{max-width:286px}.hm-date .hm-sample>div{zoom:.92}
+.hm-date .hm-sample>div>p:first-of-type{font-size:16px!important;margin:0 0 10px!important;white-space:normal}
+.hm-date .hm-sample>div>p:last-of-type{font-size:14.5px!important;margin:12px 0 0!important}
+.hm-date .hm-sample>div>button{font-size:15.5px!important}
+@media(min-width:860px) and (max-width:1080px){.hm-date{grid-template-columns:minmax(0,1fr) 236px}.hm-date .hm-sample{max-width:236px}.hm-date .hm-sample>div{zoom:.78}.hm-cards{grid-template-columns:1fr 1.3fr}
+.hm-date .hm-sample>div>p:first-of-type{font-size:18px!important}.hm-date .hm-sample>div>p:last-of-type{font-size:16.5px!important}}
+@media(min-width:1081px){.hm-cards{grid-template-columns:1fr 1.36fr}.hm-date{grid-template-columns:minmax(0,1fr) 306px;column-gap:24px;--pola-photo:190px}.hm-date .hm-sample{max-width:306px}.hm-date .hm-sample>div{zoom:.94}
+.hm-letters{grid-template-columns:170px 1fr;gap:18px}.hm-letters .hm-art{max-width:170px}}
+@media(min-width:860px){.hm-date .hm-cta{font-size:15px;padding:12px 8px;white-space:nowrap}}
