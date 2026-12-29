@@ -118,14 +118,14 @@ export function PolaroidFrame({ tokens, mediaUrl, children }) {
       />
       <div style={{
         background: `linear-gradient(160deg, ${tokens.bg}, ${photoBg})`,
-        borderRadius: 2, height: 200,
+        borderRadius: 2, height: 'var(--pola-photo, 200px)', // ниже только у образца на главной
         display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
       }}>
         {mediaUrl
           ? <SmartMedia src={mediaUrl} objectFit="cover" objectPosition="center" style={{ width: '100%', height: '100%' }} />
           : <span style={{ fontSize: 64 }}>💌</span>}
       </div>
-      <div style={{ padding: '20px 8px 26px', textAlign: 'center' }}>
+      <div style={{ padding: 'var(--pola-pad, 20px 8px 26px)', textAlign: 'center' }}>
         {children}
       </div>
     </motion.div>
