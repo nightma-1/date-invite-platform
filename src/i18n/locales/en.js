@@ -409,7 +409,7 @@ export default {
     partnerBanner: '🤝 Partner dashboard · {{available}} UZS ready for payout',
     partnerBannerAction: 'Open →',
     backHome: '← Back home',
-    title: 'My stuff',
+    title: 'My account',
     telegramConnectText: '🔔 Connect Telegram to get notified about answers',
     telegramConnectAction: 'Connect →',
     telegramConnected: '🔔 Telegram notifications connected',

@@ -3,7 +3,7 @@ export const HOME_TEXTS = {
   ru: {
     nyLeft: 'До Нового года', nyDays: (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дня' : 'дней'}`, nyWish: (y) => `🎄 С Новым ${y} годом!`,
     myBox0: 'позови друзей',
-    mine: 'Моё', title: 'Что хочешь сделать?', sub: 'Скажи это близкому человеку так, чтобы запомнилось. Всё отправляется одной ссылкой.', free: 'Бесплатно', from: (p) => `${p} сум`,
+    mine: 'Мой кабинет', title: 'Что хочешь сделать?', sub: 'Скажи это близкому человеку так, чтобы запомнилось. Всё отправляется одной ссылкой.', free: 'Бесплатно', from: (p) => `${p} сум`,
     date: ['Позвать на свидание', 'Или на прогулку, в кино, на кофе. Кнопка «Нет» убегает.'],
     samples: { newyear: 'Новый год', bday: 'День рождения', sorry: 'Прости меня' }, samplesHint: 'Нажми и посмотри, что увидит получатель', sampleClose: 'Закрыть', sampleMake: 'Сделать своё', sampleSoon: 'Скоро',
     dateCta: 'Создать приглашение', congratsCta: 'Выбрать поздравление', faq: 'Вопросы о приглашении',
@@ -24,7 +24,7 @@ export const HOME_TEXTS = {
   uz: {
     nyLeft: 'Yangi yilgacha', nyDays: (n) => `${n} kun`, nyWish: (y) => `🎄 Yangi ${y}-yil muborak!`,
     myBox0: 'do‘stlarni chaqiring',
-    mine: 'Meniki', title: 'Nima qilmoqchisiz?', sub: 'Yaqin insoningizga esda qoladigan qilib ayting. Hammasi bitta havola bilan yuboriladi.', free: 'Bepul', from: (p) => `${p} so‘m`,
+    mine: 'Kabinetim', title: 'Nima qilmoqchisiz?', sub: 'Yaqin insoningizga esda qoladigan qilib ayting. Hammasi bitta havola bilan yuboriladi.', free: 'Bepul', from: (p) => `${p} so‘m`,
     date: ['Uchrashuvga taklif qilish', 'Yoki sayrga, kinoga, qahvaga. «Yo‘q» tugmasi qochib ketadi.'],
     samples: { newyear: 'Yangi yil', bday: 'Tug‘ilgan kun', sorry: 'Meni kechir' }, samplesHint: 'Bosing va oluvchi nimani ko‘rishini tomosha qiling', sampleClose: 'Yopish', sampleMake: 'O‘zimniki', sampleSoon: 'Tez kunda',
     dateCta: 'Taklifnoma yaratish', congratsCta: 'Tabrikni tanlash', faq: 'Taklifnoma haqida savollar',
@@ -45,7 +45,7 @@ export const HOME_TEXTS = {
   en: {
     nyLeft: 'Until New Year', nyDays: (n) => `${n} ${n === 1 ? 'day' : 'days'}`, nyWish: (y) => `🎄 Happy New Year ${y}!`,
     myBox0: 'invite your friends',
-    mine: 'My stuff', title: 'What would you like to do?', sub: 'Say it to someone close in a way they will remember. It all goes out as one link.', free: 'Free', from: (p) => `${p} sum`,
+    mine: 'My account', title: 'What would you like to do?', sub: 'Say it to someone close in a way they will remember. It all goes out as one link.', free: 'Free', from: (p) => `${p} sum`,
     date: ['Ask someone on a date', 'Or for a walk, a movie, a coffee. The “No” button runs away.'],
     samples: { newyear: 'New Year', bday: 'Birthday', sorry: 'Forgive me' }, samplesHint: 'Tap to see what they will get', sampleClose: 'Close', sampleMake: 'Make yours', sampleSoon: 'Soon',
     dateCta: 'Create an invitation', congratsCta: 'Choose a greeting', faq: 'Questions about invitations',

@@ -29,15 +29,15 @@ export function startMessage(lang, now = Date.now()) {
       ? '🎁 <b>Yangi yil qutichangizni oching</b>\n\nHavolani do‘stlaringizga yuboring, ular sizga xat yozadi. Hammasi 1-yanvar soat 00:00 da ochiladi. Yangi xatlar haqida shu yerda aytaman.\n\nBepul va ro‘yxatdan o‘tmasdan.'
       : '🎁 <b>Заведи новогоднюю шкатулку</b>\n\nОтправь ссылку друзьям, и они напишут тебе письма. Все откроются 1 января в 00:00. О новых письмах я скажу здесь.\n\nБесплатно и без регистрации.')
     : (uz
-      ? '💌 <b>Yaqin insoningizga aytadigan gapingiz bormi?</b>\n\nUchrashuvga taklif qiling, tabriklang yoki do‘stlardan xat yig‘ing. Hammasi bitta havola orqali.\n\nJavoblar shu yerga kelishi uchun «Mening narsalarim» bo‘limida Telegramni ulang.'
-      : '💌 <b>Есть что сказать близкому человеку?</b>\n\nПозови на свидание, поздравь или собери письма от друзей. Всё отправляется одной ссылкой.\n\nЧтобы я присылал сюда ответы, зайди в «Моё» и нажми «Получать ответы в Telegram».');
+      ? '💌 <b>Yaqin insoningizga aytadigan gapingiz bormi?</b>\n\nUchrashuvga taklif qiling, tabriklang yoki do‘stlardan xat yig‘ing. Hammasi bitta havola orqali.\n\nJavoblar shu yerga kelishi uchun «Kabinetim» bo‘limida Telegramni ulang.'
+      : '💌 <b>Есть что сказать близкому человеку?</b>\n\nПозови на свидание, поздравь или собери письма от друзей. Всё отправляется одной ссылкой.\n\nЧтобы я присылал сюда ответы, зайди в «Мой кабинет» и нажми «Получать ответы в Telegram».');
   // Те же три раздела, что на главной сайта, и «Моё»
   const letters = app(uz ? '🎁 Xat yig‘ish' : '🎁 Собрать письма', uz ? '/box?lang=uz' : '/box');
   const other = [
     app(uz ? '💌 Uchrashuvga taklif qilish' : '💌 Позвать на свидание', '/date'),
     app(uz ? '🎂 Tabriklash' : '🎂 Поздравить', '/congrats'),
   ];
-  const keyboard = [...(season ? [letters, ...other] : [...other, letters]), app(uz ? '📋 Mening narsalarim' : '📋 Моё', '/dashboard')];
+  const keyboard = [...(season ? [letters, ...other] : [...other, letters]), app(uz ? '📋 Kabinetim' : '📋 Мой кабинет', '/dashboard')];
   return { text, reply_markup: { inline_keyboard: keyboard } };
 }
 

@@ -554,7 +554,13 @@ export function cleanOccasion(o) {
   const photos = Array.isArray(o.photos) ? o.photos : [];
   out.photos = photos.slice(0, 5)
     .filter((x) => x && typeof x.url === 'string' && x.url.length <= 600 && MEDIA_URL_RE.test(x.url))
-    .map((x) => ({ url: x.url, type: str(x.type, 40) }));
+    .map((x) => {
+      const y = { url: x.url, type: str(x.type, 40) };
+      // экран извинения и кадр: точка в процентах и масштаб (src/app-builder/PhotoFraming.jsx)
+      if (scn === 'sorry') y.slot = ['cover', 'confess', 'peace', 'ask', 'yes'].includes(x.slot) ? x.slot : 'cover';
+      for (const [k, min, max] of [['x', 0, 100], ['y', 0, 100], ['z', 1, 3]]) if (Number.isFinite(x[k])) y[k] = Math.min(max, Math.max(min, x[k]));
+      return y;
+    });
   // Голосовое автора (день рождения): только https-ссылка на аудио из хранилища
   const v = o.voice;
   if (isRichOccasion(scn) && v && typeof v.url === 'string' && v.url.length <= 600 && MEDIA_URL_RE.test(v.url)

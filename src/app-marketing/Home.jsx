@@ -42,7 +42,7 @@ function Top({ t, season }) {
   return (
     <header className="hm-top">
       <Link to="/" aria-label="Senti"><img src="/logo.png" alt="Senti" />{season === 'newyear' && <SantaHat />}</Link>
-      <nav><Link to="/dashboard" className="hm-mine" onClick={() => track('home_click', { to: 'mine' })}>{t.mine}</Link><LanguageSwitcher dark={season === 'newyear'} /></nav>
+      <nav><Link to="/dashboard" className="hm-mine" onClick={() => track('home_click', { to: 'mine' })}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.2" /><path d="M4 20.5c.8-4.2 4-6.3 8-6.3s7.200 2.100 8 6.300" /></svg>{t.mine}</Link><LanguageSwitcher dark={season === 'newyear'} /></nav>
     </header>
   );
 }
