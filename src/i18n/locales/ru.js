@@ -36,6 +36,8 @@ export default {
     myInvitationsBtn: 'Мои приглашения',
     previewRecipient: 'Муниса',
     previewQuestion: 'Пойдёшь со мной на свидание этим вечером? 🌙',
+    sampleTitle: 'Образец: так это увидит получатель',
+    sampleBadge: 'Образец',
     previewHint: '↑ Нажми «Нет» — она убегает',
     demo: {
       intro: 'Пройди весь сценарий сам — так его увидит получатель',

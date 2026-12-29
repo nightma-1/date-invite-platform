@@ -34,6 +34,8 @@ export default {
     myInvitationsBtn: 'My invitations',
     previewRecipient: 'Munisa',
     previewQuestion: 'Will you go on a date with me tonight? 🌙',
+    sampleTitle: 'Sample: this is what they will see',
+    sampleBadge: 'Sample',
     previewHint: '↑ Tap "No" — it runs away',
     demo: {
       intro: 'Go through the whole flow yourself — this is what the recipient sees',
