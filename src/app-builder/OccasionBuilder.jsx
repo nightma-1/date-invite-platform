@@ -30,9 +30,11 @@ import { occasionPrice, isPublicOccasion, isRichOccasion, isBilingualOccasion, n
 import { useIsAdmin } from '../lib/useIsAdmin.js';
 import { withRetry, isNetworkError } from './publishDraft.js';
 import AuthGate from './AuthGate.jsx';
+import { isVideoMediaUrl } from '../components/ui/SmartMedia.jsx';
 import OccasionFrame from '../app-recipient/OccasionFrame.jsx';
 import PhotoFraming, { framingStyle } from './PhotoFraming.jsx';
-import { ROLES, WISHES, WISHES_NY, PEACE, UI } from './occasionTexts.js';
+import GifGrid from './GifGrid.jsx';
+import { ROLES, WISHES, WISHES_NY, PEACE, UI, sorryDefaults, SORRY_TEXT_MAX } from './occasionTexts.js';
 
 // Цвета — через CSS-переменные: у Нового года своя тема (ночь, снег, золото), см. THEME_CSS
 const C = {
@@ -165,6 +167,8 @@ export default function OccasionBuilder() {
   const [reason, setReason] = useState(saved?.reason || '');
   const [peace, setPeace] = useState(() => saved?.peace || []); // пусто: купон не появится без выбора автора
   const [ownPeace, setOwnPeace] = useState('');
+  const [texts, setTexts] = useState(() => saved?.texts || {}); // только то, что автор поменял сам
+  const [gifsOpen, setGifsOpen] = useState(false);
   // Фото и GIF: до публикации — локальные blob: для превью, в хранилище
   // файлы уходят при оплате. Первое — обложка, остальные — слайдшоу.
   const [photos, setPhotos] = useState([]); // [{ file, url, slot?, x?, y?, z? }] — кадр см. PhotoFraming
@@ -228,7 +232,7 @@ export default function OccasionBuilder() {
       if (o.rel) setRel(o.rel);
       if (o.wish) setWish(o.wish);
       setAge(o.age || ''); setGift(o.gift || '');
-      setReason(o.reason || ''); setPeace(Array.isArray(o.peace) ? o.peace : []);
+      setReason(o.reason || ''); setPeace(Array.isArray(o.peace) ? o.peace : []); setTexts(o.texts || {});
       setOpenMode(o.openAt ? 'midnight' : 'now'); setOpenAt(o.openAt || '');
       const list = Array.isArray(o.photos) && o.photos.length ? o.photos : (o.photo ? [{ url: o.photo, type: o.photoType || '' }] : []);
       setPhotos(list.map((x) => ({ ...x, type: x.type || '', existing: true })));
@@ -276,12 +280,12 @@ export default function OccasionBuilder() {
   useEffect(() => {
     if (editId) return; // правка не должна оседать в черновике новой формы
     // hadPhotos — только на время входа: после ухода в Telegram файлов уже нет
-    writeJson(FORM_KEY, { resume: stage === 'auth', scn, to, toF, from, fromF, rel, wish, age, gift, reason, peace, openMode, openAt, hadPhotos: stage === 'auth' && (photos.length > 0 || Boolean(voice) || Boolean(song)) });
-  }, [scn, to, toF, from, fromF, rel, wish, age, gift, reason, peace, openMode, openAt, photos.length, voice, song, stage]);
+    writeJson(FORM_KEY, { resume: stage === 'auth', scn, to, toF, from, fromF, rel, wish, age, gift, reason, peace, texts, openMode, openAt, hadPhotos: stage === 'auth' && (photos.length > 0 || Boolean(voice) || Boolean(song)) });
+  }, [scn, to, toF, from, fromF, rel, wish, age, gift, reason, peace, texts, openMode, openAt, photos.length, voice, song, stage]);
 
   const occasion = useMemo(() => {
     const base = { scn: scenario, lang: bilingual ? lang : 'ru', to: to.trim(), toF, from: from.trim(), fromF };
-    if (scenario === 'sorry') return { ...base, reason: reason.trim(), peace };
+    if (scenario === 'sorry') return { ...base, reason: reason.trim(), peace, texts: Object.fromEntries(Object.entries(texts).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v)) };
     if (rich) {
       const at = openMode !== 'midnight' ? '' : isNy ? (nyMidnightOk ? nyDate : '') : openAt;
       return { ...base, rel, wish: wish.trim(), age: isBday ? String(age).trim() : '', gift: gift.trim(), openAt: at };
@@ -289,7 +293,7 @@ export default function OccasionBuilder() {
     const extra = { wish: (otherWishes[scenario] || '').trim() };
     if (scenario === 'anniv') return { ...base, ...extra, since };
     return { ...base, ...extra };
-  }, [scenario, rich, bilingual, isBday, isNy, nyDate, nyMidnightOk, lang, to, toF, from, fromF, rel, wish, otherWishes, age, gift, since, reason, peace, openMode, openAt]);
+  }, [scenario, rich, bilingual, isBday, isNy, nyDate, nyMidnightOk, lang, to, toF, from, fromF, rel, wish, otherWishes, age, gift, since, reason, peace, texts, openMode, openAt]);
 
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -334,8 +338,18 @@ export default function OccasionBuilder() {
     setPhotoError(null);
     const url = URL.createObjectURL(file);
     setPhotos((cur) => [...cur.filter((p) => slotOf(p) !== slot), { file, url, slot }]);
+    setGifsOpen(false);
     track('occasion_slot_photo', { slot });
   }
+  // Гифка из библиотеки Senti: файл уже лежит в хранилище, загружать нечего
+  function pickGif(url, slot) {
+    setPhotoError(null);
+    setPhotos((cur) => [...cur.filter((p) => slotOf(p) !== slot), { url, slot, type: isVideoMediaUrl(url) ? 'video/webm' : 'image/webp', existing: true }]);
+    track('occasion_slot_gif', { slot });
+  }
+  // Одна гифка может стоять на нескольких экранах, поэтому здесь ищем по экрану, а не по адресу
+  function patchSlot(slot, patch) { setPhotos((cur) => cur.map((p) => (slotOf(p) === slot ? { ...p, ...patch } : p))); }
+  function removeSlot(slot) { setPhotos((cur) => cur.filter((p) => slotOf(p) !== slot)); }
   function patchPhoto(url, patch) { setPhotos((cur) => cur.map((p) => (p.url === url ? { ...p, ...patch } : p))); }
   function pickPhotos(e) {
     const files = [...(e.target.files || [])];
@@ -415,6 +429,7 @@ export default function OccasionBuilder() {
     if (next > 0 && step === 0 && (!to.trim() || !from.trim())) { setError(!to.trim() ? t.needTo : t.needFrom); return; }
     setError(null);
     setStep(next);
+    setGifsOpen(false);
     if (next > step) track('occasion_step', { step: next + 1, scn: scenario });
     formTop.current?.scrollIntoView({ block: 'start' });
   }
@@ -668,6 +683,15 @@ export default function OccasionBuilder() {
     );
   }
 
+  const defaults = sorryDefaults(lang, { to: to.trim() || t.toPh, fromF });
+  // Заголовок экрана: сначала готовый текст, его можно переписать. Пустое поле вернёт готовый.
+  const titleField = (key, label = t.sorry.title) => (
+    <Field key={key} label={label}>
+      <input value={texts[key] ?? defaults[key]} maxLength={SORRY_TEXT_MAX[key]} placeholder={defaults[key]} style={inputStyle}
+        onChange={(e) => { const v = e.target.value; setTexts((cur) => { const n = { ...cur }; if (v === defaults[key]) delete n[key]; else n[key] = v; return n; }); }}
+        onBlur={() => { if (texts[key] !== undefined && !texts[key].trim()) setTexts((cur) => { const n = { ...cur }; delete n[key]; return n; }); }} />
+    </Field>
+  );
   // Фото текущего экрана извинения: добавить, сдвинуть, приблизить, заменить
   const slotField = (slot) => {
     const p = usedPhotos.find((x) => x.slot === slot);
@@ -676,9 +700,9 @@ export default function OccasionBuilder() {
     return (
       <Field label={t.sorry.photo}>
         {p ? (
-          <PhotoFraming key={p.url} photo={p} isVideo={mediaType(p).startsWith('video/')} t={t} colors={C} onChange={(patch) => patchPhoto(p.url, patch)}>
+          <PhotoFraming key={p.url} photo={p} isVideo={mediaType(p).startsWith('video/')} t={t} colors={C} aspect={slot === 'confess' || slot === 'peace' ? '8 / 5' : '5 / 4'} onChange={(patch) => patchSlot(slot, patch)}>
             <label style={{ ...link, position: 'relative', color: C.cherry }}>{t.sorry.photoSwap}{input}</label>
-            <button type="button" onClick={() => removePhoto(p.url)} style={link}>{t.remove}</button>
+            <button type="button" onClick={() => removeSlot(slot)} style={link}>{t.remove}</button>
           </PhotoFraming>
         ) : (
           <>
@@ -686,6 +710,8 @@ export default function OccasionBuilder() {
             <span style={{ color: C.muted, fontSize: 13 }}>{t.sorry.photoHint} {t.fileTypes}.</span>
           </>
         )}
+        <button type="button" aria-expanded={gifsOpen} onClick={() => setGifsOpen(!gifsOpen)} style={{ border: `1.5px solid ${C.line}`, borderRadius: 99, minHeight: 48, background: C.surface, color: C.cherry, font: "700 15px 'Comfortaa', sans-serif", cursor: 'pointer' }}>{gifsOpen ? t.gifHide : t.gifPick}</button>
+        {gifsOpen && <GifGrid t={t} lang={lang} colors={C} current={p?.url} onPick={(url) => pickGif(url, slot)} />}
         {photoError && <span role="alert" style={{ color: C.cherry, fontSize: 13 }}>{photoError === 'again' ? t.photoAgain : photoError}</span>}
       </Field>
     );
@@ -753,6 +779,8 @@ export default function OccasionBuilder() {
             )}
             {(step === 1 || (isSorry && step === 2)) && (
               <>
+              {isSorry && step === 1 && titleField('wrong')}
+              {isSorry && step === 2 && peace.length > 0 && titleField('instead')}
               {isSorry ? (step === 1 ? (
                   <Field label={t.sorry.reason}>
                     <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={160} rows={3}
@@ -798,6 +826,9 @@ export default function OccasionBuilder() {
             )}
             {isSorry && step === 3 && <p style={{ color: C.muted, fontSize: 15, lineHeight: 1.55, margin: 0 }}>{t.sorry.calm}</p>}
             {isSorry && step === 4 && <p style={{ color: C.muted, fontSize: 15, lineHeight: 1.55, margin: 0 }}>{t.sorry.yesHint}</p>}
+            {isSorry && step === 0 && titleField('cover')}
+            {isSorry && step === 3 && <>{titleField('q')}{titleField('yes', t.sorry.yesBtn)}</>}
+            {isSorry && step === 4 && titleField('peace')}
             {isSorry && !last && (step !== 2 || peace.length > 0) && slotField(SORRY_SCREENS[step])}
             {!isSorry && step === 2 && (
               <>

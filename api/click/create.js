@@ -546,6 +546,9 @@ export function cleanOccasion(o) {
     out.openAt = scn === 'newyear' && !openAt.endsWith('-01-01') ? '' : openAt;
   } else if (scn === 'sorry') {
     out.reason = str(o.reason, 160);
+    // свои заголовки экранов; пустые не храним, тогда получатель видит готовый текст
+    out.texts = {};
+    for (const [k, max] of [['cover', 60], ['wrong', 50], ['instead', 40], ['q', 50], ['yes', 24], ['peace', 24]]) { const v = str(o.texts?.[k], max); if (v) out.texts[k] = v; }
     out.peace = Array.isArray(o.peace) ? o.peace.slice(0, 6).map((x) => str(x, 40)).filter(Boolean) : [];
   } else {
     out.wish = str(o.wish, 220);

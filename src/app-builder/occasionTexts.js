@@ -172,12 +172,13 @@ export const UI = {
     sumNone: 'Не добавлены', sumPhotos: 'Фото', sumVoice: 'голос', sumSong: 'музыка',
     title: 'Поздравление с днём рождения',
     titleNy: 'Поздравление с Новым годом',
+    gifPick: 'Выбрать гифку Senti', gifHide: 'Скрыть гифки', gifAll: 'Все', gifLoading: 'Загружаем гифки…', gifRetry: 'Гифки не загрузились. Попробовать ещё раз',
     frameHint: 'Двигай фото, чтобы выбрать кадр', frameZoom: 'Приблизить', frameReset: 'Сбросить', frameDone: 'Готово', frameEdit: 'Настроить кадр', makeCover: 'Сделать обложкой',
     occSorry: 'Попросить прощения',
     sorry: {
       reason: 'За что извиняешься', reasonPh: 'Коротко и честно. Например: за то, что опоздал на час.',
       peace: 'Предложение мира', peaceHint: 'Каждое станет купоном, до 5. Можно не выбирать, тогда этого экрана не будет.', ownPh: 'Свой вариант', ownAdd: 'Добавить', ownFull: 'Можно до 5 купонов. Убери один, чтобы добавить новый.',
-      photo: 'Фото или GIF на этом экране', photoAdd: 'Добавить фото или GIF', photoSwap: 'Заменить', photoHint: 'Можно без фото.',
+      photo: 'Фото или GIF на этом экране', photoAdd: 'Добавить фото или GIF', photoSwap: 'Заменить', title: 'Заголовок на экране', yesBtn: 'Кнопка «Да»', photoHint: 'Можно без фото.',
       yesHint: 'Здесь тебя простили. Получатель сможет ответить реакцией или словами, и ответ придёт тебе.',
       calm: 'Кнопка «Нет» убегает пять раз, потом превращается в «Мне нужно время». Так у человека всегда есть честный ответ.',
     },
@@ -233,12 +234,13 @@ export const UI = {
     sumNone: 'Qo‘shilmagan', sumPhotos: 'Rasm', sumVoice: 'ovoz', sumSong: 'musiqa',
     title: 'Tug‘ilgan kun tabrigi',
     titleNy: 'Yangi yil tabrigi',
+    gifPick: 'Senti giflaridan tanlash', gifHide: 'Giflarni yopish', gifAll: 'Hammasi', gifLoading: 'Giflar yuklanmoqda…', gifRetry: 'Giflar yuklanmadi. Qayta urinish',
     frameHint: 'Kadrni tanlash uchun rasmni suring', frameZoom: 'Yaqinlashtirish', frameReset: 'Asliga qaytarish', frameDone: 'Tayyor', frameEdit: 'Kadrni sozlash', makeCover: 'Muqova qilish',
     occSorry: 'Kechirim so‘rash',
     sorry: {
       reason: 'Nima uchun uzr so‘raysiz', reasonPh: 'Qisqa va samimiy. Masalan: bir soat kechikkanim uchun.',
       peace: 'Yarashish taklifi', peaceHint: 'Har biri kuponga aylanadi, 5 tagacha. Tanlamasangiz, bu ekran bo‘lmaydi.', ownPh: 'O‘z variantingiz', ownAdd: 'Qo‘shish', ownFull: '5 tagacha kupon mumkin. Yangisini qo‘shish uchun bittasini olib tashlang.',
-      photo: 'Shu ekrandagi rasm yoki GIF', photoAdd: 'Rasm yoki GIF qo‘shish', photoSwap: 'Almashtirish', photoHint: 'Rasmsiz ham mumkin.',
+      photo: 'Shu ekrandagi rasm yoki GIF', photoAdd: 'Rasm yoki GIF qo‘shish', photoSwap: 'Almashtirish', title: 'Ekrandagi sarlavha', yesBtn: '«Ha» tugmasi', photoHint: 'Rasmsiz ham mumkin.',
       yesHint: 'Bu yerda sizni kechirishdi. Qabul qiluvchi belgi yoki so‘z bilan javob beradi, javob sizga keladi.',
       calm: '«Yo‘q» tugmasi besh marta qochadi, keyin «Menga vaqt kerak»ka aylanadi. Shunda insonda doim rostgo‘y javob imkoni qoladi.',
     },
@@ -294,3 +296,11 @@ export const PEACE = {
   ru: ['кофе за мной', 'прогулка', 'фильм выбираешь ты', 'молчу весь вечер'],
   uz: ['qahva mendan', 'birga sayr', 'filmni sen tanlaysan', 'butun oqshom jim yuraman'],
 };
+
+/** Готовые тексты экранов извинения. Те же строки стоят в SX() в public/occasion.html. */
+export const sorryDefaults = (lang, { to, fromF }) => (lang === 'uz' ? {
+  cover: `${to}, senga bir gapim bor`, wrong: 'Men nohaq edim.', instead: 'Uzr o‘rniga', q: 'Meni kechirasanmi?', yes: 'Ha, kechiraman ❤️', peace: 'Yarashdik',
+} : {
+  cover: `${to}, мне нужно кое-что сказать`, wrong: fromF ? 'Я была не права.' : 'Я был не прав.', instead: 'В качестве извинения', q: 'Ты меня простишь?', yes: 'Да, прощаю ❤️', peace: 'Мир',
+});
+export const SORRY_TEXT_MAX = { cover: 60, wrong: 50, instead: 40, q: 50, yes: 24, peace: 24 };
