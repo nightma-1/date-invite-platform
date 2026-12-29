@@ -59,3 +59,21 @@
 @media(min-width:860px){.hm-card.hm-congrats{padding:28px}.hm-cap{grid-template-columns:150px 1fr;gap:22px}.hm-cards{grid-template-rows:auto 1fr}.hm-samples ul{gap:16px}.hm-samples b{font-size:15px}
 .hm-dialog{width:400px;height:min(820px,94dvh);margin:auto;border-radius:32px;overflow:hidden}}
 @media(hover:hover){.hm-samples button:hover img{transform:translateY(-4px)}}
+
+/* Главное действие карточки и поводы, раскрытые прямо в ней */
+.hm-cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;padding:12px 20px;border:0;border-radius:99px;background:#C81E5B;color:#fff;font:700 16.5px/1.2 'Comfortaa',sans-serif;text-align:center;text-decoration:none;cursor:pointer;transition:background .2s,transform .2s}
+.hm-cta:active{transform:scale(.98)}.hm-cta i{font-style:normal;font-size:22px;line-height:1}.hm .hm-cta:focus-visible{border-radius:99px}
+.hm-date .hm-cta{max-width:340px;margin:0 auto}
+.hm-congrats .hm-cap{cursor:pointer}.hm-congrats .hm-cta{margin-top:12px;background:#8A3E0B}
+.hm-card .hm-rows{grid-template-columns:1fr;gap:10px;margin-top:12px}.hm-card .hm-row{padding:14px 16px;border-radius:20px}.hm-card .hm-row-bday{background:#fff}.hm-card .hm-row h2{font-size:17px}.hm-card .hm-row p{font-size:14.5px}
+.hm-card .hm-row em{justify-self:start;background:#fff;color:#8A3E0B}.hm-card .hm-row-bday em{background:#FFF0D2}
+.hm-faq{margin-top:44px;max-width:720px}.hm-faq h2{font-size:24px;margin-bottom:8px}
+.hm-faq details{border-bottom:1px solid color-mix(in srgb,var(--ink) 16%,transparent)}
+.hm-faq summary{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:54px;padding:10px 0;font-size:16px;font-weight:700;line-height:1.35;cursor:pointer;list-style:none}.hm-faq summary::-webkit-details-marker{display:none}
+.hm-faq summary::after{content:'+';flex:none;font-size:22px;line-height:1}.hm-faq details[open] summary::after{content:'−'}
+.hm-faq p{margin:0;padding:0 0 16px;color:var(--soft);font-size:15px;line-height:1.55}.hm-faq .hm-faq-more{padding:20px 0 0}
+@media(hover:hover){.hm-date .hm-cta:hover{background:#A3164A}.hm-congrats .hm-cta:hover{background:#6F3008}}
+/* новогодний наряд делает --soft светлым, а эти строки остаются светлыми */
+.hm-card .hm-row-bday p,.hm-card .hm-row-box p{color:#6B5661}
+/* поводы раскрыты — розовая карточка не тянется пустой полосой */
+@media(min-width:860px){.hm-cards:has(.hm-cta[aria-expanded=true]) .hm-date{align-self:start}}
