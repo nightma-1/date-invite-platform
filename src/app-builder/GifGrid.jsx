@@ -41,13 +41,18 @@ export default function GifGrid({ t, lang, colors: C, current, onPick }) {
           {tabs.map((c) => <button key={c.slug} type="button" aria-pressed={cat === c.slug} onClick={() => setCat(c.slug)} style={chip(cat === c.slug)}>{categoryLabel(c, lang)}</button>)}
         </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))', gap: 8, maxHeight: 290, overflowY: 'auto', padding: 3 }}>
-        {shown.map((g) => (
-          <button key={g.id} type="button" aria-label={g.title || 'GIF'} aria-pressed={current === g.url} onClick={() => onPick(g.url)}
-            style={{ padding: 0, border: 0, aspectRatio: '1', borderRadius: 12, overflow: 'hidden', background: C.blush, cursor: 'pointer', boxShadow: current === g.url ? `0 0 0 3px ${C.cherry}` : 'none' }}>
-            <SmartMedia src={g.url} alt="" objectFit="cover" style={{ width: '100%', height: '100%', display: 'block' }} />
-          </button>
-        ))}
+      {/* Прокрутка отдельно от сетки, квадрат держит отступ, а не aspect-ratio:
+          Safari сжимал строки до высоты блока, и гифки ложились друг на друга. */}
+      <div style={{ maxHeight: 290, overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))', gridAutoRows: 'max-content', alignItems: 'start', gap: 8, padding: 3 }}>
+          {shown.map((g) => (
+            <button key={g.id} type="button" aria-label={g.title || 'GIF'} aria-pressed={current === g.url} onClick={() => onPick(g.url)}
+              style={{ position: 'relative', display: 'block', width: '100%', minWidth: 0, margin: 0, padding: 0, border: 0, borderRadius: 12, overflow: 'hidden', background: C.blush, cursor: 'pointer', boxShadow: current === g.url ? `0 0 0 3px ${C.cherry}` : 'none' }}>
+              <span aria-hidden="true" style={{ display: 'block', paddingTop: '100%' }} />
+              <SmartMedia src={g.url} alt="" objectFit="cover" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', display: 'block' }} />
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
