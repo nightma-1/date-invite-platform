@@ -17,8 +17,11 @@ import { InvitationDrawer } from './InvitationDrawer.jsx';
 
 export const STAGE = {
   visit: ['Посмотрел сайт', 'neutral', 0],
+  box_guest: ['Открыл шкатулку друга', 'neutral', 0.5],
   recipient: ['Получатель приглашения', 'accent', 1],
+  letter: ['Написал письмо', 'accent', 1.5],
   builder: ['Открыл конструктор', 'accent', 2],
+  box: ['Завёл шкатулку', 'good', 2.5],
   publish_click: ['Нажал «Оплатить»', 'warn', 3],
   draft: ['Сохранил черновик', 'warn', 4],
   payment: ['Ушёл на оплату', 'warn', 5],
@@ -35,6 +38,30 @@ const EVENT = {
   landing_demo_start: 'Начал демо на главной',
   landing_demo_finish: 'Досмотрел демо',
   builder_start: 'Открыл конструктор',
+  home_click: 'Нажал на главной',
+  congrats_click: 'Выбрал поздравление',
+  sample_open: 'Посмотрел образец',
+  sample_make: 'Нажал «Сделать своё» в образце',
+  box_view: 'Открыл шкатулку',
+  box_created: 'Завёл шкатулку',
+  box_share: 'Поделился шкатулкой',
+  box_story: 'Шкатулка в сторис',
+  box_telegram_click: 'Нажал «Включить в Telegram»',
+  box_letter_sent: 'Написал письмо в шкатулку',
+  box_letter_read: 'Прочитал письмо',
+  box_toy_flip: 'Перевернул игрушку',
+  box_guess: 'Угадывал автора',
+  box_level: 'Шкатулка выросла',
+  box_make_own_click: 'Нажал «Завести свою шкатулку»',
+  box_offer_click: 'Нажал на платное предложение в шкатулке',
+  box_deleted: 'Удалил шкатулку',
+  box_midnight: 'Увидел открытие в полночь',
+  occasion_scenario: 'Выбрал повод',
+  occasion_step: 'Шаг поздравления',
+  miniapp_open: 'Открыл в Telegram',
+  miniapp_login: 'Вошёл через Telegram',
+  miniapp_login_skip: 'Открыл в Telegram без входа',
+  page_crash: 'Страница сломалась',
   builder_gender: 'Выбрал пол (старый шаг)',
   builder_step: 'Шаг конструктора',
   builder_blocked_no_name: 'Не ввёл имя — конструктор не пустил дальше',
@@ -69,6 +96,9 @@ const STEP_NAME = { question: 'приглашение', reaction: 'подтве�
 function describe(e) {
   const p = e.props || {};
   if (e.event === 'page_view') return `${EVENT.page_view} ${e.path || ''}`;
+  if (e.event === 'home_click') return `${EVENT.home_click}: ${{ letters: '«Собрать письма»', date: '«Позвать на свидание»', congrats: '«Поздравить»', mine: 'кабинет', my_box: 'свою шкатулку' }[p.to] || p.to || ''}`;
+  if (e.event === 'box_view') return p.owner ? 'Открыл свою шкатулку' : 'Открыл шкатулку друга';
+  if (e.event === 'box_share') return `${EVENT.box_share}: ${{ copy: 'скопировал ссылку', telegram: 'Telegram', story: 'сторис' }[p.to] || p.to || ''}`;
   if (e.event === 'builder_step') return `Шаг ${Number(p.index ?? 0) + 1}: ${STEP_NAME[p.step] || p.step || ''}`;
   if (e.event === 'payment_method_choose') return `${EVENT.payment_method_choose}: ${p.method === 'card' ? 'картой' : p.method === 'payme' ? 'Payme' : 'CLICK'}`;
   if (e.event === 'publish_error') return `${EVENT.publish_error}: ${p.message || ''}`;
@@ -225,7 +255,7 @@ export default function PeoplePage() {
   const [days, setDays] = useState(7);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
-  const [stage, setStage] = useState('builder_plus');
+  const [stage, setStage] = useState('all');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(null);
 
@@ -246,7 +276,7 @@ export default function PeoplePage() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (rows || []).filter((r) => {
-      if (stage === 'builder_plus' && STAGE[r.stage]?.[2] < 2) return false;
+      if (stage === 'builder_plus' && (STAGE[r.stage]?.[2] < 2 || r.stage === 'box')) return false;
       if (stage === 'stuck' && !['publish_click', 'draft', 'payment'].includes(r.stage)) return false;
       if (!['all', 'builder_plus', 'stuck'].includes(stage) && r.stage !== stage) return false;
       if (!q) return true;
@@ -254,7 +284,7 @@ export default function PeoplePage() {
     });
   }, [rows, stage, query]);
 
-  const builderPlus = (rows || []).filter((r) => STAGE[r.stage]?.[2] >= 2).length;
+  const builderPlus = (rows || []).filter((r) => STAGE[r.stage]?.[2] >= 2 && r.stage !== 'box').length;
   const stuck = (counts.publish_click || 0) + (counts.draft || 0) + (counts.payment || 0);
 
   return (
@@ -283,6 +313,8 @@ export default function PeoplePage() {
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)}
           placeholder="Поиск: почта, кампания, источник" style={{ ...inputStyle, flex: '1 1 220px' }} />
         <Segmented value={stage} onChange={setStage} options={[
+          { value: 'box', label: 'Завели шкатулку', count: counts.box || 0 },
+          { value: 'letter', label: 'Написали письмо', count: counts.letter || 0 },
           { value: 'builder_plus', label: 'Дошли до конструктора', count: builderPlus },
           { value: 'stuck', label: 'Застряли на оплате', count: stuck },
           { value: 'paid', label: 'Оплатили', count: counts.paid || 0 },
@@ -307,7 +339,7 @@ export default function PeoplePage() {
                 { d: formatDateTime(r.last_seen), v: r.last_seen },
                 { d: <span><Badge tone={tone}>{label}</Badge>{r.had_error && <span title="Была ошибка" style={{ marginLeft: 6 }}>⚠️</span>}</span>, v: order },
                 { d: r.max_step ? `${r.max_step}` : '—', v: r.max_step || null },
-                SOURCE[r.source] || r.source,
+                r.source,
                 { d: r.campaign ? <span title={r.campaign}>…{String(r.campaign).slice(-6)}</span> : '—', v: r.campaign || null },
                 r.device || '—',
                 { d: num(r.sessions), v: Number(r.sessions) },

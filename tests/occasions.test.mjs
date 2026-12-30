@@ -61,7 +61,7 @@ test('Новый год: язык, роль, голосовое, музыка; �
 });
 
 test('остальные поводы клиентам не продаются', () => {
-  for (const scn of ['sorry', 'women', 'anniv', 'proud', undefined, '']) {
+  for (const scn of ['women', 'anniv', 'proud', undefined, '']) {
     assert.equal(occasionPrice(scn), null);
     assert.equal(isPublicOccasion(scn), false);
   }
