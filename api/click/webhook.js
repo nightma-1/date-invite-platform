@@ -34,6 +34,14 @@ export default async function handler(req, res) {
   const action = Number(body.action);
   const isPrepare = action === CLICK_ACTION.PREPARE;
 
+  // Неизвестный action: формулы подписи для него нет, данные не трогаем
+  if (!isPrepare && action !== CLICK_ACTION.COMPLETE) {
+    return res.status(200).json(buildPrepareResponse({
+      click_trans_id: body.click_trans_id, merchant_trans_id: body.merchant_trans_id, merchant_prepare_id: null,
+      error: CLICK_ERROR.ACTION_NOT_FOUND, error_note: 'Неизвестный action',
+    }));
+  }
+
   if (!verifySign(body)) {
     const bad = { click_trans_id: body.click_trans_id, merchant_trans_id: body.merchant_trans_id, error: CLICK_ERROR.SIGN_CHECK_FAILED, error_note: 'Неверная подпись' };
     return res.status(200).json(isPrepare ? buildPrepareResponse({ ...bad, merchant_prepare_id: null }) : buildCompleteResponse({ ...bad, merchant_confirm_id: null }));
@@ -50,20 +58,29 @@ async function handlePrepare(body, res) {
   if (!UUID_RE.test(String(invitationId || ''))) {
     return res.status(200).json(buildPrepareResponse({
       click_trans_id: body.click_trans_id, merchant_trans_id: invitationId, merchant_prepare_id: null,
-      error: CLICK_ERROR.TRANSACTION_NOT_FOUND, error_note: 'Платёж не найден',
+      error: CLICK_ERROR.USER_NOT_FOUND, error_note: 'Заказ не найден',
     }));
   }
 
   // merchant_trans_id — id приглашения или id подарочного кода (purpose = 'gift')
-  const { data: payment, error: findError } = await getAdmin()
+  const { data: rows, error: findError } = await getAdmin()
     .from('payments')
     .select('*')
     .or(`invitation_id.eq.${invitationId},gift_id.eq.${invitationId}`)
     .neq('method', 'payme') // строки Payme Click не трогает
-    .eq('status', 'pending')
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .order('created_at', { ascending: false });
+
+  // Платим последний неоплаченный; если таких нет — отвечаем по последнему платежу
+  const payment = rows?.find((p) => p.status === 'pending') || rows?.[0];
+
+  if (!findError && payment && payment.status !== 'pending') {
+    const paid = payment.status === 'paid';
+    return res.status(200).json(buildPrepareResponse({
+      click_trans_id: body.click_trans_id, merchant_trans_id: invitationId, merchant_prepare_id: null,
+      error: paid ? CLICK_ERROR.ALREADY_PAID : CLICK_ERROR.CANCELLED,
+      error_note: paid ? 'Уже оплачено' : 'Платёж отменён',
+    }));
+  }
 
   if (findError || !payment) {
     return res.status(200).json(
@@ -71,8 +88,8 @@ async function handlePrepare(body, res) {
         click_trans_id: body.click_trans_id,
         merchant_trans_id: invitationId,
         merchant_prepare_id: null,
-        error: CLICK_ERROR.TRANSACTION_NOT_FOUND,
-        error_note: 'Платёж не найден',
+        error: CLICK_ERROR.USER_NOT_FOUND,
+        error_note: 'Заказ не найден',
       })
     );
   }
@@ -143,6 +160,15 @@ async function handleComplete(body, res) {
         error_note: 'Уже оплачено',
       })
     );
+  }
+
+  // Отменённый или возвращённый платёж повторным Complete не оживляем
+  if (payment.status !== 'pending') {
+    return res.status(200).json(buildCompleteResponse({
+      click_trans_id: body.click_trans_id, merchant_trans_id: invitationId,
+      merchant_confirm_id: payment.click_prepare_id,
+      error: CLICK_ERROR.CANCELLED, error_note: 'Платёж отменён',
+    }));
   }
 
   // Сумму сверяем и на Complete, а не только на Prepare: иначе можно

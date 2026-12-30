@@ -44,6 +44,7 @@ export const CLICK_ERROR = {
   ALREADY_PAID: -4,
   USER_NOT_FOUND: -5,
   TRANSACTION_NOT_FOUND: -6,
+  CANCELLED: -9, // платёж отменён или возвращён
   INTERNAL_ERROR: -9,
 };
 
