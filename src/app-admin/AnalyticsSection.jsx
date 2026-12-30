@@ -12,6 +12,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { A, DataTable, Stat } from './adminUi.jsx';
+import { Bars, LOW_SAMPLE, toBars } from './Bars.jsx';
+import { BoxesReport, SourcesReport, useBoxStats } from './BoxStats.jsx';
 
 const OCC_STEP_LABELS = {
   tap: 'Коснулись заставки', fireworks: 'Салют сразу', wait: 'Ждут полуночи', midnight: 'Салют в 00:00', voice_play: '…слушали голосовое', scratch: '…стирают подарок', cover: 'Обложка', cake: 'Торт и свечи', mic_on: '…включили микрофон',
@@ -96,10 +98,6 @@ const STEP_LABELS = {
   final: 'Финальный экран',
 };
 
-// Меньше этого числа людей на шаге — проценты показываем серыми:
-// 1 из 3 — это не «33%», а шум.
-const LOW_SAMPLE = 20;
-
 const num = (v) => Number(v || 0).toLocaleString('ru-RU');
 const money = (v) => `${Math.round(Number(v || 0)).toLocaleString('ru-RU')} сум`;
 
@@ -154,6 +152,7 @@ export default function AnalyticsSection() {
   const [metric, setMetric] = useState('visitors');
   const [showDetails, setShowDetails] = useState(false);
   const [occSteps, setOccSteps] = useState(null);
+  const [boxes, prevBoxes, reloadBoxes] = useBoxStats(dayStartIso(range.from), dayEndIso(range.to), true);
 
   const rangeLabel = range.from === range.to
     ? formatYmd(range.from)
@@ -242,9 +241,9 @@ export default function AnalyticsSection() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: t.ink, fontFamily: t.fontUI, letterSpacing: '-0.01em' }}>
           Аналитика
-          {data?.live?.visitors_30m > 0 && (
+          {boxes?.online_30m > 0 && (
             <span style={{ marginLeft: 10, fontSize: 12, fontWeight: 600, color: t.berry }}>
-              ● сейчас на сайте: {num(data.live.visitors_30m)}
+              ● сейчас на сайте: {num(boxes.online)} · за полчаса: {num(boxes.online_30m)}
             </span>
           )}
         </h2>
@@ -278,7 +277,7 @@ export default function AnalyticsSection() {
           )}
           <button
             type="button"
-            onClick={load}
+            onClick={() => { load(); reloadBoxes(); }}
             title="Обновить"
             style={{
               padding: '5px 10px', borderRadius: 100, fontSize: 12, fontFamily: t.fontUI,
@@ -342,8 +341,10 @@ export default function AnalyticsSection() {
               sub={`«Да»: ${num(totals.responses_yes)} · в поддержку: ${num(totals.support_tickets)}`} />
           </div>
 
+          {boxes && <BoxesReport data={boxes} prev={prevBoxes} />}
+
           {/* Воронка */}
-          <SubTitle>Воронка: от захода до оплаты</SubTitle>
+          <SubTitle>Платное: от захода до оплаты</SubTitle>
           <Bars rows={funnel} />
           <p className="mb-8 mt-1 text-[11px]" style={{ color: t.ink, opacity: 0.5, fontFamily: t.fontUI, lineHeight: 1.5 }}>
             «Оплатили» — те из посетителей периода, кто заплатил ({num(totals.paid_in_funnel)} из {num(totals.paid)} оплат).
@@ -421,18 +422,10 @@ export default function AnalyticsSection() {
           </div>
 
           {/* Источники */}
-          <SubTitle>Источники: кто приходит и кто платит</SubTitle>
-          <Table
-            className="mb-2"
-            head={['Источник', 'Посетители', 'Конструктор', 'Ушли на оплату', 'Оплаты', 'Выручка']}
-            rows={(data.sources || []).map((s) => [
-              s.source === 'direct' ? 'Прямые заходы' : s.source,
-              num(s.visitors), num(s.builder_started), num(s.payment_started), num(s.paid), money(s.revenue),
-            ])}
-            empty="Пока нет данных о переходах."
-          />
+          <SubTitle>Источники: кто приходит и что делает</SubTitle>
+          <div className="mb-2"><SourcesReport rows={boxes?.sources || []} /></div>
           <p className="mb-8 text-[11px]" style={{ color: t.ink, opacity: 0.5, fontFamily: t.fontUI }}>
-            Источник — откуда человек пришёл в первый раз. Оплата засчитывается источнику того, кто заплатил.
+            Источник — откуда человек пришёл в первый раз. «Шкатулка друга» — открыл ссылку, которую прислал или выложил хозяин шкатулки. Оплата засчитывается источнику того, кто заплатил.
           </p>
 
           {/* Кампании и ролики */}
@@ -537,53 +530,6 @@ export default function AnalyticsSection() {
           </div>
         </>
       )}
-    </div>
-  );
-}
-
-/** Шаги воронки: доля от первого шага и от предыдущего. */
-function toBars(steps) {
-  const top = Number(steps[0]?.value || 0);
-  return steps.map((s, i) => {
-    const value = Number(s.value || 0);
-    const prevValue = i === 0 ? null : Number(steps[i - 1].value || 0);
-    return {
-      ...s,
-      value,
-      ofTop: top ? value / top : 0,
-      ofPrev: i === 0 || !prevValue ? null : value / prevValue,
-      low: (prevValue ?? value) < LOW_SAMPLE,
-    };
-  });
-}
-
-function Bars({ rows }) {
-  return (
-    <div className="space-y-1.5">
-      {rows.map((step) => (
-        <div key={step.label}>
-          <div className="flex items-baseline justify-between text-xs" style={{ fontFamily: t.fontUI, color: t.ink }}>
-            <span>{step.label}</span>
-            <span style={{ opacity: step.low ? 0.4 : 0.6 }}>
-              {num(step.value)}
-              {step.ofPrev !== null && (
-                <> · {(step.ofPrev * 100).toFixed(0)}% от предыдущего{step.low ? ' (мало данных)' : ''}</>
-              )}
-            </span>
-          </div>
-          <div style={{ height: 10, background: `${t.ink}0D`, borderRadius: 5, overflow: 'hidden', marginTop: 3 }}>
-            <div
-              style={{
-                width: `${Math.max(step.ofTop * 100, step.value > 0 ? 1.5 : 0)}%`,
-                height: '100%',
-                background: step.low ? `${t.berry}66` : t.berry,
-                borderRadius: 5,
-                transition: 'width .3s ease-out',
-              }}
-            />
-          </div>
-        </div>
-      ))}
     </div>
   );
 }

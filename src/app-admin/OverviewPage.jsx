@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient.js';
 import { A, Card, PageHeader, SectionTitle, Stat, StatGrid, Button, Badge, money, num, formatDateTime } from './adminUi.jsx';
+import { BoxCards, Hours, SourcesReport, boxAdvice } from './BoxStats.jsx';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -37,6 +38,8 @@ export default function OverviewPage({ basePath }) {
   const [payments, setPayments] = useState([]);
   const [health, setHealth] = useState(null);
   const [drafts, setDrafts] = useState([]);
+  const [boxes, setBoxes] = useState(null);
+  const [boxesPrev, setBoxesPrev] = useState(null);
   const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
@@ -51,6 +54,8 @@ export default function OverviewPage({ basePath }) {
       supabase.rpc('admin_payments'),
     ]);
     // Не мешают главному экрану, если упадут
+    supabase.rpc('admin_boxes', { p_from: startIso(t0), p_to: new Date().toISOString() }).then(({ data, error: e }) => { if (e) console.error('admin: boxes failed', e); setBoxes(data || null); });
+    supabase.rpc('admin_boxes', { p_from: startIso(t1), p_to: new Date(Date.now() - DAY_MS).toISOString() }).then(({ data }) => setBoxesPrev(data || null));
     supabase.rpc('admin_system_health').then(({ data }) => setHealth(data || null));
     supabase.rpc('admin_reminder_queue').then(({ data }) => setDrafts(data || []));
     if (td.error) { setError(td.error.message || 'Не получилось загрузить данные.'); return; }
@@ -84,13 +89,14 @@ export default function OverviewPage({ basePath }) {
     if (health.meta_last && !health.meta_last.ok && !String(health.meta_last.error || '').includes('не заданы')) systemProblems.push(`Синхронизация Meta Ads: ${health.meta_last.error}`);
     if (Number(health.new_tickets_7d) > 0) systemProblems.push(`Новых обращений в поддержку: ${health.new_tickets_7d}`);
   }
-  const allGood = paidNotPublished.length === 0 && recentIssues.length === 0 && freshDrafts.length === 0 && systemProblems.length === 0;
+  const advice = boxAdvice(boxes);
+  const allGood = !advice && paidNotPublished.length === 0 && recentIssues.length === 0 && freshDrafts.length === 0 && systemProblems.length === 0;
 
   return (
     <div>
       <PageHeader
         title="Обзор"
-        subtitle={`Сегодня по Ташкенту · сравнение со вчера до этого же часа${today.live?.visitors_30m ? ` · сейчас на сайте: ${today.live.visitors_30m}` : ''}`}
+        subtitle={`Сегодня по Ташкенту · сравнение со вчера до этого же часа${boxes ? ` · сейчас на сайте: ${boxes.online}, за полчаса: ${boxes.online_30m}` : ''}`}
         actions={<Button size="sm" onClick={load}>↻ Обновить</Button>}
       />
 
@@ -101,6 +107,17 @@ export default function OverviewPage({ basePath }) {
         <Stat label="Выручка" value={money(t.revenue)} delta={delta(t.revenue, y.revenue)} />
       </StatGrid>
 
+      {boxes && (
+        <>
+          <SectionTitle hint="Сегодня, сравнение со вчера до этого же часа">Шкатулки и письма</SectionTitle>
+          <BoxCards data={boxes} prev={boxesPrev} />
+          <SectionTitle hint="Сколько человек было на сайте в каждый час">Сегодня по часам</SectionTitle>
+          <Hours rows={boxes.hours} />
+          <SectionTitle>Откуда пришли сегодня</SectionTitle>
+          <SourcesReport rows={boxes.sources || []} />
+        </>
+      )}
+
       <SectionTitle>Требует внимания</SectionTitle>
       {allGood ? (
         <Card style={{ background: A.goodSoft, borderColor: '#CBE8D4' }}>
@@ -110,6 +127,14 @@ export default function OverviewPage({ basePath }) {
         </Card>
       ) : (
         <div style={{ display: 'grid', gap: 8 }}>
+          {advice && (
+            <Card pad={12}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'center', fontSize: 13 }}>
+                <span><Badge tone="warn">шкатулки</Badge><span style={{ marginLeft: 8 }}>{advice}</span></span>
+                <Link to={`${basePath}/analytics`} style={{ fontSize: 12.5, color: A.berry, fontWeight: 700 }}>подробнее →</Link>
+              </div>
+            </Card>
+          )}
           {paidNotPublished.map((p) => (
             <Card key={p.id} style={{ background: A.badSoft, borderColor: '#F3C7C7' }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
@@ -172,7 +197,7 @@ export default function OverviewPage({ basePath }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
         {[
           ['people', 'Люди', 'Путь каждого посетителя по сайту'],
-          ['analytics', 'Аналитика', 'Воронка, источники, расходы, кампании'],
+          ['analytics', 'Аналитика', 'Шкатулки, воронка, источники, расходы'],
           ['invitations', 'Приглашения', 'Все приглашения с поиском и сортировкой'],
           ['payments', 'Платежи', 'Все попытки оплаты и их статусы'],
           ['content', 'Контент', 'Гифки и демо на главной'],
