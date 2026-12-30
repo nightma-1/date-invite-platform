@@ -243,3 +243,5 @@
 .bx-foldbtn small{display:inline-block;white-space:nowrap;font-weight:500;font-size:13px;opacity:.7}.bx-foldbtn b{overflow-wrap:anywhere}.bx-foldbtn svg{flex:none;transition:transform .2s}.bx-foldbtn[aria-expanded=true] svg{transform:rotate(180deg)}
 #bx-feel{padding:4px 14px 14px}.bx-feels{margin:0}.bx-feels button[aria-pressed=true]{background:#8E2A5B;color:#fff;border-color:#8E2A5B}.bx-ownfeel{display:grid;grid-template-columns:58px 1fr;gap:8px;margin-top:10px}.bx-ownfeel input{min-width:0;margin:0!important}.bx-ownfeel .bx-feelemo{padding:0;text-align:center;font-size:24px;border-style:dashed;border-color:#D9A9B5}.bx-ownfeel .bx-feelemo::placeholder{opacity:1}.bx-ownfeel p{grid-column:1/-1;margin:0}
 @media(prefers-reduced-motion:reduce){.bx-foldbtn svg{transition:none}}
+/* Новая шкатулка: сначала отправь ссылку */
+.bx-first{border-color:#F2C46B;box-shadow:0 0 0 1px #F2C46B,0 12px 34px -14px #F2C46B88;text-align:center}.bx-first h2{margin:0 0 6px}.bx-first .bx-note:empty{display:none}

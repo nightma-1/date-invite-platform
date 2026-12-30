@@ -12,6 +12,7 @@ import { track } from '../lib/analytics.js';
 import { canShareMessage, closeMiniApp, getInitData, haptic, shareMessage, showBackButton, telegramFirstName, miniAppDownload, setMiniAppColors, shareToTelegram } from '../lib/telegramMiniApp.js';
 import { canSync, deviceAsked, deviceBotUrl, findMyLiveBox, isDeviceLinked, boxBotUrl, boxUrl, createBox, forgetBox, getBox, getBoxKey, getOwnerBox, createGroup, letterMedia, replyLetter, uploadMedia, getLettersTotal, guessAuthor, hideLetter, isBoxSeason, markSent, myLastBox, myLetters, prepareShareCard, readAuthor, readBoxLang, saveBoxLang, readDraft, readSeen, saveAuthor, saveDraft, saveSeen, sendStoryToChat, storyImageUrl, syncTelegramBox, wasSent, writeLetter } from '../lib/newyearBox.js';
 import { BOX_TEXTS, boxDate, boxTexts } from './boxTexts.js';
+import Follow from '../components/ui/Follow.jsx';
 import { Bridge, LetterMedia, MediaPicker, MyBoxes, Replies, ReplyForm } from './BoxExtras.jsx';
 import { Keepsake, KitCard, Offer, ThemePicker } from './ShopParts.jsx';
 import { SHOP_TEXTS } from './shopTexts.js';
@@ -215,12 +216,14 @@ function StoryDialog({ letters, slug, boxKey, name, t, lang, count, opened, stat
   );
 }
 
-function Share({ letters, slug, boxKey, name, t, lang, count, opened, stats }) {
+/** first — новая шкатулка: ссылку ещё никому не отправили, поэтому это главный шаг */
+function Share({ first, letters, slug, boxKey, name, t, lang, count, opened, stats }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [story, setStory] = useState(null);
   const url = boxUrl(slug);
   async function openStory() {
+    if (!opened) saveSeen(slug, { shared: true });
     track('box_share', { to: 'story', opened: Boolean(opened) });
     const copying = opened ? Promise.resolve(false) : copyText(url); // в самом нажатии: позже браузер копировать не даст
     setStory({ copied: false });
@@ -228,6 +231,7 @@ function Share({ letters, slug, boxKey, name, t, lang, count, opened, stats }) {
     setStory((v) => (v ? { copied } : v));
   }
   async function shareChat() {
+    saveSeen(slug, { shared: true });
     track('box_share', { to: 'telegram', card: canShareMessage() });
     // Внутри Telegram — карточка с кнопками, которые открывают письмо тут же, без браузера
     if (getInitData() && canShareMessage()) {
@@ -239,11 +243,12 @@ function Share({ letters, slug, boxKey, name, t, lang, count, opened, stats }) {
   const dialog = story && <StoryDialog letters={letters} stats={stats} slug={slug} boxKey={boxKey} name={name} t={t} lang={lang} count={count} opened={opened} copied={story.copied} onClose={() => setStory(null)} />;
   if (opened) return <><button type="button" className="bx-btn" onClick={openStory}>{t.showStory}</button>{dialog}</>;
   return (
-    <div className="bx-share">
+    <div className={first ? 'bx-card bx-share bx-first' : 'bx-share'}>
+      {first && <><h2>{t.firstTitle}</h2><p>{t.ny ? t.firstNy : t.firstText}</p></>}
       <button type="button" className="bx-btn" disabled={busy} onClick={shareChat}>{busy ? t.shareBusy : t.shareTg}</button>
       <div className="bx-row">
         <button type="button" className="bx-btn2" onClick={openStory}>{t.story}</button>
-        <button type="button" className="bx-btn2" onClick={async () => { track('box_share', { to: 'copy' }); setNote((await copyText(url)) ? t.copied : url); }}>{t.copy}</button>
+        <button type="button" className="bx-btn2" onClick={async () => { saveSeen(slug, { shared: true }); track('box_share', { to: 'copy' }); setNote((await copyText(url)) ? t.copied : url); }}>{t.copy}</button>
       </div>
       <p className="bx-note" role="status">{note}</p>
       {dialog}
@@ -516,6 +521,8 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
   const fresh = box.items.filter((l) => l.id > seenId);
   const [flown, setFlown] = useState(0);
   const [toast, setToast] = useState('');
+  // решаем один раз при открытии: карточка не должна прыгать под пальцем после нажатия
+  const [first] = useState(() => !box.items.length && !readSeen(slug).shared);
   const [hung, setHung] = useState(null); // ветка, куда только что повесили игрушку
   const [party, setParty] = useState(0);
   const flying = !box.opened && fresh.length > flown;
@@ -579,6 +586,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
         </ul>
         {total > 0 && !demo && <Share letters={t.ny ? box.items : undefined} slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={total} stats={stats} opened />}
         {total > 0 && !demo && box.kit && <Keepsake slug={slug} boxKey={boxKey} box={box} lang={lang} seals={t.seals} />}
+        {!demo && <Follow lang={lang} place="opened" />}
         {total > 0 && <Bridge t={t} place="owner" />}
         {t.ny && isNewYearSeason() && <Link className="bx-btn2" to="/builder/occasion?scn=newyear">{t.greet}</Link>}
         {!demo && <><MyBoxes slug={slug} t={t} lang={lang} kind={box.group || box.host ? null : box.kind} /><DeleteBox slug={slug} boxKey={boxKey} box={box} t={t} lang={lang} /></>}
@@ -594,7 +602,8 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
       {party > 0 && <Fireworks key={party} />}
       <h1>{t.ownerTitle(box.name)}</h1>
       {box.host && <p className="bx-sub">{SHOP_TEXTS[lang].ownerSub(box.host)}</p>}
-      <p className="bx-sub" aria-live="polite">{count ? t.ownerCount(count) : t.ownerEmpty}</p>
+      <p className="bx-sub" aria-live="polite">{count ? t.ownerCount(count) : !first && t.ownerEmpty}</p>
+      {!demo && !box.host && first && <Share first slug={slug} letters={t.ny ? box.items : undefined} boxKey={boxKey} name={box.name} t={t} lang={lang} count={total} />}
       {toast && !flying && <p className="bx-toast" role="status" key={toast}>{toast}</p>}
       <Chest count={count} drop={flying ? fresh[flown] && sealIcon(t, fresh[flown].seal) : null} dropKey={flown} letters={t.ny ? box.items.slice(0, count) : undefined} fresh={hung} onOpen={setReading} tags={(l) => l.guess && `${l.guess}?`} t={t} />
       {feelings.length > 0 && <ul className="bx-feel" aria-label={t.feelTitle}>{feelings.map((l) => <li key={l.id}><button type="button" onClick={() => setReading(l.id)}><span aria-hidden="true">{mood(l.mood, lang).icon}</span>{mood(l.mood, lang).says}</button></li>)}</ul>}
@@ -607,7 +616,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
           <a className="bx-btn bx-btn-tg" href={boxBotUrl(slug, boxKey)} target="_blank" rel="noreferrer" onClick={() => { deviceAsked(); track('box_telegram_click', { letters: total }); }}>{t.tgBtn}</a>
         </section>
       )}
-      {demo ? <p className="bx-small">{t.demoNote}</p> : !box.host && <Share letters={t.ny ? box.items : undefined} slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={total} />}
+      {demo ? <p className="bx-small">{t.demoNote}</p> : !box.host && !first && <Share letters={t.ny ? box.items : undefined} slug={slug} boxKey={boxKey} name={box.name} t={t} lang={lang} count={total} />}
       {total > 0 && (
         <section className="bx-hints">
           <h2>{t.guessTitle}</h2>
@@ -620,6 +629,7 @@ function OwnerView({ slug, boxKey, box, reload, t, lang, demo }) {
       )}
       {!demo && !t.ny && (box.kit ? <ThemePicker slug={slug} boxKey={boxKey} theme={box.theme} lang={lang} onChange={reload} /> : <KitCard slug={slug} lang={lang} />)}
       {!demo && box.telegram && <p className="bx-small">{t.tgOn}</p>}
+      {!demo && !first && <Follow lang={lang} place="box" />}
       {!demo && box.telegram && !isDeviceLinked() && <JoinCard t={t} />}
       {demo ? <Link className="bx-link" to="/box?new=1">{t.makeOwn}</Link> : <><MyBoxes slug={slug} t={t} lang={lang} kind={box.group || box.host ? null : box.kind} /><DeleteBox slug={slug} boxKey={boxKey} box={box} t={t} lang={lang} /></>}
       {item && <GuessDialog key={item.id} item={item} t={t} lang={lang} onSave={saveGuess} onClose={() => setReading(null)} />}
@@ -774,6 +784,7 @@ function GuestView({ slug, box, t, lang }) {
           <Link className="bx-btn" to={makeOwn} onClick={() => track('box_make_own_click', { place: 'sent' })}>{hasOwn ? t.myBox : t.makeOwn}</Link>
           {!hasOwn && <p className="bx-small">{t.freeNote}</p>}
         </section>
+        <Follow lang={lang} place="sent" />
         <button type="button" className="bx-btn2" onClick={() => { setState('write'); top.current?.scrollIntoView(); }}>{t.another}</button>
         <Offer kind={box.group && !t.ny ? 'date' : t.ny ? 'ny' : 'bday'} lang={lang} place="sent" />
       </div>
