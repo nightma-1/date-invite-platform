@@ -235,6 +235,14 @@ export default function BuilderShell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.loading]);
 
+  // Код из ссылки проверяем сразу, как только открылся экран оплаты.
+  // Держим выше ранних return: при правке приглашения экран сначала грузится,
+  // и хук после return ронял всю страницу.
+  useEffect(() => {
+    if (showPaymentChoice && promoInput && !promo && promoStatus === null) applyPromo(promoInput);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showPaymentChoice]);
+
   const canGoBack = state.activeStepIndex > 0;
   const canGoNext = state.activeStepIndex < orderedStepsForWizard.length - 1;
 
@@ -382,12 +390,6 @@ export default function BuilderShell() {
       setPromoStatus('invalid');
     }
   }
-
-  // Код из ссылки проверяем сразу, как только открылся экран оплаты
-  useEffect(() => {
-    if (showPaymentChoice && promoInput && !promo && promoStatus === null) applyPromo(promoInput);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showPaymentChoice]);
 
   async function handleChoosePaymentMethod(method) {
     setShowPaymentChoice(false);
