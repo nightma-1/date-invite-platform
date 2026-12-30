@@ -5,10 +5,11 @@
  * t.me/sentiuz_bot?start=box-<slug>-<ключ> и уведомления хозяину.
  */
 
+import { SOCIAL } from '../../src/lib/social.js';
 import { mood } from '../../src/lib/boxFeelings.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { safeEqual } from './telegramLink.js';
-import { boxTexts, boxDate } from '../../src/app-box/boxTexts.js';
+import { BOX_TEXTS, boxTexts, boxDate } from '../../src/app-box/boxTexts.js';
 
 const origin = () => (process.env.PUBLIC_APP_URL || 'https://senti.uz').replace(/\/+$/, '');
 const esc = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -83,6 +84,8 @@ export async function deleteBox(admin, { slug, key } = {}) {
   return { status: 200 };
 }
 
+const shareUrl = (url, text) => `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+
 export function boxMessage(kind, box, feeling = null) {
   const uz = box.lang === 'uz';
   const n = box.letters;
@@ -94,10 +97,23 @@ export function boxMessage(kind, box, feeling = null) {
     text: kind === 'opened' ? (uz ? '💌 Xatlarni o‘qish' : '💌 Читать письма') : (uz ? '🎁 Qutichamni ochish' : '🎁 Моя шкатулка'),
     url: `${origin()}/b/${box.slug}?k=${box.owner_key}`,
   };
+  const follow = uz
+    ? `\n\nSenti: <a href="${SOCIAL.telegram}">Telegram kanal</a> · <a href="${SOCIAL.instagram}">Instagram</a>`
+    : `\n\nПодпишись на Senti: <a href="${SOCIAL.telegram}">канал</a> · <a href="${SOCIAL.instagram}">Instagram</a>`;
+  if (kind === 'empty') {
+    const url = `${origin()}/b/${box.slug}`;
+    return uz ? {
+      text: `🎄 <b>${esc(box.name)}</b>, archangiz hali bo‘sh, Yangi yilgacha esa 12 soat qoldi.\n\nHavolani uchta do‘stingizga yuboring: ular xat yozib, o‘yinchoq osadi. Hammasini yarim tunda o‘qiysiz.${follow}`,
+      button: { text: '📣 Do‘stlarni chaqirish', url: shareUrl(url, BOX_TEXTS.uz.shareText) },
+    } : {
+      text: `🎄 <b>${esc(box.name)}</b>, твоя ёлка пока пустая, а до Нового года осталось 12 часов.\n\nОтправь ссылку трём друзьям: они напишут письма и повесят игрушки. Прочитаешь всё в полночь.${follow}`,
+      button: { text: '📣 Позвать друзей', url: shareUrl(url, BOX_TEXTS.ru.shareText) },
+    };
+  }
   const text = {
     linked: uz
-      ? `✅ <b>${esc(box.name)}</b>, qutichangiz saqlandi.${n ? ` Ichida allaqachon <b>${n}</b> ta xat bor.` : ''}\n\nYangi xatlar haqida aytaman va ${day} soat 00:00 da ularni ochishga chaqiraman.`
-      : `✅ <b>${esc(box.name)}</b>, шкатулка сохранена.${n ? ` Писем внутри уже: <b>${n}</b>.` : ''}\n\nСкажу о новых письмах и позову открыть их ${day} в 00:00.`,
+      ? `✅ <b>${esc(box.name)}</b>, qutichangiz saqlandi.${n ? ` Ichida allaqachon <b>${n}</b> ta xat bor.` : ''}\n\nYangi xatlar haqida aytaman va ${day} soat 00:00 da ularni ochishga chaqiraman.${follow}`
+      : `✅ <b>${esc(box.name)}</b>, шкатулка сохранена.${n ? ` Писем внутри уже: <b>${n}</b>.` : ''}\n\nСкажу о новых письмах и позову открыть их ${day} в 00:00.${follow}`,
     letter: ny ? (uz
       ? `🎄 Archangizda yangi o‘yinchoq!${says} Qutichadagi xatlar: <b>${n}</b>.\nKim osganini toping, javobi yarim tunda.`
       : `🎄 На твоей ёлке новая игрушка!${says} Писем в шкатулке: <b>${n}</b>.\nУгадай, кто её повесил. Ответ узнаешь в полночь.`) : uz

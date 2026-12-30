@@ -87,6 +87,7 @@ export function SourcesReport({ rows }) {
 }
 
 const CHOICES = {
+  follow_tg: 'Подписка → Telegram-канал', follow_ig: 'Подписка → Instagram',
   letters: 'Собрать письма', date: 'Позвать на свидание', congrats: 'Поздравить', mine: 'Мой кабинет', my_box: 'Моя шкатулка',
   congrats_bday: 'Поздравить → день рождения', congrats_newyear: 'Поздравить → Новый год', congrats_sorry: 'Поздравить → прости меня', congrats_surprise: 'Поздравить → сюрприз от всех', congrats_box: 'Поздравить → шкатулка',
 };
@@ -120,7 +121,7 @@ export function BoxesReport({ data, prev }) {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 24, marginTop: 24 }}>
         <div>
-          <SectionTitle style={{ margin: '0 0 10px' }}>Что нажимают на главной</SectionTitle>
+          <SectionTitle style={{ margin: '0 0 10px' }}>Что нажимают</SectionTitle>
           <DataTable head={['Кнопка', 'Людей']} rows={(data.choices || []).map((c) => [CHOICES[c.key] || c.key, { d: num(c.visitors), v: Number(c.visitors) }])} empty="Нажатий пока нет." />
         </div>
         <div>

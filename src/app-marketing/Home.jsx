@@ -22,6 +22,7 @@ import { BIRTHDAY_PRICE, SORRY_PRICE } from '../lib/occasions.js';
 import { INVITATION_PRICE } from '../lib/promo.js';
 import LanguageSwitcher from '../components/ui/LanguageSwitcher.jsx';
 import { SupportTrigger } from '../components/ui/SupportDialog.jsx';
+import { FollowLinks } from '../components/ui/Follow.jsx';
 import CongratsSamples from './CongratsSamples.jsx';
 import InvitationSample from './InvitationSample.jsx';
 import { HOME_TEXTS } from './homeTexts.js';
@@ -47,10 +48,10 @@ function Top({ t, season }) {
   );
 }
 
-function Foot({ t }) {
+function Foot({ t, lang }) {
   return (
     <footer className="hm-foot">
-      <Link to="/gift">{t.gift}</Link><SupportTrigger variant="link" /><Link to="/privacy">{t.privacy}</Link>
+      <FollowLinks lang={lang} place="home" /><Link to="/gift">{t.gift}</Link><SupportTrigger variant="link" /><Link to="/privacy">{t.privacy}</Link>
     </footer>
   );
 }
@@ -167,7 +168,7 @@ export default function Home() {
         <section className="hm-how"><h2>{t.how}</h2><ol>{t.steps.map(([a, b]) => <li key={a}><b>{a}</b><span>{b}</span></li>)}</ol></section>
         <Faq t={t} />
       </main>
-      <Foot t={t} />
+      <Foot t={t} lang={lang} />
     </div>
   );
 }
@@ -182,7 +183,7 @@ export function Congrats() {
         <h1>{t.cTitle}</h1><p className="hm-sub">{t.cSub}</p>
         <CongratsRows t={t} lang={lang} />
       </main>
-      <Foot t={t} />
+      <Foot t={t} lang={lang} />
     </div>
   );
 }

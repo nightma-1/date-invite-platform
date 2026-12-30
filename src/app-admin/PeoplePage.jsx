@@ -40,6 +40,7 @@ const EVENT = {
   builder_start: 'Открыл конструктор',
   home_click: 'Нажал на главной',
   congrats_click: 'Выбрал поздравление',
+  follow_click: 'Перешёл в соцсети Senti',
   sample_open: 'Посмотрел образец',
   sample_make: 'Нажал «Сделать своё» в образце',
   box_view: 'Открыл шкатулку',
