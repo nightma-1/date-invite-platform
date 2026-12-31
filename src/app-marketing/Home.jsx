@@ -164,7 +164,7 @@ export default function Home() {
         {look === 'newyear' && !season && <p className="hm-wish">{t.nyWish(new Date(Date.now() + 5 * 3600e3).getUTCFullYear())}</p>}
         <h1>{t.title}</h1><p className="hm-sub">{t.sub}</p>
         {box && <Link className="hm-box" to={`/b/${box.slug}?lang=${boxLang}`} onClick={go('my_box')}><b>🎁 {t.myBox}</b>{box.count !== undefined && <span>{box.count ? t.myBoxN(box.count) : t.myBox0}</span>}<i aria-hidden="true">→</i></Link>}
-        <div className="hm-cards">{(season ? ['letters', 'date', 'congrats'] : ['date', 'congrats', 'letters']).map((k) => cards[k])}</div>
+        <div className="hm-cards">{(season ? ['letters', 'date', 'congrats'] : ['date', 'letters', 'congrats']).map((k) => cards[k])}</div>
         <section className="hm-how"><h2>{t.how}</h2><ol>{t.steps.map(([a, b]) => <li key={a}><b>{a}</b><span>{b}</span></li>)}</ol></section>
         <Faq t={t} />
       </main>

@@ -118,3 +118,7 @@
 .hm-letters{grid-template-columns:170px 1fr;gap:18px}.hm-letters .hm-art{max-width:170px}}
 @media(min-width:860px){.hm-date .hm-cta{font-size:15px;padding:12px 8px;white-space:nowrap}}
 .hm-foot svg{width:18px;height:18px;margin-right:6px;vertical-align:-3px}
+/* На компьютере первый ряд всегда «Письма» (узкая) + «Свидание» (широкая), какой бы ни был порядок на телефоне */
+@media(min-width:860px){.hm-cards .hm-letters{order:-1}}
+.hm .hm-how+.hm-faq{margin-top:44px}
+@media(min-width:860px) and (max-width:1080px){.hm-date .hm-cta{white-space:normal;line-height:1.2}}
